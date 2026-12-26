@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Shared MSBuild settings, imported automatically by every project under this folder.
+    Put settings here instead of repeating them in each .csproj.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Surface .editorconfig code-style rules during `dotnet build`, not only in the IDE. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Lock files make restores reproducible; CI restores in locked mode so an
+         unreviewed dependency change fails the build. Commit packages.lock.json. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

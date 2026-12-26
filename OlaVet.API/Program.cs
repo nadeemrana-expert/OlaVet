@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using OlaVet.Application;
@@ -14,12 +15,29 @@ using OlaVet.API.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 
 // =============================================
-// CONFIGURATION - Bind settings from appsettings.json
+// CONFIGURATION
+// Non-secret values live in appsettings.json. Secrets come from:
+//   - Development: `dotnet user-secrets` (see README)
+//   - Production:  environment variables, e.g. JwtSettings__SecretKey
 // =============================================
-builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+builder.Services.AddOptions<JwtSettings>()
+    .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
+    .Validate(s => s.SecretKey.Length >= 32,
+        $"{JwtSettings.SectionName}:SecretKey must be set and at least 32 characters. " +
+        "In development run: dotnet user-secrets set \"JwtSettings:SecretKey\" \"<value>\" --project OlaVet.API")
+    .Validate(s => !string.IsNullOrWhiteSpace(s.Issuer) && !string.IsNullOrWhiteSpace(s.Audience),
+        $"{JwtSettings.SectionName}:Issuer and Audience must be set.")
+    .ValidateOnStart();
+
 builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection(FileUploadSettings.SectionName));
 
-var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not configured. Set it in appsettings.Development.json, " +
+        "user-secrets, or the ConnectionStrings__DefaultConnection environment variable.");
+}
 
 // =============================================
 // Add DbContext
@@ -27,7 +45,7 @@ var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<
 builder.Services.AddDbContext<OlaVetDbContext>(options =>
 {
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
+        connectionString,
         sqlOptions =>
         {
             // Retry on transient failures
@@ -59,8 +77,14 @@ builder.Services.AddAuthentication(options =>
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
 })
-.AddJwtBearer(options =>
+.AddJwtBearer();
+
+// Configure JwtBearer from the validated JwtSettings options (resolved lazily from DI),
+// instead of reading configuration eagerly while the builder is still being set up.
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtSettings>>((options, jwtOptions) =>
 {
+    var jwtSettings = jwtOptions.Value;
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
