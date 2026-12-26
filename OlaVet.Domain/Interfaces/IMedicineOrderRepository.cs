@@ -12,22 +12,22 @@ public interface IMedicineOrderRepository : IRepository<MedicineOrder>
     /// Get order with all line items
     /// </summary>
     Task<MedicineOrder?> GetWithDetailsAsync(int orderId);
-    
+
     /// <summary>
     /// Get orders by owner
     /// </summary>
     Task<IEnumerable<MedicineOrder>> GetByOwnerIdAsync(int ownerId);
-    
+
     /// <summary>
     /// Get pending orders
     /// </summary>
     Task<IEnumerable<MedicineOrder>> GetPendingOrdersAsync();
-    
+
     /// <summary>
     /// Get orders by status
     /// </summary>
     Task<IEnumerable<MedicineOrder>> GetByStatusAsync(string status);
-    
+
     /// <summary>
     /// Calculate total revenue for date range
     /// </summary>

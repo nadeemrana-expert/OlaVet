@@ -14,7 +14,7 @@ public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermissi
     public void Configure(EntityTypeBuilder<RolePermission> builder)
     {
         builder.ToTable("RolePermission");
-        
+
         // Composite primary key
         builder.HasKey(rp => new { rp.RoleId, rp.PermissionId });
     }

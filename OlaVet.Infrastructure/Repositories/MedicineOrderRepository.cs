@@ -15,7 +15,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
     public MedicineOrderRepository(OlaVetDbContext context) : base(context)
     {
     }
-    
+
     public async Task<MedicineOrder?> GetWithDetailsAsync(int orderId)
     {
         return await _dbSet
@@ -26,7 +26,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .Include(o => o.StatusType)
             .FirstOrDefaultAsync(o => o.MedicineOrderId == orderId);
     }
-    
+
     public async Task<IEnumerable<MedicineOrder>> GetByOwnerIdAsync(int ownerId)
     {
         return await _dbSet
@@ -36,7 +36,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .OrderByDescending(o => o.OrderDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicineOrder>> GetPendingOrdersAsync()
     {
         return await _dbSet
@@ -47,7 +47,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .OrderBy(o => o.OrderDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicineOrder>> GetByStatusAsync(string status)
     {
         return await _dbSet
@@ -58,7 +58,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .OrderByDescending(o => o.OrderDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<decimal> GetTotalRevenueAsync(DateTime startDate, DateTime endDate)
     {
         return await _dbSet

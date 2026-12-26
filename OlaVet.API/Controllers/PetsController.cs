@@ -57,14 +57,14 @@ public class PetsController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var pet = await _unitOfWork.Pets.GetByIdAsync(id);
-        
+
         if (pet == null)
             return NotFound(new { Message = $"Pet with ID {id} not found" });
 
         // PetOwner can only see their own pets
         if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(pet);
     }
 
@@ -76,14 +76,14 @@ public class PetsController : ControllerBase
     public async Task<IActionResult> GetWithOwner(int id)
     {
         var pet = await _unitOfWork.Pets.GetWithOwnerAsync(id);
-        
+
         if (pet == null)
             return NotFound(new { Message = $"Pet with ID {id} not found" });
 
         // PetOwner can only see their own pets
         if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             pet.PetId,
@@ -112,14 +112,14 @@ public class PetsController : ControllerBase
     public async Task<IActionResult> GetMedicalHistory(int id)
     {
         var pet = await _unitOfWork.Pets.GetWithMedicalHistoryAsync(id);
-        
+
         if (pet == null)
             return NotFound(new { Message = $"Pet with ID {id} not found" });
 
         // PetOwner can only see their own pet's records
         if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             pet.PetId,
@@ -192,12 +192,12 @@ public class PetsController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         // Verify owner exists
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(request.PetOwnerId);
         if (owner == null)
             return BadRequest(new { Message = $"Pet owner with ID {request.PetOwnerId} not found" });
-            
+
         var pet = new Pet
         {
             PetOwnerId = request.PetOwnerId,
@@ -210,13 +210,13 @@ public class PetsController : ControllerBase
             Gender = request.Gender,
             DateOfBirth = request.DateOfBirth
         };
-        
+
         await _unitOfWork.Pets.AddAsync(pet);
         await _unitOfWork.SaveChangesAsync();
-        
-        _logger.LogInformation("Created pet: {PetId} - {PetName} for owner {OwnerId}", 
+
+        _logger.LogInformation("Created pet: {PetId} - {PetName} for owner {OwnerId}",
             pet.PetId, pet.Name, pet.PetOwnerId);
-        
+
         return CreatedAtAction(nameof(GetById), new { id = pet.PetId }, pet);
     }
 
@@ -228,14 +228,14 @@ public class PetsController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] UpdatePetRequest request)
     {
         var pet = await _unitOfWork.Pets.GetByIdAsync(id);
-        
+
         if (pet == null)
             return NotFound(new { Message = $"Pet with ID {id} not found" });
 
         // PetOwner can only update their own pets
         if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         pet.Name = request.Name ?? pet.Name;
         pet.Species = request.Species ?? pet.Species;
         pet.Breed = request.Breed ?? pet.Breed;
@@ -243,10 +243,10 @@ public class PetsController : ControllerBase
         pet.PetWeight = request.Weight ?? pet.PetWeight;
         pet.Color = request.Color ?? pet.Color;
         pet.Gender = request.Gender ?? pet.Gender;
-        
+
         _unitOfWork.Pets.Update(pet);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return Ok(pet);
     }
 
@@ -258,13 +258,13 @@ public class PetsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var pet = await _unitOfWork.Pets.GetByIdAsync(id);
-        
+
         if (pet == null)
             return NotFound(new { Message = $"Pet with ID {id} not found" });
-            
+
         _unitOfWork.Pets.SoftDelete(pet);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return NoContent();
     }
 }

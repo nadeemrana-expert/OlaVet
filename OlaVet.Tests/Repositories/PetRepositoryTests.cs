@@ -41,7 +41,7 @@ public class PetRepositoryTests : RepositoryTestBase
         CreateTestPet(owner.PetOwnerId, "Pet 1");
         CreateTestPet(owner.PetOwnerId, "Pet 2");
         CreateTestPet(owner.PetOwnerId, "Pet 3");
-        
+
         var anotherOwner = CreateTestPetOwner("Single Pet Owner");
         CreateTestPet(anotherOwner.PetOwnerId, "Other Pet");
 
@@ -57,7 +57,7 @@ public class PetRepositoryTests : RepositoryTestBase
     {
         // Arrange
         var owner = CreateTestPetOwner();
-        
+
         Context.Pets.AddRange(
             new Pet { PetOwnerId = owner.PetOwnerId, Name = "Dog 1", Species = "Dog", Breed = "Labrador" },
             new Pet { PetOwnerId = owner.PetOwnerId, Name = "Dog 2", Species = "Dog", Breed = "German Shepherd" },

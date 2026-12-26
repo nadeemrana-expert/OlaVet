@@ -12,16 +12,16 @@ namespace OlaVet.Domain.Entities;
 public class VetAvailability
 {
     public int AvailabilityId { get; set; }
-    
+
     // Foreign Key
     public int VetId { get; set; }
-    
+
     public string DayOfWeek { get; set; } = string.Empty; // Monday, Tuesday, etc.
     public TimeSpan StartTime { get; set; }
     public TimeSpan EndTime { get; set; }
     public int SlotDurationMinutes { get; set; } = 30;
     public bool IsAvailable { get; set; } = true;
-    
+
     // Navigation property
     public virtual Vet Vet { get; set; } = null!;
 }

@@ -1,4 +1,4 @@
-﻿// =============================================
+// =============================================
 // OlaVet.DataSeeder/Program.cs
 // STATE-OF-THE-ART Production Data Seeder
 // Complete, Realistic, Zero Nulls, Maximum Dictionaries
@@ -459,7 +459,7 @@ class Program
         int batchCount = (int)Math.Ceiling(PetOwnerCount / (double)BatchSize);
 
         int phoneCounter = 0; // Counter for unique phone numbers
-        
+
         for (int batch = 0; batch < batchCount; batch++)
         {
             int currentBatchSize = Math.Min(BatchSize, PetOwnerCount - totalInserted);
@@ -536,7 +536,7 @@ class Program
         int batchCount = (int)Math.Ceiling(VetCount / (double)BatchSize);
 
         int vetPhoneCounter = 0; // Counter for unique vet phone numbers
-        
+
         for (int batch = 0; batch < batchCount; batch++)
         {
             int currentBatchSize = Math.Min(BatchSize, VetCount - totalInserted);
@@ -1148,7 +1148,7 @@ class Program
 
             sw.Stop();
             Console.WriteLine($"\n  ✅ Completed in {sw.Elapsed.TotalSeconds:F2}s");
-        }  
+        }
 
     static async Task SeedLabAppointments()
     {

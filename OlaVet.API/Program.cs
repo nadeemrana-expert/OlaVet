@@ -119,13 +119,13 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole(RoleNames.Admin));
     options.AddPolicy("VetOnly", policy => policy.RequireRole(RoleNames.Vet, RoleNames.Admin));
     options.AddPolicy("PetOwnerOnly", policy => policy.RequireRole(RoleNames.PetOwner, RoleNames.Admin));
-    
+
     // Permission-based policies
     options.AddPolicy("CanManageVets", policy =>
         policy.RequireAssertion(context =>
             context.User.HasClaim("permission", Permissions.VetsManage) ||
             context.User.HasClaim("permission", Permissions.AdminFullAccess)));
-    
+
     options.AddPolicy("CanManageUsers", policy =>
         policy.RequireAssertion(context =>
             context.User.HasClaim("permission", Permissions.AdminUserManagement) ||
@@ -147,7 +147,7 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 100,
                 Window = TimeSpan.FromMinutes(1)
             }));
-    
+
     // Stricter rate limit for auth endpoints (login/register)
     options.AddFixedWindowLimiter("AuthRateLimit", opt =>
     {
@@ -155,7 +155,7 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(5);
         opt.AutoReplenishment = true;
     });
-    
+
     // Rate limit for file uploads
     options.AddFixedWindowLimiter("FileUploadRateLimit", opt =>
     {
@@ -163,9 +163,9 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(10);
         opt.AutoReplenishment = true;
     });
-    
+
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    
+
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.ContentType = "application/json";
@@ -187,14 +187,14 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod()
               .AllowAnyHeader();
     });
-    
+
     // Production: Restrict to specific origins
     options.AddPolicy("Production", policy =>
     {
         var allowedOrigins = builder.Configuration
             .GetSection("CorsSettings:AllowedOrigins")
             .Get<string[]>() ?? ["https://olavet.com"];
-        
+
         policy.WithOrigins(allowedOrigins)
               .AllowAnyMethod()
               .AllowAnyHeader()
@@ -209,7 +209,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
-        options.JsonSerializerOptions.ReferenceHandler = 
+        options.JsonSerializerOptions.ReferenceHandler =
             System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     });
 
@@ -224,7 +224,7 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "Veterinary Management System API with JWT Authentication"
     });
-    
+
     // Add JWT authentication to Swagger
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -235,7 +235,7 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "Enter your JWT token. Example: eyJhbGciOiJIUzI1NiIs..."
     });
-    
+
     options.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
     {
         {

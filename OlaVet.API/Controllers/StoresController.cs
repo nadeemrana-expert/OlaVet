@@ -45,10 +45,10 @@ public class StoresController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var store = await _unitOfWork.Stores.GetByIdAsync(id);
-        
+
         if (store == null)
             return NotFound(new { Message = $"Store with ID {id} not found" });
-            
+
         return Ok(store);
     }
 
@@ -59,10 +59,10 @@ public class StoresController : ControllerBase
     public async Task<IActionResult> GetWithInventory(int id)
     {
         var store = await _unitOfWork.Stores.GetWithInventoryAsync(id);
-        
+
         if (store == null)
             return NotFound(new { Message = $"Store with ID {id} not found" });
-            
+
         return Ok(new
         {
             store.StoreId,
@@ -110,7 +110,7 @@ public class StoresController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(term))
             return BadRequest(new { Message = "Search term is required" });
-            
+
         var stores = await _unitOfWork.Stores.SearchAsync(term);
         return Ok(stores);
     }
@@ -202,14 +202,14 @@ public class MedicineOrdersController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var order = await _unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
-        
+
         if (order == null)
             return NotFound(new { Message = $"Order with ID {id} not found" });
 
         // PetOwner can only see their own orders
         if (User.IsPetOwner() && order.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             order.MedicineOrderId,
@@ -274,7 +274,7 @@ public class MedicineOrdersController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         var order = new MedicineOrder
         {
             PetOwnerId = request.PetOwnerId,
@@ -283,12 +283,12 @@ public class MedicineOrdersController : ControllerBase
             DeliveryAddress = request.DeliveryAddress,
             TotalAmount = 0 // Will be calculated
         };
-        
+
         await _unitOfWork.MedicineOrders.AddAsync(order);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created order: {OrderId}", order.MedicineOrderId);
-        
+
         return CreatedAtAction(nameof(GetById), new { id = order.MedicineOrderId }, order);
     }
 }

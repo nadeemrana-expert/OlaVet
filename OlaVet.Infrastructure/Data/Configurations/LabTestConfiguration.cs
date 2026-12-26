@@ -39,6 +39,6 @@ public class LabTestConfiguration : IEntityTypeConfiguration<LabTest>
         builder.HasMany(lt => lt.LabAppointmentTests)
             .WithOne(lat => lat.LabTest)
             .HasForeignKey(lat => lat.LabTestId)
-            .OnDelete(DeleteBehavior.Restrict); 
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

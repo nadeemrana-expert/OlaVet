@@ -77,7 +77,7 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> GetVetAppointment(int id)
     {
         var appointment = await _unitOfWork.VetAppointments.GetWithDetailsAsync(id);
-        
+
         if (appointment == null)
             return NotFound(new { Message = $"Vet appointment with ID {id} not found" });
 
@@ -87,7 +87,7 @@ public class AppointmentsController : ControllerBase
         // Vet can only see their own appointments
         if (User.IsVet() && appointment.VetId != User.GetVetId())
             return Forbid();
-            
+
         return Ok(new
         {
             appointment.VetAppointmentId,
@@ -219,14 +219,14 @@ public class AppointmentsController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         // Check time slot availability
         var isAvailable = await _unitOfWork.VetAppointments
             .IsTimeSlotAvailableAsync(request.VetId, request.AppointmentDateTime);
-            
+
         if (!isAvailable)
             return BadRequest(new { Message = "The selected time slot is not available" });
-            
+
         var appointment = new VetAppointment
         {
             PetId = request.PetId,
@@ -238,12 +238,12 @@ public class AppointmentsController : ControllerBase
             Reason = request.Reason,
             Notes = request.Notes
         };
-        
+
         await _unitOfWork.VetAppointments.AddAsync(appointment);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created vet appointment: {AppointmentId}", appointment.VetAppointmentId);
-        
+
         return CreatedAtAction(nameof(GetVetAppointment), new { id = appointment.VetAppointmentId }, appointment);
     }
 
@@ -281,14 +281,14 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> GetLabAppointment(int id)
     {
         var appointment = await _unitOfWork.LabAppointments.GetWithDetailsAsync(id);
-        
+
         if (appointment == null)
             return NotFound(new { Message = $"Lab appointment with ID {id} not found" });
 
         // PetOwner can only see their own appointments
         if (User.IsPetOwner() && appointment.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             appointment.LabAppointmentId,
@@ -351,7 +351,7 @@ public class AppointmentsController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         var appointment = new LabAppointment
         {
             PetId = request.PetId,
@@ -361,12 +361,12 @@ public class AppointmentsController : ControllerBase
             AppointmentDateTime = request.AppointmentDateTime,
             Notes = request.Notes
         };
-        
+
         await _unitOfWork.LabAppointments.AddAsync(appointment);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created lab appointment: {AppointmentId}", appointment.LabAppointmentId);
-        
+
         return CreatedAtAction(nameof(GetLabAppointment), new { id = appointment.LabAppointmentId }, appointment);
     }
 }

@@ -45,10 +45,10 @@ public class VetsController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var vet = await _unitOfWork.Vets.GetByIdAsync(id);
-        
+
         if (vet == null)
             return NotFound(new { Message = $"Vet with ID {id} not found" });
-            
+
         return Ok(vet);
     }
 
@@ -59,10 +59,10 @@ public class VetsController : ControllerBase
     public async Task<IActionResult> GetWithDetails(int id)
     {
         var vet = await _unitOfWork.Vets.GetWithDetailsAsync(id);
-        
+
         if (vet == null)
             return NotFound(new { Message = $"Vet with ID {id} not found" });
-            
+
         return Ok(new
         {
             vet.VetId,
@@ -124,7 +124,7 @@ public class VetsController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(term))
             return BadRequest(new { Message = "Search term is required" });
-            
+
         var vets = await _unitOfWork.Vets.SearchAsync(term);
         return Ok(vets);
     }
@@ -185,7 +185,7 @@ public class VetsController : ControllerBase
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
-            
+
         var vet = new Vet
         {
             VetName = request.VetName,
@@ -197,12 +197,12 @@ public class VetsController : ControllerBase
             YearsOfExperience = request.YearsOfExperience,
             LicenseNumber = request.LicenseNumber
         };
-        
+
         await _unitOfWork.Vets.AddAsync(vet);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created vet: {VetId} - {VetName}", vet.VetId, vet.VetName);
-        
+
         return CreatedAtAction(nameof(GetById), new { id = vet.VetId }, vet);
     }
 
@@ -218,20 +218,20 @@ public class VetsController : ControllerBase
             return Forbid();
 
         var vet = await _unitOfWork.Vets.GetByIdAsync(id);
-        
+
         if (vet == null)
             return NotFound(new { Message = $"Vet with ID {id} not found" });
-            
+
         vet.VetName = request.VetName ?? vet.VetName;
         vet.Specialization = request.Specialization ?? vet.Specialization;
         vet.ClinicLocation = request.ClinicLocation ?? vet.ClinicLocation;
         vet.Fee = request.Fee ?? vet.Fee;
         vet.ContactNumber = request.ContactNumber ?? vet.ContactNumber;
         vet.Email = request.Email ?? vet.Email;
-        
+
         _unitOfWork.Vets.Update(vet);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return Ok(vet);
     }
 
@@ -243,13 +243,13 @@ public class VetsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var vet = await _unitOfWork.Vets.GetByIdAsync(id);
-        
+
         if (vet == null)
             return NotFound(new { Message = $"Vet with ID {id} not found" });
-            
+
         _unitOfWork.Vets.SoftDelete(vet);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return NoContent();
     }
 }

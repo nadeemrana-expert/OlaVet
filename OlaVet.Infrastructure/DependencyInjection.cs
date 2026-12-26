@@ -23,15 +23,15 @@ public static class DependencyInjection
     {
         // Unit of Work
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        
+
         // Individual repositories (if needed outside UoW)
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
-        
+
         // Security services
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, TokenService>();
-        
+
         return services;
     }
 }

@@ -23,7 +23,7 @@ public class DashboardController : ControllerBase
     private readonly ILogger<DashboardController> _logger;
 
     public DashboardController(
-        IUnitOfWork unitOfWork, 
+        IUnitOfWork unitOfWork,
         OlaVetDbContext context,
         ILogger<DashboardController> logger)
     {
@@ -181,9 +181,9 @@ public class DashboardController : ControllerBase
     {
         var start = startDate ?? DateTime.UtcNow.AddMonths(-1);
         var end = endDate ?? DateTime.UtcNow;
-        
+
         var stats = await _unitOfWork.Payments.GetPaymentStatisticsAsync(start, end);
-        
+
         return Ok(new
         {
             Period = new { StartDate = start, EndDate = end },
@@ -210,12 +210,12 @@ public class DashboardController : ControllerBase
         var today = DateTime.UtcNow.Date;
         var weekAgo = today.AddDays(-7);
         var monthAgo = today.AddMonths(-1);
-        
+
         var statusTypes = await _context.Set<OlaVet.Domain.Entities.Lookups.StatusType>()
             .AsNoTracking()
             .Where(s => s.StatusName == "Completed" || s.StatusName == "Scheduled" || s.StatusName == "Cancelled")
             .ToDictionaryAsync(s => s.StatusName, s => s.StatusTypeId);
-        
+
         var completedId = statusTypes.GetValueOrDefault("Completed");
         var scheduledId = statusTypes.GetValueOrDefault("Scheduled");
         var cancelledId = statusTypes.GetValueOrDefault("Cancelled");
@@ -239,7 +239,7 @@ public class DashboardController : ControllerBase
             if (vetId != null)
                 vetQuery = vetQuery.Where(a => a.VetId == vetId);
         }
-        
+
         var vetStats = new
         {
             Today = await vetQuery.CountAsync(a => a.AppointmentDateTime.Date == today),
@@ -249,7 +249,7 @@ public class DashboardController : ControllerBase
             Scheduled = await vetQuery.CountAsync(a => a.StatusTypeId == scheduledId),
             Cancelled = await vetQuery.CountAsync(a => a.StatusTypeId == cancelledId)
         };
-        
+
         var labStats = new
         {
             Today = await labQuery.CountAsync(a => a.AppointmentDateTime.Date == today),
@@ -258,7 +258,7 @@ public class DashboardController : ControllerBase
             Completed = await labQuery.CountAsync(a => a.StatusTypeId == completedId),
             Scheduled = await labQuery.CountAsync(a => a.StatusTypeId == scheduledId)
         };
-        
+
         return Ok(new { VetAppointments = vetStats, LabAppointments = labStats });
     }
 
@@ -272,7 +272,7 @@ public class DashboardController : ControllerBase
         var topVets = await _unitOfWork.Vets.GetTopRatedAsync(count);
         var topLabs = await _unitOfWork.Labs.GetTopRatedAsync(count);
         var topStores = await _unitOfWork.Stores.GetTopRatedAsync(count);
-        
+
         return Ok(new
         {
             TopVets = topVets.Select(v => new { v.VetId, v.VetName, v.Specialization }),
@@ -294,7 +294,7 @@ public class DashboardController : ControllerBase
             .Select(g => new { Species = g.Key, Count = g.Count() })
             .OrderByDescending(x => x.Count)
             .ToListAsync();
-            
+
         return Ok(distribution);
     }
 
@@ -306,25 +306,25 @@ public class DashboardController : ControllerBase
     public async Task<IActionResult> GetRevenueTrend([FromQuery] int days = 30)
     {
         var startDate = DateTime.UtcNow.AddDays(-days).Date;
-        
+
         var vetRevenue = await _context.VetPayments
             .Where(p => p.PaymentDateTime >= startDate)
             .GroupBy(p => p.PaymentDateTime.Date)
             .Select(g => new { Date = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToListAsync();
-            
+
         var labRevenue = await _context.LabPayments
             .Where(p => p.PaymentDateTime >= startDate)
             .GroupBy(p => p.PaymentDateTime.Date)
             .Select(g => new { Date = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToListAsync();
-            
+
         var storeRevenue = await _context.StorePayments
             .Where(p => p.PaymentDateTime >= startDate)
             .GroupBy(p => p.PaymentDateTime.Date)
             .Select(g => new { Date = g.Key, Amount = g.Sum(p => p.Amount) })
             .ToListAsync();
-            
+
         return Ok(new
         {
             VetRevenue = vetRevenue,

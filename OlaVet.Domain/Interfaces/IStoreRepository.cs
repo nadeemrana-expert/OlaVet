@@ -16,27 +16,27 @@ public interface IStoreRepository : IRepository<Store>
     /// Get store with inventory
     /// </summary>
     Task<Store?> GetWithInventoryAsync(int storeId);
-    
+
     /// <summary>
     /// Search stores by name or address
     /// </summary>
     Task<IEnumerable<Store>> SearchAsync(string searchTerm);
-    
+
     /// <summary>
     /// Get stores with a specific medicine in stock
     /// </summary>
     Task<IEnumerable<Store>> GetStoresWithMedicineAsync(int medicineId);
-    
+
     /// <summary>
     /// Get top rated stores
     /// </summary>
     Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10);
-    
+
     /// <summary>
     /// Get stores with average rating
     /// </summary>
     Task<IEnumerable<StoreWithRating>> GetStoresWithRatingsAsync();
-    
+
     /// <summary>
     /// Get currently open stores
     /// </summary>

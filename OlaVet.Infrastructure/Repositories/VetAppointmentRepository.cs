@@ -16,7 +16,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     public VetAppointmentRepository(OlaVetDbContext context) : base(context)
     {
     }
-    
+
     public async Task<VetAppointment?> GetWithDetailsAsync(int appointmentId)
     {
         return await _dbSet
@@ -29,12 +29,12 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .Include(a => a.VetReview)
             .FirstOrDefaultAsync(a => a.VetAppointmentId == appointmentId);
     }
-    
+
     public async Task<IEnumerable<VetAppointment>> GetByVetAndDateAsync(int vetId, DateTime date)
     {
         var startOfDay = date.Date;
         var endOfDay = startOfDay.AddDays(1);
-        
+
         return await _dbSet
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
@@ -45,7 +45,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<VetAppointment>> GetByOwnerIdAsync(int ownerId)
     {
         return await _dbSet
@@ -56,12 +56,12 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<VetAppointment>> GetUpcomingAsync(int days = 7)
     {
         var now = DateTime.UtcNow;
         var futureDate = now.AddDays(days);
-        
+
         return await _dbSet
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
@@ -73,7 +73,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<VetAppointment>> GetPetHistoryAsync(int petId)
     {
         return await _dbSet
@@ -84,7 +84,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<bool> IsTimeSlotAvailableAsync(int vetId, DateTime dateTime)
     {
         // Check if there's already an appointment at this exact time
@@ -92,27 +92,27 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .AnyAsync(a => a.VetId == vetId &&
                           a.AppointmentDateTime == dateTime &&
                           a.StatusType.StatusName != "Cancelled");
-        
+
         return !hasConflict;
     }
-    
+
     public async Task<IEnumerable<DateTime>> GetAvailableTimeSlotsAsync(int vetId, DateTime date)
     {
         // Get vet's availability for this day
         var dayOfWeek = date.DayOfWeek.ToString();
-        
+
         var availability = await _context.VetAvailabilities
             .FirstOrDefaultAsync(a => a.VetId == vetId &&
                                     a.DayOfWeek == dayOfWeek &&
                                     a.IsAvailable);
-        
+
         if (availability == null)
             return Enumerable.Empty<DateTime>();
-        
+
         // Get existing appointments for this day
         var startOfDay = date.Date;
         var endOfDay = startOfDay.AddDays(1);
-        
+
         var existingAppointments = await _dbSet
             .Where(a => a.VetId == vetId &&
                        a.AppointmentDateTime >= startOfDay &&
@@ -120,12 +120,12 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
                        a.StatusType.StatusName != "Cancelled")
             .Select(a => a.AppointmentDateTime)
             .ToListAsync();
-        
+
         // Generate time slots
         var slots = new List<DateTime>();
         var currentTime = startOfDay.Add(availability.StartTime);
         var endTime = startOfDay.Add(availability.EndTime);
-        
+
         while (currentTime < endTime)
         {
             // Check if slot is not already booked
@@ -133,17 +133,17 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             {
                 slots.Add(currentTime);
             }
-            
+
             currentTime = currentTime.AddMinutes(availability.SlotDurationMinutes);
         }
-        
+
         return slots;
     }
-    
+
     public async Task<IEnumerable<VetAppointment>> GetRequiringFollowUpAsync()
     {
         var twoWeeksAgo = DateTime.UtcNow.AddDays(-14);
-        
+
         return await _dbSet
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
