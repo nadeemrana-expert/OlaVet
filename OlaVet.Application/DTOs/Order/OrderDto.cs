@@ -74,7 +74,7 @@ public record MedicineDto
     public int MedicineId { get; init; }
     public string MedicineName { get; init; } = string.Empty;
     public string? Description { get; init; }
-    public string MedicineType { get; init; } = string.Empty;
+    public string? MedicineType { get; init; }
     public decimal UnitPrice { get; init; }
     public int StockQuantity { get; init; }
     public bool IsAvailable { get; init; }
