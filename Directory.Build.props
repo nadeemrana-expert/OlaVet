@@ -11,6 +11,10 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Lock files make restores reproducible; CI restores in locked mode so an
          unreviewed dependency change fails the build. Commit packages.lock.json. -->
+    <!-- Zero-warning policy: any compiler warning fails the build, so warnings can't pile up again.
+         Low/moderate NuGet advisories (NU1901/NU1902) stay warnings; high/critical ones fail the build. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902</WarningsNotAsErrors>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
