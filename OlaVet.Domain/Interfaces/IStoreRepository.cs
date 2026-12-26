@@ -52,8 +52,8 @@ public class StoreWithRating
     public string StoreName { get; set; } = string.Empty;
     public string? StoreAddress { get; set; }
     public string ContactNumber { get; set; } = string.Empty;
-    public TimeSpan? OpeningTime { get; set; }
-    public TimeSpan? ClosingTime { get; set; }
+    public TimeOnly? OpeningTime { get; set; }
+    public TimeOnly? ClosingTime { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
     public int OrderCount { get; set; }

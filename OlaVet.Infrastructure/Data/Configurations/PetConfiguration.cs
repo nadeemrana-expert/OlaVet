@@ -13,7 +13,6 @@ public class PetConfiguration : IEntityTypeConfiguration<Pet>
 {
     public void Configure(EntityTypeBuilder<Pet> builder)
     {
-        builder.ToTable("Pet");
 
         builder.HasKey(p => p.PetId);
 
@@ -39,27 +38,23 @@ public class PetConfiguration : IEntityTypeConfiguration<Pet>
             .HasMaxLength(10);
 
         builder.Property(p => p.PetWeight)
-            .HasColumnType("decimal(8,2)");  // Up to 999,999.99 kg
+            .HasPrecision(8, 2);  // Up to 999,999.99 kg
 
         // =============================================
         // INDEXES
         // =============================================
 
         // Index for finding all pets of an owner (most common query)
-        builder.HasIndex(p => p.PetOwnerId)
-            .HasDatabaseName("IX_Pet_PetOwnerId");
+        builder.HasIndex(p => p.PetOwnerId);
 
         // Index for searching pets by species
-        builder.HasIndex(p => p.Species)
-            .HasDatabaseName("IX_Pet_Species");
+        builder.HasIndex(p => p.Species);
 
         // Composite index for finding active pets by owner
-        builder.HasIndex(p => new { p.PetOwnerId, p.IsActive })
-            .HasDatabaseName("IX_Pet_PetOwnerId_IsActive");
+        builder.HasIndex(p => new { p.PetOwnerId, p.IsActive });
 
         // Index on registration date for recent pets queries
-        builder.HasIndex(p => p.RegistrationDate)
-            .HasDatabaseName("IX_Pet_RegistrationDate");
+        builder.HasIndex(p => p.RegistrationDate);
 
         // =============================================
         // RELATIONSHIPS

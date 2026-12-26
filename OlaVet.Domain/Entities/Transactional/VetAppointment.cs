@@ -3,7 +3,7 @@
 // Vet appointment entity
 // =============================================
 
-using OlaVet.Domain.Entities.Lookups;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.Domain.Entities;
 
@@ -18,8 +18,8 @@ public class VetAppointment
     public int PetId { get; set; }
     public int PetOwnerId { get; set; }
     public int VetId { get; set; }
-    public int VetAppointmentTypeId { get; set; } // Clinic or Video
-    public int StatusTypeId { get; set; } // Scheduled, Completed, etc.
+    public AppointmentType AppointmentType { get; set; } = AppointmentType.Clinic;
+    public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
 
     // Appointment Details
     public DateTime AppointmentDateTime { get; set; }
@@ -50,12 +50,10 @@ public class VetAppointment
     /// <summary>
     /// Type of appointment (Clinic/Video)
     /// </summary>
-    public virtual VetAppointmentType VetAppointmentType { get; set; } = null!;
 
     /// <summary>
     /// Current status of the appointment
     /// </summary>
-    public virtual StatusType StatusType { get; set; } = null!;
 
     /// <summary>
     /// Review for this appointment (One-to-One)

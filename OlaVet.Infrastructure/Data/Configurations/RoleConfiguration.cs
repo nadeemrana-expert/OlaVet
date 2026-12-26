@@ -13,7 +13,6 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     public void Configure(EntityTypeBuilder<Role> builder)
     {
-        builder.ToTable("Role");
 
         builder.HasKey(r => r.RoleId);
 
@@ -25,8 +24,7 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
             .HasMaxLength(200);
 
         builder.HasIndex(r => r.Name)
-            .IsUnique()
-            .HasDatabaseName("IX_Role_Name");
+            .IsUnique();
 
         builder.HasMany(r => r.UserRoles)
             .WithOne(ur => ur.Role)

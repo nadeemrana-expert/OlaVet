@@ -11,6 +11,7 @@ using OlaVet.API.Security;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.API.Controllers;
 
 [ApiController]
@@ -135,37 +136,24 @@ public class DashboardController : ControllerBase
 
     private async Task<object> GetLabTechStatsAsync()
     {
-        var statusTypes = await _context.Set<OlaVet.Domain.Entities.Lookups.StatusType>()
-            .AsNoTracking()
-            .Where(s => s.StatusName == "Completed" || s.StatusName == "Scheduled")
-            .ToDictionaryAsync(s => s.StatusName, s => s.StatusTypeId);
-
-        var scheduledId = statusTypes.GetValueOrDefault("Scheduled");
-        var completedId = statusTypes.GetValueOrDefault("Completed");
 
         return new
         {
             Role = "LabTechnician",
             LabAppointments = await _context.LabAppointments.CountAsync(),
-            PendingTests = await _context.LabAppointments.CountAsync(a => a.StatusTypeId == scheduledId),
-            CompletedTests = await _context.LabAppointments.CountAsync(a => a.StatusTypeId == completedId)
+            PendingTests = await _context.LabAppointments.CountAsync(a => a.Status == AppointmentStatus.Confirmed),
+            CompletedTests = await _context.LabAppointments.CountAsync(a => a.Status == AppointmentStatus.Completed)
         };
     }
 
     private async Task<object> GetStoreManagerStatsAsync()
     {
-        var statusTypes = await _context.Set<OlaVet.Domain.Entities.Lookups.StatusType>()
-            .AsNoTracking()
-            .Where(s => s.StatusName == "Pending")
-            .ToDictionaryAsync(s => s.StatusName, s => s.StatusTypeId);
-
-        var pendingId = statusTypes.GetValueOrDefault("Pending");
 
         return new
         {
             Role = "StoreManager",
             MedicineOrders = await _context.MedicineOrders.CountAsync(),
-            PendingOrders = await _context.MedicineOrders.CountAsync(o => o.StatusTypeId == pendingId),
+            PendingOrders = await _context.MedicineOrders.CountAsync(o => o.Status == OrderStatus.Pending),
             Medicines = await _context.Medicines.CountAsync(m => m.IsActive)
         };
     }
@@ -211,15 +199,6 @@ public class DashboardController : ControllerBase
         var weekAgo = today.AddDays(-7);
         var monthAgo = today.AddMonths(-1);
 
-        var statusTypes = await _context.Set<OlaVet.Domain.Entities.Lookups.StatusType>()
-            .AsNoTracking()
-            .Where(s => s.StatusName == "Completed" || s.StatusName == "Scheduled" || s.StatusName == "Cancelled")
-            .ToDictionaryAsync(s => s.StatusName, s => s.StatusTypeId);
-
-        var completedId = statusTypes.GetValueOrDefault("Completed");
-        var scheduledId = statusTypes.GetValueOrDefault("Scheduled");
-        var cancelledId = statusTypes.GetValueOrDefault("Cancelled");
-
         // Apply role-based filtering
         IQueryable<OlaVet.Domain.Entities.VetAppointment> vetQuery = _context.VetAppointments;
         IQueryable<OlaVet.Domain.Entities.LabAppointment> labQuery = _context.LabAppointments;
@@ -245,9 +224,9 @@ public class DashboardController : ControllerBase
             Today = await vetQuery.CountAsync(a => a.AppointmentDateTime.Date == today),
             ThisWeek = await vetQuery.CountAsync(a => a.AppointmentDateTime >= weekAgo),
             ThisMonth = await vetQuery.CountAsync(a => a.AppointmentDateTime >= monthAgo),
-            Completed = await vetQuery.CountAsync(a => a.StatusTypeId == completedId),
-            Scheduled = await vetQuery.CountAsync(a => a.StatusTypeId == scheduledId),
-            Cancelled = await vetQuery.CountAsync(a => a.StatusTypeId == cancelledId)
+            Completed = await vetQuery.CountAsync(a => a.Status == AppointmentStatus.Completed),
+            Scheduled = await vetQuery.CountAsync(a => a.Status == AppointmentStatus.Confirmed),
+            Cancelled = await vetQuery.CountAsync(a => a.Status == AppointmentStatus.Cancelled)
         };
 
         var labStats = new
@@ -255,8 +234,8 @@ public class DashboardController : ControllerBase
             Today = await labQuery.CountAsync(a => a.AppointmentDateTime.Date == today),
             ThisWeek = await labQuery.CountAsync(a => a.AppointmentDateTime >= weekAgo),
             ThisMonth = await labQuery.CountAsync(a => a.AppointmentDateTime >= monthAgo),
-            Completed = await labQuery.CountAsync(a => a.StatusTypeId == completedId),
-            Scheduled = await labQuery.CountAsync(a => a.StatusTypeId == scheduledId)
+            Completed = await labQuery.CountAsync(a => a.Status == AppointmentStatus.Completed),
+            Scheduled = await labQuery.CountAsync(a => a.Status == AppointmentStatus.Confirmed)
         };
 
         return Ok(new { VetAppointments = vetStats, LabAppointments = labStats });

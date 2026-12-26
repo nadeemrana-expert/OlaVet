@@ -173,7 +173,7 @@ public class PetService : IPetService
         pet.Name = dto.Name;
         pet.Species = dto.Species;
         pet.Breed = dto.Breed;
-        pet.Age = dto.Age;
+        pet.DateOfBirth = dto.DateOfBirth;
         pet.PetWeight = dto.PetWeight;
         pet.Color = dto.Color;
         pet.Gender = dto.Gender;

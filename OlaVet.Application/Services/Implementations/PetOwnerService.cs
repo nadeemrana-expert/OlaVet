@@ -135,7 +135,7 @@ public class PetOwnerService : IPetOwnerService
         owner.Email = dto.Email;
         owner.ContactNumber = dto.ContactNumber;
         owner.HomeAddress = dto.HomeAddress;
-        owner.Age = dto.Age;
+        owner.DateOfBirth = dto.DateOfBirth;
         owner.Gender = dto.Gender;
         owner.ModifiedDate = DateTime.UtcNow;
 

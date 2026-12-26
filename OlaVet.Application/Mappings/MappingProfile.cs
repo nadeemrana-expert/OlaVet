@@ -12,6 +12,7 @@ using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.DTOs.Vet;
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Application.Mappings;
 
 /// <summary>
@@ -86,7 +87,7 @@ public class MappingProfile : Profile
             .ForMember(dest => dest.TotalAppointments, opt => opt.MapFrom(src => src.VetAppointments.Count));
 
         CreateMap<MedicalRecord, MedicalRecordDto>()
-            .ForMember(dest => dest.RecordType, opt => opt.MapFrom(src => src.RecordType.TypeName))
+            .ForMember(dest => dest.RecordType, opt => opt.MapFrom(src => src.RecordType.ToString()))
             .ForMember(dest => dest.VetName, opt => opt.MapFrom(src => src.Vet != null ? src.Vet.VetName : null));
 
         CreateMap<CreatePetDto, Pet>()
@@ -103,30 +104,30 @@ public class MappingProfile : Profile
         CreateMap<VetAppointment, VetAppointmentDto>()
             .ForMember(dest => dest.PetName, opt => opt.MapFrom(src => src.Pet.Name))
             .ForMember(dest => dest.VetName, opt => opt.MapFrom(src => src.Vet.VetName))
-            .ForMember(dest => dest.AppointmentType, opt => opt.MapFrom(src => src.VetAppointmentType.TypeName))
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.StatusType.StatusName));
+            .ForMember(dest => dest.AppointmentType, opt => opt.MapFrom(src => src.AppointmentType.ToString()))
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()));
 
         CreateMap<VetAppointment, AppointmentSummaryDto>()
             .ForMember(dest => dest.AppointmentId, opt => opt.MapFrom(src => src.VetAppointmentId))
-            .ForMember(dest => dest.AppointmentType, opt => opt.MapFrom(src => src.VetAppointmentType.TypeName))
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.StatusType.StatusName))
+            .ForMember(dest => dest.AppointmentType, opt => opt.MapFrom(src => src.AppointmentType.ToString()))
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()))
             .ForMember(dest => dest.VetName, opt => opt.MapFrom(src => src.Vet.VetName));
 
         CreateMap<LabAppointment, LabAppointmentDto>()
             .ForMember(dest => dest.PetName, opt => opt.MapFrom(src => src.Pet.Name))
             .ForMember(dest => dest.LabName, opt => opt.MapFrom(src => src.Lab.LabName))
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.StatusType.StatusName))
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()))
             .ForMember(dest => dest.Tests, opt => opt.MapFrom(src =>
                 src.LabAppointmentTests.Select(lat => lat.LabTest)));
 
         CreateMap<LabTest, LabTestDto>();
 
         CreateMap<CreateVetAppointmentDto, VetAppointment>()
-            .ForMember(dest => dest.StatusTypeId, opt => opt.MapFrom(_ => 1)) // Scheduled
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(_ => AppointmentStatus.Pending))
             .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(_ => DateTime.UtcNow));
 
         CreateMap<CreateLabAppointmentDto, LabAppointment>()
-            .ForMember(dest => dest.StatusTypeId, opt => opt.MapFrom(_ => 1)) // Scheduled
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(_ => AppointmentStatus.Pending))
             .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(_ => DateTime.UtcNow));
 
         // =============================================
@@ -136,7 +137,7 @@ public class MappingProfile : Profile
         CreateMap<MedicineOrder, MedicineOrderDto>()
             .ForMember(dest => dest.OwnerName, opt => opt.MapFrom(src => src.PetOwner.OwnerName))
             .ForMember(dest => dest.StoreName, opt => opt.MapFrom(src => src.Store.StoreName))
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.StatusType.StatusName))
+            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()))
             .ForMember(dest => dest.Items, opt => opt.MapFrom(src => src.MedicineOrderDetails));
 
         CreateMap<MedicineOrderDetail, OrderItemDto>()

@@ -5,6 +5,7 @@
 
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Domain.Interfaces;
 
 /// <summary>
@@ -30,7 +31,7 @@ public interface IMedicalRecordRepository : IRepository<MedicalRecord>
     /// <summary>
     /// Get records by type
     /// </summary>
-    Task<IEnumerable<MedicalRecord>> GetByTypeAsync(int recordTypeId);
+    Task<IEnumerable<MedicalRecord>> GetByTypeAsync(MedicalRecordType recordType);
 
     /// <summary>
     /// Get records created by a specific vet

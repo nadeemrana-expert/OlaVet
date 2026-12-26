@@ -8,7 +8,6 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
 {
     public void Configure(EntityTypeBuilder<Store> builder)
     {
-        builder.ToTable("Store");
 
         builder.HasKey(s => s.StoreId);
 
@@ -25,8 +24,7 @@ public class StoreConfiguration : IEntityTypeConfiguration<Store>
             .HasMaxLength(20);
 
         // INDEXES
-        builder.HasIndex(s => s.StoreName)
-            .HasDatabaseName("IX_Store_Name");
+        builder.HasIndex(s => s.StoreName);
 
         builder.HasIndex(s => s.ContactNumber)
             .IsUnique();

@@ -3,7 +3,7 @@
 // Lab appointment entity
 // =============================================
 
-using OlaVet.Domain.Entities.Lookups;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.Domain.Entities;
 
@@ -18,7 +18,7 @@ public class LabAppointment
     public int PetId { get; set; }
     public int PetOwnerId { get; set; }
     public int LabId { get; set; }
-    public int StatusTypeId { get; set; }
+    public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
 
     // Appointment Details
     public DateTime AppointmentDateTime { get; set; }
@@ -33,7 +33,6 @@ public class LabAppointment
     public virtual Pet Pet { get; set; } = null!;
     public virtual PetOwner PetOwner { get; set; } = null!;
     public virtual Lab Lab { get; set; } = null!;
-    public virtual StatusType StatusType { get; set; } = null!;
 
     /// <summary>
     /// Tests ordered in this appointment

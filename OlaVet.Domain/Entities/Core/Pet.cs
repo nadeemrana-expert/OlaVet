@@ -21,11 +21,14 @@ public class Pet : BaseEntity
     public string Name { get; set; } = string.Empty;
     public string Species { get; set; } = string.Empty; // Dog, Cat, Bird, etc.
     public string? Breed { get; set; }
-    public int? Age { get; set; }
     public decimal? PetWeight { get; set; } // in kilograms
     public string? Color { get; set; }
     public string? Gender { get; set; }
-    public DateTime? DateOfBirth { get; set; }
+    /// <summary>A calendar date, not an instant, so it is stored as a PostgreSQL <c>date</c>.</summary>
+    public DateOnly? DateOfBirth { get; set; }
+
+    /// <summary>Derived from <see cref="DateOfBirth"/>; not stored (EF ignores get-only properties).</summary>
+    public int? Age => AgeCalculator.YearsOld(DateOfBirth);
     public DateTime RegistrationDate { get; set; } = DateTime.UtcNow;
 
     // =============================================

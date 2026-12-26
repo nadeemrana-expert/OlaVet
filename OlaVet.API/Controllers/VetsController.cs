@@ -89,8 +89,8 @@ public class VetsController : ControllerBase
             Availabilities = vet.Availabilities.Where(a => a.IsAvailable).Select(a => new
             {
                 a.DayOfWeek,
-                StartTime = a.StartTime.ToString(@"hh\:mm"),
-                EndTime = a.EndTime.ToString(@"hh\:mm"),
+                StartTime = a.StartTime.ToString("HH:mm"),
+                EndTime = a.EndTime.ToString("HH:mm"),
                 a.SlotDurationMinutes
             })
         });

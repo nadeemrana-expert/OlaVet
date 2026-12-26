@@ -3,6 +3,8 @@
 // Payment for vet services
 // =============================================
 
+using OlaVet.Domain.Enums;
+
 namespace OlaVet.Domain.Entities;
 
 /// <summary>
@@ -20,7 +22,7 @@ public class VetPayment
     // Payment Details
     public decimal Amount { get; set; }
     public DateTime PaymentDateTime { get; set; } = DateTime.UtcNow;
-    public string? PaymentMethod { get; set; } // Wallet, Card, Cash
+    public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Wallet;
     public string? TransactionId { get; set; } // Unique transaction identifier
 
     // =============================================

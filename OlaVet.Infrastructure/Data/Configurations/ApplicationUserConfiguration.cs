@@ -14,7 +14,6 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     public void Configure(EntityTypeBuilder<ApplicationUser> builder)
     {
         // Table
-        builder.ToTable("ApplicationUser");
 
         // Primary Key
         builder.HasKey(u => u.UserId);
@@ -22,7 +21,9 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // Properties
         builder.Property(u => u.Email)
             .IsRequired()
-            .HasMaxLength(256);
+            // citext = case-insensitive text: "Ann@x.com" and "ann@x.com" are the same address,
+            // both for the unique index and for lookups.
+            .HasColumnType("citext");
 
         builder.Property(u => u.PasswordHash)
             .IsRequired()
@@ -44,8 +45,7 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
 
         // Indexes
         builder.HasIndex(u => u.Email)
-            .IsUnique()
-            .HasDatabaseName("IX_ApplicationUser_Email");
+            .IsUnique();
 
         // Relationships
         builder.HasOne(u => u.PetOwner)
@@ -69,6 +69,19 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
             .OnDelete(DeleteBehavior.Cascade);
 
         // Query Filter (soft delete)
-        builder.HasQueryFilter(u => u.IsActive);
+        // Staff users belong to the lab or store they work for.
+        builder.HasOne(u => u.Lab)
+            .WithMany()
+            .HasForeignKey(u => u.LabId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(u => u.Store)
+            .WithMany()
+            .HasForeignKey(u => u.StoreId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // No global query filter on IsActive: the repositories already filter explicitly, and a filter on
+        // the principal of required relationships (UserRoles, RefreshTokens) makes EF warn about
+        // inconsistent results.
     }
 }

@@ -43,12 +43,20 @@ public class ApplicationUser : BaseEntity
     public int? PetOwnerId { get; set; }
     public int? VetId { get; set; }
 
+    /// <summary>Set for LabTechnician users: the lab they work for.</summary>
+    public int? LabId { get; set; }
+
+    /// <summary>Set for StoreManager users: the store they manage.</summary>
+    public int? StoreId { get; set; }
+
     // =============================================
     // NAVIGATION PROPERTIES
     // =============================================
 
     public virtual PetOwner? PetOwner { get; set; }
     public virtual Vet? Vet { get; set; }
+    public virtual Lab? Lab { get; set; }
+    public virtual Store? Store { get; set; }
 
     /// <summary>
     /// Roles assigned to this user

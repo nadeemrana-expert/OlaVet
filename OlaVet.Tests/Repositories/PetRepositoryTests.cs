@@ -100,7 +100,7 @@ public class PetRepositoryTests : RepositoryTestBase
             Name = "New Pet",
             Species = "Cat",
             Breed = "Siamese",
-            Age = 2
+            DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-2)
         };
 
         // Act
@@ -122,14 +122,14 @@ public class PetRepositoryTests : RepositoryTestBase
 
         // Act
         pet.Name = "Updated Name";
-        pet.Age = 5;
+        pet.DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-5);
         _repository.Update(pet);
         await Context.SaveChangesAsync();
 
         // Assert
         var result = await _repository.GetByIdAsync(pet.PetId);
         result!.Name.Should().Be("Updated Name");
-        result.Age.Should().Be(5);
+        result.Age.Should().Be(5); // derived from DateOfBirth
     }
 
     [Fact]

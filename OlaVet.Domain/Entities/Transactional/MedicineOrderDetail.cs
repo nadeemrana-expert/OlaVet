@@ -26,11 +26,8 @@ public class MedicineOrderDetail
     /// Configured as computed column in database
     /// Has private setter for EF Core compatibility
     /// </summary>
-    public decimal Subtotal
-    {
-        get => Quantity * UnitPrice;
-        private set { /* EF Core requires a setter for computed columns */ }
-    }
+    /// <summary>Derived from quantity and the unit price captured at order time; not stored.</summary>
+    public decimal Subtotal => Quantity * UnitPrice;
 
     // Navigation properties
     public virtual MedicineOrder MedicineOrder { get; set; } = null!;

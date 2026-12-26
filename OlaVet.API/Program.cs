@@ -31,43 +31,10 @@ builder.Services.AddOptions<JwtSettings>()
 
 builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection(FileUploadSettings.SectionName));
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    throw new InvalidOperationException(
-        "ConnectionStrings:DefaultConnection is not configured. Set it in appsettings.Development.json, " +
-        "user-secrets, or the ConnectionStrings__DefaultConnection environment variable.");
-}
-
 // =============================================
-// Add DbContext
+// Database (PostgreSQL) - see OlaVet.Infrastructure/DependencyInjection.cs
 // =============================================
-builder.Services.AddDbContext<OlaVetDbContext>(options =>
-{
-    options.UseSqlServer(
-        connectionString,
-        sqlOptions =>
-        {
-            // Retry on transient failures
-            sqlOptions.EnableRetryOnFailure(
-                maxRetryCount: 5,
-                maxRetryDelay: TimeSpan.FromSeconds(30),
-                errorNumbersToAdd: null);
-
-            // Command timeout (seconds)
-            sqlOptions.CommandTimeout(60);
-
-            // Use query splitting for better performance
-            sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
-        });
-
-    // Development settings
-    if (builder.Environment.IsDevelopment())
-    {
-        options.EnableSensitiveDataLogging(); // Show parameter values in logs
-        options.EnableDetailedErrors(); // Detailed error messages
-    }
-});
+builder.Services.AddOlaVetDbContext(builder.Configuration, builder.Environment.IsDevelopment());
 
 // =============================================
 // AUTHENTICATION - JWT Bearer
@@ -211,6 +178,9 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.ReferenceHandler =
             System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+
+        // Enums travel as names ("Pending"), not numbers, so the API is self-describing.
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
 
 builder.Services.AddEndpointsApiExplorer();

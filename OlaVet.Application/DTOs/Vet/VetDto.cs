@@ -70,8 +70,8 @@ public record AvailabilityDto
 {
     public int VetAvailabilityId { get; init; }
     public string DayOfWeek { get; init; } = string.Empty;
-    public TimeSpan StartTime { get; init; }
-    public TimeSpan EndTime { get; init; }
+    public TimeOnly StartTime { get; init; }
+    public TimeOnly EndTime { get; init; }
     public bool IsAvailable { get; init; }
 }
 

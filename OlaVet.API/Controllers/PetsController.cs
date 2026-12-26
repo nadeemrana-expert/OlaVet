@@ -130,7 +130,7 @@ public class PetsController : ControllerBase
             {
                 r.RecordId,
                 r.RecordDate,
-                RecordType = r.RecordType?.TypeName,
+                RecordType = r.RecordType.ToString(),
                 r.Diagnosis,
                 r.TreatmentDescription,
                 VetName = r.Vet?.VetName
@@ -204,7 +204,6 @@ public class PetsController : ControllerBase
             Name = request.Name,
             Species = request.Species,
             Breed = request.Breed,
-            Age = request.Age,
             PetWeight = request.Weight,
             Color = request.Color,
             Gender = request.Gender,
@@ -239,7 +238,7 @@ public class PetsController : ControllerBase
         pet.Name = request.Name ?? pet.Name;
         pet.Species = request.Species ?? pet.Species;
         pet.Breed = request.Breed ?? pet.Breed;
-        pet.Age = request.Age ?? pet.Age;
+        pet.DateOfBirth = request.DateOfBirth ?? pet.DateOfBirth;
         pet.PetWeight = request.Weight ?? pet.PetWeight;
         pet.Color = request.Color ?? pet.Color;
         pet.Gender = request.Gender ?? pet.Gender;
@@ -279,19 +278,18 @@ public class CreatePetRequest
     public required string Name { get; set; }
     public required string Species { get; set; }
     public string? Breed { get; set; }
-    public int? Age { get; set; }
     public decimal? Weight { get; set; }
     public string? Color { get; set; }
     public string? Gender { get; set; }
-    public DateTime? DateOfBirth { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
 }
 
 public class UpdatePetRequest
 {
+    public DateOnly? DateOfBirth { get; set; }
     public string? Name { get; set; }
     public string? Species { get; set; }
     public string? Breed { get; set; }
-    public int? Age { get; set; }
     public decimal? Weight { get; set; }
     public string? Color { get; set; }
     public string? Gender { get; set; }

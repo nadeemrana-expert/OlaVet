@@ -9,6 +9,7 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Infrastructure.Repositories;
 
 public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointmentRepository
@@ -23,8 +24,6 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .Include(a => a.Pet)
                 .ThenInclude(p => p.PetOwner)
             .Include(a => a.Vet)
-            .Include(a => a.VetAppointmentType)
-            .Include(a => a.StatusType)
             .Include(a => a.VetPayment)
             .Include(a => a.VetReview)
             .FirstOrDefaultAsync(a => a.VetAppointmentId == appointmentId);
@@ -38,7 +37,6 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
         return await _dbSet
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
-            .Include(a => a.StatusType)
             .Where(a => a.VetId == vetId &&
                        a.AppointmentDateTime >= startOfDay &&
                        a.AppointmentDateTime < endOfDay)
@@ -51,7 +49,6 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
         return await _dbSet
             .Include(a => a.Pet)
             .Include(a => a.Vet)
-            .Include(a => a.StatusType)
             .Where(a => a.PetOwnerId == ownerId)
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
@@ -66,10 +63,9 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
             .Include(a => a.Vet)
-            .Include(a => a.StatusType)
             .Where(a => a.AppointmentDateTime >= now &&
                        a.AppointmentDateTime <= futureDate &&
-                       a.StatusType.StatusName == "Scheduled")
+                       (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
@@ -78,7 +74,6 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     {
         return await _dbSet
             .Include(a => a.Vet)
-            .Include(a => a.StatusType)
             .Include(a => a.VetReview)
             .Where(a => a.PetId == petId)
             .OrderByDescending(a => a.AppointmentDateTime)
@@ -91,7 +86,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
         var hasConflict = await _dbSet
             .AnyAsync(a => a.VetId == vetId &&
                           a.AppointmentDateTime == dateTime &&
-                          a.StatusType.StatusName != "Cancelled");
+                          (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed));
 
         return !hasConflict;
     }
@@ -99,7 +94,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     public async Task<IEnumerable<DateTime>> GetAvailableTimeSlotsAsync(int vetId, DateTime date)
     {
         // Get vet's availability for this day
-        var dayOfWeek = date.DayOfWeek.ToString();
+        var dayOfWeek = date.DayOfWeek;
 
         var availability = await _context.VetAvailabilities
             .FirstOrDefaultAsync(a => a.VetId == vetId &&
@@ -117,14 +112,14 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
             .Where(a => a.VetId == vetId &&
                        a.AppointmentDateTime >= startOfDay &&
                        a.AppointmentDateTime < endOfDay &&
-                       a.StatusType.StatusName != "Cancelled")
+                       (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
             .Select(a => a.AppointmentDateTime)
             .ToListAsync();
 
         // Generate time slots
         var slots = new List<DateTime>();
-        var currentTime = startOfDay.Add(availability.StartTime);
-        var endTime = startOfDay.Add(availability.EndTime);
+        var currentTime = startOfDay.Add(availability.StartTime.ToTimeSpan());
+        var endTime = startOfDay.Add(availability.EndTime.ToTimeSpan());
 
         while (currentTime < endTime)
         {

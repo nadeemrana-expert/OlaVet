@@ -53,8 +53,8 @@ public class VetRepository : Repository<Vet>, IVetRepository
 
     public async Task<IEnumerable<Vet>> GetAvailableVetsAsync(DateTime dateTime)
     {
-        var dayOfWeek = dateTime.DayOfWeek.ToString();
-        var timeOfDay = dateTime.TimeOfDay;
+        var dayOfWeek = dateTime.DayOfWeek;
+        var timeOfDay = TimeOnly.FromDateTime(dateTime);
 
         return await _dbSet
             .Include(v => v.Availabilities)

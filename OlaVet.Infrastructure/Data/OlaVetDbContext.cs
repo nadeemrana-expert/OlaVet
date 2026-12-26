@@ -6,6 +6,9 @@
 using Microsoft.EntityFrameworkCore;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Entities.Lookups;
+using OlaVet.Domain.Enums;
+using OlaVet.Infrastructure.Data.Conventions;
+using OlaVet.Infrastructure.Data.Seed;
 
 namespace OlaVet.Infrastructure.Data;
 
@@ -38,21 +41,6 @@ public class OlaVetDbContext : DbContext
     /// Medicine Types lookup table
     /// </summary>
     public DbSet<MedicineType> MedicineTypes => Set<MedicineType>();
-
-    /// <summary>
-    /// Record Types lookup table
-    /// </summary>
-    public DbSet<RecordType> RecordTypes => Set<RecordType>();
-
-    /// <summary>
-    /// Vet Appointment Types lookup table
-    /// </summary>
-    public DbSet<VetAppointmentType> VetAppointmentTypes => Set<VetAppointmentType>();
-
-    /// <summary>
-    /// Status Types lookup table
-    /// </summary>
-    public DbSet<StatusType> StatusTypes => Set<StatusType>();
 
     #endregion
 
@@ -170,6 +158,11 @@ public class OlaVetDbContext : DbContext
     /// </summary>
     public DbSet<StorePayment> StorePayments => Set<StorePayment>();
 
+    /// <summary>
+    /// Wallet ledger (append-only)
+    /// </summary>
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+
     #endregion
 
     #region Review Entities
@@ -237,14 +230,42 @@ public class OlaVetDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Case-insensitive text type used for email addresses.
+        modelBuilder.HasPostgresExtension("citext");
+
         // Apply all entity configurations from separate classes
         // This keeps DbContext clean and organizes configuration by entity
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OlaVetDbContext).Assembly);
+
+        // Roles, permissions and lookup rows that ship with every migration.
+        ReferenceDataSeed.Apply(modelBuilder);
 
         // LEARNING NOTE: Why ApplyConfigurationsFromAssembly?
         // Instead of writing all configuration here (would be 1000+ lines),
         // we create separate configuration classes (next step).
         // This method automatically finds and applies them all.
+    }
+
+    /// <summary>
+    /// Model-wide conventions, applied before the per-entity configurations.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Money: numeric(18,2) unless a configuration says otherwise (e.g. Lab.Discount is numeric(5,2)).
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+
+        // Every DateTime is stored as UTC timestamptz (see UtcDateTimeConverter).
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+
+        // Enums are stored as their names ("Pending"), not ordinals (0). Readable in SQL, and reordering or
+        // inserting enum members can never silently change the meaning of existing rows.
+        configurationBuilder.Properties<AppointmentStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<AppointmentType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<OrderStatus>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<MedicalRecordType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<PaymentMethod>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<WalletTransactionType>().HaveConversion<string>().HaveMaxLength(20);
+        configurationBuilder.Properties<DayOfWeek>().HaveConversion<string>().HaveMaxLength(10);
     }
 
     // =============================================

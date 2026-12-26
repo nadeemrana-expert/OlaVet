@@ -13,7 +13,6 @@ public class VetConfiguration : IEntityTypeConfiguration<Vet>
 {
     public void Configure(EntityTypeBuilder<Vet> builder)
     {
-        builder.ToTable("Vet");
 
         builder.HasKey(v => v.VetId);
 
@@ -32,7 +31,7 @@ public class VetConfiguration : IEntityTypeConfiguration<Vet>
             .HasMaxLength(300);
 
         builder.Property(v => v.Fee)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
 
         builder.Property(v => v.ContactNumber)
@@ -40,7 +39,9 @@ public class VetConfiguration : IEntityTypeConfiguration<Vet>
             .HasMaxLength(20);
 
         builder.Property(v => v.Email)
-            .HasMaxLength(100);
+            // citext = case-insensitive text: "Ann@x.com" and "ann@x.com" are the same address,
+            // both for the unique index and for lookups.
+            .HasColumnType("citext");
 
         builder.Property(v => v.LicenseNumber)
             .HasMaxLength(50);
@@ -53,16 +54,13 @@ public class VetConfiguration : IEntityTypeConfiguration<Vet>
             .IsUnique();
 
         // Index for searching by specialization
-        builder.HasIndex(v => v.Specialization)
-            .HasDatabaseName("IX_Vet_Specialization");
+        builder.HasIndex(v => v.Specialization);
 
         // Composite index for active vets by specialization
-        builder.HasIndex(v => new { v.IsActive, v.Specialization })
-            .HasDatabaseName("IX_Vet_IsActive_Specialization");
+        builder.HasIndex(v => new { v.IsActive, v.Specialization });
 
         // Index for filtering by experience
-        builder.HasIndex(v => v.YearsOfExperience)
-            .HasDatabaseName("IX_Vet_YearsOfExperience");
+        builder.HasIndex(v => v.YearsOfExperience);
 
         // =============================================
         // RELATIONSHIPS

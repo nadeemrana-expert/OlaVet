@@ -22,7 +22,6 @@ public class PetOwnerConfiguration : IEntityTypeConfiguration<PetOwner>
         // =============================================
 
         // Specify table name (optional - defaults to DbSet property name)
-        builder.ToTable("PetOwner");
 
         // =============================================
         // PRIMARY KEY
@@ -41,7 +40,9 @@ public class PetOwnerConfiguration : IEntityTypeConfiguration<PetOwner>
 
         builder.Property(p => p.Email)
             .IsRequired()
-            .HasMaxLength(100);
+            // citext = case-insensitive text: "Ann@x.com" and "ann@x.com" are the same address,
+            // both for the unique index and for lookups.
+            .HasColumnType("citext");
 
         builder.Property(p => p.ContactNumber)
             .IsRequired()
@@ -56,8 +57,13 @@ public class PetOwnerConfiguration : IEntityTypeConfiguration<PetOwner>
 
         // Decimal configuration - IMPORTANT for money fields
         builder.Property(p => p.Wallet)
-            .HasColumnType("decimal(18,2)")  // 18 digits total, 2 after decimal
-            .HasDefaultValue(0);              // Default value in database
+            .HasPrecision(18, 2)  // 18 digits total, 2 after decimal
+            .HasDefaultValue(0m);
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_pet_owners_wallet", "wallet >= 0"));
+
+        // Optimistic concurrency (xmin) protects the wallet balance from lost updates.
+        builder.Property<uint>("Version").IsRowVersion();
 
         // =============================================
         // INDEXES FOR PERFORMANCE
@@ -65,21 +71,17 @@ public class PetOwnerConfiguration : IEntityTypeConfiguration<PetOwner>
 
         // Unique index on Email (can't have duplicate emails)
         builder.HasIndex(p => p.Email)
-            .IsUnique()
-            .HasDatabaseName("IX_PetOwner_Email");
+            .IsUnique();
 
         // Unique index on ContactNumber
         builder.HasIndex(p => p.ContactNumber)
-            .IsUnique()
-            .HasDatabaseName("IX_PetOwner_ContactNumber");
+            .IsUnique();
 
         // Non-unique index on RegistrationDate for queries like "owners registered in last month"
-        builder.HasIndex(p => p.RegistrationDate)
-            .HasDatabaseName("IX_PetOwner_RegistrationDate");
+        builder.HasIndex(p => p.RegistrationDate);
 
         // Composite index for common query patterns
-        builder.HasIndex(p => new { p.IsActive, p.RegistrationDate })
-            .HasDatabaseName("IX_PetOwner_IsActive_RegistrationDate");
+        builder.HasIndex(p => new { p.IsActive, p.RegistrationDate });
 
         // =============================================
         // RELATIONSHIPS

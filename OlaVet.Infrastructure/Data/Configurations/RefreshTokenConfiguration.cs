@@ -13,7 +13,6 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 {
     public void Configure(EntityTypeBuilder<RefreshToken> builder)
     {
-        builder.ToTable("RefreshToken");
 
         builder.HasKey(rt => rt.RefreshTokenId);
 
@@ -34,8 +33,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
             .HasMaxLength(256);
 
         // Index for fast lookup by token
-        builder.HasIndex(rt => rt.Token)
-            .HasDatabaseName("IX_RefreshToken_Token");
+        builder.HasIndex(rt => rt.Token);
 
         // Ignore computed properties
         builder.Ignore(rt => rt.IsExpired);

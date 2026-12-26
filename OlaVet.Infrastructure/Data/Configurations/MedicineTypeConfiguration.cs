@@ -13,7 +13,6 @@ public class MedicineTypeConfiguration : IEntityTypeConfiguration<MedicineType>
 {
     public void Configure(EntityTypeBuilder<MedicineType> builder)
     {
-        builder.ToTable("MedicineType");
         builder.HasKey(mt => mt.MedicineTypeId);
 
         builder.Property(mt => mt.TypeName)
@@ -25,10 +24,6 @@ public class MedicineTypeConfiguration : IEntityTypeConfiguration<MedicineType>
 
         // Unique index on type name
         builder.HasIndex(mt => mt.TypeName)
-            .IsUnique()
-            .HasDatabaseName("IX_MedicineType_TypeName");
+            .IsUnique();
     }
 }
-
-// Copy above for RecordType, VetAppointmentType, StatusType
-// Just change entity name and adjust properties

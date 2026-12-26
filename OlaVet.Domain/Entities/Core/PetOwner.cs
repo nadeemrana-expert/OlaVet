@@ -20,10 +20,18 @@ public class PetOwner : BaseEntity
     public string Email { get; set; } = string.Empty;
     public string ContactNumber { get; set; } = string.Empty;
     public string? HomeAddress { get; set; }
-    public int? Age { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+
+    /// <summary>Derived from <see cref="DateOfBirth"/>; not stored.</summary>
+    public int? Age => AgeCalculator.YearsOld(DateOfBirth);
     public string? Gender { get; set; }
 
     // Wallet for storing balance
+    /// <summary>
+    /// Current wallet balance: a cached running total of <see cref="WalletTransactions"/>.
+    /// Always change it together with a new <see cref="WalletTransaction"/> row in the same SaveChanges;
+    /// the row-version concurrency token stops two concurrent requests from both spending the same money.
+    /// </summary>
     public decimal Wallet { get; set; } = 0;
 
     public DateTime RegistrationDate { get; set; } = DateTime.UtcNow;
@@ -38,6 +46,7 @@ public class PetOwner : BaseEntity
     /// EF Core convention: ICollection for one-to-many
     /// </summary>
     public virtual ICollection<Pet> Pets { get; set; } = new List<Pet>();
+    public virtual ICollection<WalletTransaction> WalletTransactions { get; set; } = new List<WalletTransaction>();
 
     /// <summary>
     /// All vet appointments booked by this owner

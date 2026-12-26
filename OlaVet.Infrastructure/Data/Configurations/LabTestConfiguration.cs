@@ -8,7 +8,6 @@ public class LabTestConfiguration : IEntityTypeConfiguration<LabTest>
 {
     public void Configure(EntityTypeBuilder<LabTest> builder)
     {
-        builder.ToTable("LabTest");
 
         builder.HasKey(lt => lt.LabTestId);
 
@@ -24,15 +23,13 @@ public class LabTestConfiguration : IEntityTypeConfiguration<LabTest>
             .HasMaxLength(500);
 
         builder.Property(lt => lt.TestFee)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
 
         // INDEXES
-        builder.HasIndex(lt => lt.LabTestName)
-            .HasDatabaseName("IX_LabTest_Name");
+        builder.HasIndex(lt => lt.LabTestName);
 
-        builder.HasIndex(lt => lt.LabTestType)
-            .HasDatabaseName("IX_LabTest_Type");
+        builder.HasIndex(lt => lt.LabTestType);
 
         // RELATIONSHIPS
         // Many-to-Many join table relationship

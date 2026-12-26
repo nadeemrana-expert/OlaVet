@@ -10,6 +10,7 @@ using OlaVet.API.Security;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.API.Controllers;
 
 [ApiController]
@@ -68,8 +69,8 @@ public class StoresController : ControllerBase
             store.StoreId,
             store.StoreName,
             store.StoreAddress,
-            OpeningTime = store.OpeningTime?.ToString(@"hh\:mm"),
-            ClosingTime = store.ClosingTime?.ToString(@"hh\:mm"),
+            OpeningTime = store.OpeningTime?.ToString("HH:mm"),
+            ClosingTime = store.ClosingTime?.ToString("HH:mm"),
             Inventory = (store.Inventories ?? Enumerable.Empty<OlaVet.Domain.Entities.Inventory>()).Select(i => new
             {
                 i.InventoryId,
@@ -216,7 +217,7 @@ public class MedicineOrdersController : ControllerBase
             order.OrderDateTime,
             order.TotalAmount,
             order.DeliveryAddress,
-            Status = order.StatusType?.StatusName,
+            Status = order.Status.ToString(),
             Store = order.Store == null ? null : new { order.Store.StoreId, order.Store.StoreName },
             Owner = order.PetOwner == null ? null : new { order.PetOwner.PetOwnerId, order.PetOwner.OwnerName },
             Items = (order.MedicineOrderDetails ?? Enumerable.Empty<OlaVet.Domain.Entities.MedicineOrderDetail>()).Select(d => new
@@ -279,7 +280,7 @@ public class MedicineOrdersController : ControllerBase
         {
             PetOwnerId = request.PetOwnerId,
             StoreId = request.StoreId,
-            StatusTypeId = 7, // Pending
+            Status = OrderStatus.Pending,
             DeliveryAddress = request.DeliveryAddress,
             TotalAmount = 0 // Will be calculated
         };

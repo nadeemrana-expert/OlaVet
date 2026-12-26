@@ -13,7 +13,6 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
 {
     public void Configure(EntityTypeBuilder<Permission> builder)
     {
-        builder.ToTable("Permission");
 
         builder.HasKey(p => p.PermissionId);
 
@@ -28,8 +27,7 @@ public class PermissionConfiguration : IEntityTypeConfiguration<Permission>
             .HasMaxLength(50);
 
         builder.HasIndex(p => p.Name)
-            .IsUnique()
-            .HasDatabaseName("IX_Permission_Name");
+            .IsUnique();
 
         builder.HasMany(p => p.RolePermissions)
             .WithOne(rp => rp.Permission)

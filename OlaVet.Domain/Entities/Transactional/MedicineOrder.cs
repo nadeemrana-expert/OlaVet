@@ -3,7 +3,7 @@
 // Medicine order (shopping cart)
 // =============================================
 
-using OlaVet.Domain.Entities.Lookups;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.Domain.Entities;
 
@@ -17,7 +17,7 @@ public class MedicineOrder
     // Foreign Keys
     public int PetOwnerId { get; set; }
     public int StoreId { get; set; }
-    public int StatusTypeId { get; set; }
+    public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
     // Order Details
     public DateTime OrderDateTime { get; set; } = DateTime.UtcNow;
@@ -31,7 +31,6 @@ public class MedicineOrder
 
     public virtual PetOwner PetOwner { get; set; } = null!;
     public virtual Store Store { get; set; } = null!;
-    public virtual StatusType StatusType { get; set; } = null!;
 
     /// <summary>
     /// Line items in this order (the medicines ordered)

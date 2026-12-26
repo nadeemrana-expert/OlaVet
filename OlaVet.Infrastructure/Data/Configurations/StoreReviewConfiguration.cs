@@ -13,7 +13,6 @@ public class StoreReviewConfiguration : IEntityTypeConfiguration<StoreReview>
 {
     public void Configure(EntityTypeBuilder<StoreReview> builder)
     {
-        builder.ToTable("StoreReview");
         builder.HasKey(sr => sr.StoreReviewId);
 
         // Properties
@@ -24,25 +23,18 @@ public class StoreReviewConfiguration : IEntityTypeConfiguration<StoreReview>
             .HasMaxLength(1000);
 
         // Check constraint: Rating must be 1-5
-        builder.HasCheckConstraint(
-            "CK_StoreReview_Rating",
-            "[Rating] >= 1 AND [Rating] <= 5");
+        builder.ToTable(t => t.HasCheckConstraint("ck_store_reviews_rating", "rating BETWEEN 1 AND 5"));
 
         // Indexes
-        builder.HasIndex(sr => sr.StoreId)
-            .HasDatabaseName("IX_StoreReview_StoreId");
+        builder.HasIndex(sr => sr.StoreId);
 
-        builder.HasIndex(sr => sr.Rating)
-            .HasDatabaseName("IX_StoreReview_Rating");
+        builder.HasIndex(sr => sr.Rating);
 
-        builder.HasIndex(vr => vr.ReviewDateTime)
-            .HasDatabaseName("IX_StoreReview_ReviewDateTime");
+        builder.HasIndex(vr => vr.ReviewDateTime);
 
-        builder.HasIndex(sr => sr.PetOwnerId)
-            .HasDatabaseName("IX_StoreReview_PetOwnerId");
+        builder.HasIndex(sr => sr.PetOwnerId);
 
         // Composite covering index for rating aggregation queries
-        builder.HasIndex(sr => new { sr.StoreId, sr.Rating })
-            .HasDatabaseName("IX_StoreReview_StoreId_Rating");
+        builder.HasIndex(sr => new { sr.StoreId, sr.Rating });
     }
 }

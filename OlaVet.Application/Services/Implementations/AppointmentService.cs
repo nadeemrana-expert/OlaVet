@@ -13,6 +13,7 @@ using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Application.Services.Implementations;
 
 public class AppointmentService : IAppointmentService
@@ -21,11 +22,6 @@ public class AppointmentService : IAppointmentService
     private readonly IMapper _mapper;
     private readonly IValidator<CreateVetAppointmentDto> _createVetAppointmentValidator;
     private readonly IValidator<CreateLabAppointmentDto> _createLabAppointmentValidator;
-
-    private const int StatusScheduled = 1;
-    private const int StatusConfirmed = 2;
-    private const int StatusCompleted = 3;
-    private const int StatusCancelled = 4;
 
     public AppointmentService(
         IUnitOfWork unitOfWork,
@@ -121,8 +117,8 @@ public class AppointmentService : IAppointmentService
             PetOwnerId = owner.PetOwnerId,
             VetId = dto.VetId,
             AppointmentDateTime = dto.AppointmentDate,
-            VetAppointmentTypeId = dto.VetAppointmentTypeId,
-            StatusTypeId = StatusScheduled,
+            AppointmentType = dto.AppointmentType,
+            Status = AppointmentStatus.Pending,
             Reason = dto.Notes,
             CreatedDate = DateTime.UtcNow
         };
@@ -142,11 +138,14 @@ public class AppointmentService : IAppointmentService
         if (appointment == null)
             return Result<VetAppointmentDto>.Failure($"Vet appointment with ID {id} not found");
 
-        appointment.StatusTypeId = dto.StatusId;
+        if (!appointment.Status.CanTransitionTo(dto.Status))
+            return Result<VetAppointmentDto>.Failure($"Cannot change appointment status from {appointment.Status} to {dto.Status}");
+
+        appointment.Status = dto.Status;
         if (dto.Notes != null)
             appointment.Notes = dto.Notes;
 
-        if (dto.StatusId == StatusCompleted)
+        if (dto.Status == AppointmentStatus.Completed)
             appointment.CompletedDate = DateTime.UtcNow;
 
         _unitOfWork.VetAppointments.Update(appointment);
@@ -163,13 +162,10 @@ public class AppointmentService : IAppointmentService
         if (appointment == null)
             return Result.Failure($"Vet appointment with ID {id} not found");
 
-        if (appointment.StatusTypeId == StatusCompleted)
-            return Result.Failure("Cannot cancel a completed appointment");
+        if (!appointment.Status.CanTransitionTo(AppointmentStatus.Cancelled))
+            return Result.Failure($"A {appointment.Status} appointment can't be cancelled");
 
-        if (appointment.StatusTypeId == StatusCancelled)
-            return Result.Failure("Appointment is already cancelled");
-
-        appointment.StatusTypeId = StatusCancelled;
+        appointment.Status = AppointmentStatus.Cancelled;
 
         _unitOfWork.VetAppointments.Update(appointment);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -243,7 +239,7 @@ public class AppointmentService : IAppointmentService
             PetOwnerId = pet.PetOwnerId,
             LabId = dto.LabId,
             AppointmentDateTime = dto.AppointmentDate,
-            StatusTypeId = StatusScheduled,
+            Status = AppointmentStatus.Pending,
             Notes = dto.Notes,
             CreatedDate = DateTime.UtcNow
         };
@@ -260,11 +256,14 @@ public class AppointmentService : IAppointmentService
         if (appointment == null)
             return Result<LabAppointmentDto>.Failure($"Lab appointment with ID {id} not found");
 
-        appointment.StatusTypeId = dto.StatusId;
+        if (!appointment.Status.CanTransitionTo(dto.Status))
+            return Result<LabAppointmentDto>.Failure($"Cannot change appointment status from {appointment.Status} to {dto.Status}");
+
+        appointment.Status = dto.Status;
         if (dto.Notes != null)
             appointment.Notes = dto.Notes;
 
-        if (dto.StatusId == StatusCompleted)
+        if (dto.Status == AppointmentStatus.Completed)
             appointment.CompletedDate = DateTime.UtcNow;
 
         _unitOfWork.LabAppointments.Update(appointment);
@@ -279,13 +278,10 @@ public class AppointmentService : IAppointmentService
         if (appointment == null)
             return Result.Failure($"Lab appointment with ID {id} not found");
 
-        if (appointment.StatusTypeId == StatusCompleted)
-            return Result.Failure("Cannot cancel a completed appointment");
+        if (!appointment.Status.CanTransitionTo(AppointmentStatus.Cancelled))
+            return Result.Failure($"A {appointment.Status} appointment can't be cancelled");
 
-        if (appointment.StatusTypeId == StatusCancelled)
-            return Result.Failure("Appointment is already cancelled");
-
-        appointment.StatusTypeId = StatusCancelled;
+        appointment.Status = AppointmentStatus.Cancelled;
 
         _unitOfWork.LabAppointments.Update(appointment);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

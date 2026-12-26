@@ -16,9 +16,9 @@ public class VetAvailability
     // Foreign Key
     public int VetId { get; set; }
 
-    public string DayOfWeek { get; set; } = string.Empty; // Monday, Tuesday, etc.
-    public TimeSpan StartTime { get; set; }
-    public TimeSpan EndTime { get; set; }
+    public DayOfWeek DayOfWeek { get; set; }
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
     public int SlotDurationMinutes { get; set; } = 30;
     public bool IsAvailable { get; set; } = true;
 

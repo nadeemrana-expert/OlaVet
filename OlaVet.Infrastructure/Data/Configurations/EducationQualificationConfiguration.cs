@@ -8,7 +8,6 @@ public class EducationQualificationConfiguration : IEntityTypeConfiguration<Educ
 {
     public void Configure(EntityTypeBuilder<EducationQualification> builder)
     {
-        builder.ToTable("EducationQualification");
 
         builder.HasKey(eq => eq.EducationId);
 
@@ -21,8 +20,7 @@ public class EducationQualificationConfiguration : IEntityTypeConfiguration<Educ
             .HasMaxLength(200);
 
         // INDEXES
-        builder.HasIndex(eq => eq.VetId)
-            .HasDatabaseName("IX_EducationQualification_VetId");
+        builder.HasIndex(eq => eq.VetId);
 
         // RELATIONSHIPS
         builder.HasOne(eq => eq.Vet)

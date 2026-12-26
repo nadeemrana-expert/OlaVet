@@ -13,7 +13,6 @@ public class MedicineOrderConfiguration : IEntityTypeConfiguration<MedicineOrder
 {
     public void Configure(EntityTypeBuilder<MedicineOrder> builder)
     {
-        builder.ToTable("MedicineOrder");
 
         builder.HasKey(mo => mo.MedicineOrderId);
 
@@ -22,35 +21,33 @@ public class MedicineOrderConfiguration : IEntityTypeConfiguration<MedicineOrder
         // =============================================
 
         builder.Property(mo => mo.TotalAmount)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_medicine_orders_total_amount", "total_amount >= 0"));
+        builder.Property<uint>("Version").IsRowVersion(); // optimistic concurrency (xmin)
 
         builder.Property(mo => mo.DeliveryAddress)
             .HasMaxLength(300);
 
         builder.Property(mo => mo.OrderDateTime)
-            .IsRequired()
-            .HasDefaultValueSql("GETUTCDATE()");  // Database-level default
+            .IsRequired();  // Database-level default
 
         // =============================================
         // INDEXES
         // =============================================
 
         // Index on PetOwnerId - "My orders"
-        builder.HasIndex(mo => mo.PetOwnerId)
-            .HasDatabaseName("IX_MedicineOrder_PetOwnerId");
+        builder.HasIndex(mo => mo.PetOwnerId);
 
         // Index on OrderDateTime - "Recent orders"
-        builder.HasIndex(mo => mo.OrderDateTime)
-            .HasDatabaseName("IX_MedicineOrder_OrderDateTime");
+        builder.HasIndex(mo => mo.OrderDateTime);
 
-        // Index on StatusTypeId - "Pending orders", "Delivered orders"
-        builder.HasIndex(mo => mo.StatusTypeId)
-            .HasDatabaseName("IX_MedicineOrder_StatusTypeId");
+        // Index on Status - "Pending orders", "Delivered orders"
+        builder.HasIndex(mo => mo.Status);
 
         // Composite index for store's orders by status
-        builder.HasIndex(mo => new { mo.StoreId, mo.StatusTypeId, mo.OrderDateTime })
-            .HasDatabaseName("IX_MedicineOrder_Store_Status_DateTime");
+        builder.HasIndex(mo => new { mo.StoreId, mo.Status, mo.OrderDateTime });
 
         // =============================================
         // RELATIONSHIPS
@@ -64,11 +61,6 @@ public class MedicineOrderConfiguration : IEntityTypeConfiguration<MedicineOrder
         builder.HasOne(mo => mo.Store)
             .WithMany(s => s.MedicineOrders)
             .HasForeignKey(mo => mo.StoreId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(mo => mo.StatusType)
-            .WithMany(st => st.MedicineOrders)
-            .HasForeignKey(mo => mo.StatusTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // One-to-Many: MedicineOrder → MedicineOrderDetails

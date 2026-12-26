@@ -30,7 +30,6 @@ public class PetOwnerRepository : Repository<PetOwner>, IPetOwnerRepository
             .Include(o => o.VetAppointments)
                 .ThenInclude(a => a.Vet)
             .Include(o => o.VetAppointments)
-                .ThenInclude(a => a.StatusType)
             .FirstOrDefaultAsync(o => o.PetOwnerId == ownerId);
     }
 

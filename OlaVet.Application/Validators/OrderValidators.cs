@@ -47,8 +47,8 @@ public class UpdateOrderStatusValidator : AbstractValidator<UpdateOrderStatusDto
 {
     public UpdateOrderStatusValidator()
     {
-        RuleFor(x => x.StatusId)
-            .GreaterThan(0).WithMessage("Status is required");
+        RuleFor(x => x.Status)
+            .IsInEnum().WithMessage("Unknown order status");
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");

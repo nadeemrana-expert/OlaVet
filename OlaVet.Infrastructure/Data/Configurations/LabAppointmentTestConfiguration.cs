@@ -8,7 +8,6 @@ public class LabAppointmentTestConfiguration : IEntityTypeConfiguration<LabAppoi
 {
     public void Configure(EntityTypeBuilder<LabAppointmentTest> builder)
     {
-        builder.ToTable("LabAppointmentTest");
 
         builder.HasKey(lat => lat.LabAppointmentTestId);
 
@@ -25,8 +24,14 @@ public class LabAppointmentTestConfiguration : IEntityTypeConfiguration<LabAppoi
         // INDEXES
         // =============================================
         // Crucial for retrieving all tests for a single appointment
-        builder.HasIndex(lat => lat.LabAppointmentId)
-            .HasDatabaseName("IX_LabAppointmentTest_AppointmentId");
+        // The same test can't be booked twice in one appointment.
+        builder.HasIndex(lat => new { lat.LabAppointmentId, lat.LabTestId })
+            .IsUnique();
+
+        builder.Property(lat => lat.Fee)
+            .HasPrecision(18, 2);
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_lab_appointment_tests_fee", "fee >= 0"));
 
         // =============================================
         // RELATIONSHIPS

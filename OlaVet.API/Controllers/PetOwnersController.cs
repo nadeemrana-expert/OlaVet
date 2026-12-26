@@ -116,7 +116,7 @@ public class PetOwnersController : ControllerBase
             Email = request.Email,
             ContactNumber = request.ContactNumber,
             HomeAddress = request.HomeAddress,
-            Age = request.Age,
+            DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
             Wallet = request.InitialWalletBalance
         };
@@ -146,7 +146,7 @@ public class PetOwnersController : ControllerBase
         owner.Email = request.Email ?? owner.Email;
         owner.ContactNumber = request.ContactNumber ?? owner.ContactNumber;
         owner.HomeAddress = request.HomeAddress ?? owner.HomeAddress;
-        owner.Age = request.Age ?? owner.Age;
+        owner.DateOfBirth = request.DateOfBirth ?? owner.DateOfBirth;
         owner.Gender = request.Gender ?? owner.Gender;
 
         _unitOfWork.PetOwners.Update(owner);
@@ -225,7 +225,7 @@ public class CreatePetOwnerRequest
     public required string Email { get; set; }
     public required string ContactNumber { get; set; }
     public string? HomeAddress { get; set; }
-    public int? Age { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public decimal InitialWalletBalance { get; set; } = 0;
 }
@@ -236,7 +236,7 @@ public class UpdatePetOwnerRequest
     public string? Email { get; set; }
     public string? ContactNumber { get; set; }
     public string? HomeAddress { get; set; }
-    public int? Age { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
 }
 

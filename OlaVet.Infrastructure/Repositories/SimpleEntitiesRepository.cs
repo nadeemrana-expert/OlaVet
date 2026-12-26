@@ -8,6 +8,7 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Infrastructure.Repositories;
 
 public class LabRepository : Repository<Lab>, ILabRepository
@@ -85,7 +86,6 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
             .Include(a => a.Lab)
-            .Include(a => a.StatusType)
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
             .FirstOrDefaultAsync(a => a.LabAppointmentId == appointmentId);
@@ -106,7 +106,6 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
         return await _context.LabAppointments
             .Include(a => a.Lab)
             .Include(a => a.Pet)
-            .Include(a => a.StatusType)
             .Where(a => a.PetOwnerId == ownerId)
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
@@ -116,7 +115,6 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
     {
         return await _context.LabAppointments
             .Include(a => a.Lab)
-            .Include(a => a.StatusType)
             .Where(a => a.PetId == petId)
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
@@ -131,7 +129,7 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Lab)
             .Where(a => a.AppointmentDateTime >= DateTime.UtcNow &&
                        a.AppointmentDateTime <= endDate &&
-                       a.StatusType.StatusName != "Cancelled")
+                       a.Status != AppointmentStatus.Cancelled)
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
@@ -141,7 +139,7 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
         return await _context.LabAppointments
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
-            .Where(a => a.StatusType.StatusName == "Completed" &&
+            .Where(a => a.Status == AppointmentStatus.Completed &&
                        a.LabAppointmentTests.Any(t => t.TestResult != null))
             .ToListAsync();
     }
@@ -152,7 +150,7 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Pet)
             .Include(a => a.Lab)
             .Include(a => a.LabAppointmentTests)
-            .Where(a => a.StatusType.StatusName == "Completed" &&
+            .Where(a => a.Status == AppointmentStatus.Completed &&
                        a.LabAppointmentTests.Any(t => t.TestResult == null))
             .ToListAsync();
     }
@@ -225,7 +223,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
 
     public async Task<IEnumerable<Store>> GetOpenStoresAsync()
     {
-        var currentTime = DateTime.UtcNow.TimeOfDay;
+        var currentTime = TimeOnly.FromDateTime(DateTime.UtcNow);
         return await _context.Stores
             .Where(s => s.OpeningTime.HasValue && s.ClosingTime.HasValue &&
                        s.OpeningTime.Value <= currentTime && s.ClosingTime.Value >= currentTime)
@@ -337,11 +335,11 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<MedicalRecord>> GetByTypeAsync(int recordTypeId)
+    public async Task<IEnumerable<MedicalRecord>> GetByTypeAsync(MedicalRecordType recordType)
     {
         return await _context.MedicalRecords
             .Include(r => r.Pet)
-            .Where(r => r.RecordTypeId == recordTypeId)
+            .Where(r => r.RecordType == recordType)
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }

@@ -12,6 +12,7 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.API.Controllers;
 
 [ApiController]
@@ -94,8 +95,8 @@ public class AppointmentsController : ControllerBase
             appointment.AppointmentDateTime,
             appointment.Reason,
             appointment.Notes,
-            Status = appointment.StatusType?.StatusName,
-            AppointmentType = appointment.VetAppointmentType?.TypeName,
+            Status = appointment.Status.ToString(),
+            AppointmentType = appointment.AppointmentType.ToString(),
             Pet = appointment.Pet == null ? null : new { appointment.Pet.PetId, appointment.Pet.Name, appointment.Pet.Species },
             Owner = appointment.PetOwner == null ? null : new { appointment.PetOwner.PetOwnerId, appointment.PetOwner.OwnerName },
             Vet = appointment.Vet == null ? null : new { appointment.Vet.VetId, appointment.Vet.VetName, appointment.Vet.Fee }
@@ -232,8 +233,8 @@ public class AppointmentsController : ControllerBase
             PetId = request.PetId,
             PetOwnerId = request.PetOwnerId,
             VetId = request.VetId,
-            VetAppointmentTypeId = request.AppointmentTypeId,
-            StatusTypeId = 1, // Scheduled
+            AppointmentType = request.AppointmentType,
+            Status = AppointmentStatus.Pending,
             AppointmentDateTime = request.AppointmentDateTime,
             Reason = request.Reason,
             Notes = request.Notes
@@ -294,7 +295,7 @@ public class AppointmentsController : ControllerBase
             appointment.LabAppointmentId,
             appointment.AppointmentDateTime,
             appointment.Notes,
-            Status = appointment.StatusType?.StatusName,
+            Status = appointment.Status.ToString(),
             Pet = appointment.Pet == null ? null : new { appointment.Pet.PetId, appointment.Pet.Name },
             Owner = appointment.PetOwner == null ? null : new { appointment.PetOwner.PetOwnerId, appointment.PetOwner.OwnerName },
             Lab = appointment.Lab == null ? null : new { appointment.Lab.LabId, appointment.Lab.LabName },
@@ -357,7 +358,7 @@ public class AppointmentsController : ControllerBase
             PetId = request.PetId,
             PetOwnerId = request.PetOwnerId,
             LabId = request.LabId,
-            StatusTypeId = 1, // Scheduled
+            Status = AppointmentStatus.Pending,
             AppointmentDateTime = request.AppointmentDateTime,
             Notes = request.Notes
         };
@@ -380,7 +381,7 @@ public class CreateVetAppointmentRequest
     public int PetId { get; set; }
     public int PetOwnerId { get; set; }
     public int VetId { get; set; }
-    public int AppointmentTypeId { get; set; } // 1 = Clinic, 2 = Video
+    public AppointmentType AppointmentType { get; set; } = AppointmentType.Clinic;
     public DateTime AppointmentDateTime { get; set; }
     public string? Reason { get; set; }
     public string? Notes { get; set; }

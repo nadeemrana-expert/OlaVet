@@ -3,6 +3,8 @@
 // Payment for lab services
 // =============================================
 
+using OlaVet.Domain.Enums;
+
 namespace OlaVet.Domain.Entities;
 
 /// <summary>
@@ -20,7 +22,7 @@ public class LabPayment
     // Payment Details
     public decimal Amount { get; set; }
     public DateTime PaymentDateTime { get; set; } = DateTime.UtcNow;
-    public string? PaymentMethod { get; set; }
+    public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Wallet;
     public string? TransactionId { get; set; }
 
     // Navigation properties

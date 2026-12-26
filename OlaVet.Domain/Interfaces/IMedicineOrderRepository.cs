@@ -4,6 +4,7 @@
 
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Domain.Interfaces;
 
 public interface IMedicineOrderRepository : IRepository<MedicineOrder>
@@ -26,7 +27,7 @@ public interface IMedicineOrderRepository : IRepository<MedicineOrder>
     /// <summary>
     /// Get orders by status
     /// </summary>
-    Task<IEnumerable<MedicineOrder>> GetByStatusAsync(string status);
+    Task<IEnumerable<MedicineOrder>> GetByStatusAsync(OrderStatus status);
 
     /// <summary>
     /// Calculate total revenue for date range

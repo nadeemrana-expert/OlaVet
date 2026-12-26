@@ -6,6 +6,7 @@
 using FluentValidation;
 using OlaVet.Application.DTOs.Pet;
 
+using OlaVet.Domain.Common;
 namespace OlaVet.Application.Validators;
 
 public class CreatePetValidator : AbstractValidator<CreatePetDto>
@@ -26,9 +27,10 @@ public class CreatePetValidator : AbstractValidator<CreatePetDto>
         RuleFor(x => x.Breed)
             .MaximumLength(100).WithMessage("Breed cannot exceed 100 characters");
 
-        RuleFor(x => x.Age)
-            .InclusiveBetween(0, 50).When(x => x.Age.HasValue)
-            .WithMessage("Age must be between 0 and 50");
+        RuleFor(x => x.DateOfBirth)
+            .LessThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow))
+            .When(x => x.DateOfBirth.HasValue)
+            .WithMessage("Date of birth can't be in the future");
 
         RuleFor(x => x.PetWeight)
             .GreaterThan(0).When(x => x.PetWeight.HasValue)
@@ -60,9 +62,10 @@ public class UpdatePetValidator : AbstractValidator<UpdatePetDto>
         RuleFor(x => x.Breed)
             .MaximumLength(100).WithMessage("Breed cannot exceed 100 characters");
 
-        RuleFor(x => x.Age)
-            .InclusiveBetween(0, 50).When(x => x.Age.HasValue)
-            .WithMessage("Age must be between 0 and 50");
+        RuleFor(x => x.DateOfBirth)
+            .LessThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow))
+            .When(x => x.DateOfBirth.HasValue)
+            .WithMessage("Date of birth can't be in the future");
 
         RuleFor(x => x.PetWeight)
             .GreaterThan(0).When(x => x.PetWeight.HasValue)

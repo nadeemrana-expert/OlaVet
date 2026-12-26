@@ -13,6 +13,7 @@ using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Application.Services.Implementations;
 
 public class OrderService : IOrderService
@@ -20,12 +21,6 @@ public class OrderService : IOrderService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IValidator<CreateOrderDto> _createOrderValidator;
-
-    private const int StatusPending = 1;
-    private const int StatusProcessing = 2;
-    private const int StatusShipped = 3;
-    private const int StatusDelivered = 4;
-    private const int StatusCancelled = 5;
 
     public OrderService(
         IUnitOfWork unitOfWork,
@@ -128,7 +123,7 @@ public class OrderService : IOrderService
             PetOwnerId = dto.PetOwnerId,
             StoreId = dto.StoreId,
             OrderDateTime = DateTime.UtcNow,
-            StatusTypeId = StatusPending,
+            Status = OrderStatus.Pending,
             TotalAmount = totalAmount,
             DeliveryAddress = dto.DeliveryAddress ?? owner.HomeAddress,
             MedicineOrderDetails = orderDetails
@@ -154,7 +149,12 @@ public class OrderService : IOrderService
         if (order == null)
             return Result<MedicineOrderDto>.Failure($"Order with ID {id} not found");
 
-        order.StatusTypeId = dto.StatusId;
+        if (!order.Status.CanTransitionTo(dto.Status))
+            return Result<MedicineOrderDto>.Failure($"Cannot change order status from {order.Status} to {dto.Status}");
+
+        order.Status = dto.Status;
+        if (dto.Status == OrderStatus.Delivered)
+            order.DeliveredDate = DateTime.UtcNow;
 
         _unitOfWork.MedicineOrders.Update(order);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -170,11 +170,8 @@ public class OrderService : IOrderService
         if (order == null)
             return Result.Failure($"Order with ID {id} not found");
 
-        if (order.StatusTypeId == StatusDelivered)
-            return Result.Failure("Cannot cancel a delivered order");
-
-        if (order.StatusTypeId == StatusCancelled)
-            return Result.Failure("Order is already cancelled");
+        if (!order.Status.CanTransitionTo(OrderStatus.Cancelled))
+            return Result.Failure($"A {order.Status} order can't be cancelled");
 
         // Refund to wallet
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(order.PetOwnerId, cancellationToken);
@@ -184,7 +181,7 @@ public class OrderService : IOrderService
             _unitOfWork.PetOwners.Update(owner);
         }
 
-        order.StatusTypeId = StatusCancelled;
+        order.Status = OrderStatus.Cancelled;
 
         _unitOfWork.MedicineOrders.Update(order);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -12,7 +12,6 @@ public class LabConfiguration : IEntityTypeConfiguration<Lab>
 {
     public void Configure(EntityTypeBuilder<Lab> builder)
     {
-        builder.ToTable("Lab");
         builder.HasKey(l => l.LabId);
 
         builder.Property(l => l.LabName)
@@ -27,8 +26,10 @@ public class LabConfiguration : IEntityTypeConfiguration<Lab>
             .HasMaxLength(20);
 
         builder.Property(l => l.Discount)
-            .HasColumnType("decimal(5,2)")
-            .HasDefaultValue(0);
+            .HasPrecision(5, 2)
+            .HasDefaultValue(0m);
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_labs_discount", "discount >= 0 AND discount <= 100"));
 
         builder.Property(l => l.Specialization)
             .HasMaxLength(200);
@@ -39,7 +40,6 @@ public class LabConfiguration : IEntityTypeConfiguration<Lab>
 
         builder.HasIndex(l => l.IsActive);
 
-        builder.HasIndex(l => new { l.IsActive, l.Specialization })
-            .HasDatabaseName("IX_Lab_IsActive_Specialization");
+        builder.HasIndex(l => new { l.IsActive, l.Specialization });
     }
 }

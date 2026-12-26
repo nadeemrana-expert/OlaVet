@@ -22,8 +22,8 @@ public class CreateVetAppointmentValidator : AbstractValidator<CreateVetAppointm
             .GreaterThan(DateTime.UtcNow.AddMinutes(-5))
             .WithMessage("Appointment date must be in the future");
 
-        RuleFor(x => x.VetAppointmentTypeId)
-            .GreaterThan(0).WithMessage("Appointment type is required");
+        RuleFor(x => x.AppointmentType)
+            .IsInEnum().WithMessage("Appointment type must be Clinic or Video");
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
@@ -58,8 +58,8 @@ public class UpdateAppointmentStatusValidator : AbstractValidator<UpdateAppointm
 {
     public UpdateAppointmentStatusValidator()
     {
-        RuleFor(x => x.StatusId)
-            .GreaterThan(0).WithMessage("Status is required");
+        RuleFor(x => x.Status)
+            .IsInEnum().WithMessage("Unknown appointment status");
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
