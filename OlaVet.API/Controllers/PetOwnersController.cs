@@ -48,10 +48,10 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         return Ok(owner);
     }
 
@@ -64,10 +64,10 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> GetWithPets(int id)
     {
         var owner = await _unitOfWork.PetOwners.GetWithPetsAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         return Ok(new
         {
             owner.PetOwnerId,
@@ -95,7 +95,7 @@ public class PetOwnersController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(term))
             return BadRequest(new { Message = "Search term is required" });
-            
+
         var owners = await _unitOfWork.PetOwners.SearchAsync(term);
         return Ok(owners);
     }
@@ -109,23 +109,23 @@ public class PetOwnersController : ControllerBase
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
-            
+
         var owner = new PetOwner
         {
             OwnerName = request.OwnerName,
             Email = request.Email,
             ContactNumber = request.ContactNumber,
             HomeAddress = request.HomeAddress,
-            Age = request.Age,
+            DateOfBirth = request.DateOfBirth,
             Gender = request.Gender,
             Wallet = request.InitialWalletBalance
         };
-        
+
         await _unitOfWork.PetOwners.AddAsync(owner);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created pet owner: {OwnerId} - {OwnerName}", owner.PetOwnerId, owner.OwnerName);
-        
+
         return CreatedAtAction(nameof(GetById), new { id = owner.PetOwnerId }, owner);
     }
 
@@ -138,20 +138,20 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] UpdatePetOwnerRequest request)
     {
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         owner.OwnerName = request.OwnerName ?? owner.OwnerName;
         owner.Email = request.Email ?? owner.Email;
         owner.ContactNumber = request.ContactNumber ?? owner.ContactNumber;
         owner.HomeAddress = request.HomeAddress ?? owner.HomeAddress;
-        owner.Age = request.Age ?? owner.Age;
+        owner.DateOfBirth = request.DateOfBirth ?? owner.DateOfBirth;
         owner.Gender = request.Gender ?? owner.Gender;
-        
+
         _unitOfWork.PetOwners.Update(owner);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return Ok(owner);
     }
 
@@ -164,18 +164,18 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> AddFunds(int id, [FromBody] AddFundsRequest request)
     {
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         if (request.Amount <= 0)
             return BadRequest(new { Message = "Amount must be greater than 0" });
-            
+
         owner.Wallet += request.Amount;
-        
+
         _unitOfWork.PetOwners.Update(owner);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return Ok(new { owner.Wallet, Message = $"Added {request.Amount:C} to wallet" });
     }
 
@@ -187,13 +187,13 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         _unitOfWork.PetOwners.SoftDelete(owner);
         await _unitOfWork.SaveChangesAsync();
-        
+
         return NoContent();
     }
 
@@ -206,10 +206,10 @@ public class PetOwnersController : ControllerBase
     public async Task<IActionResult> GetPaymentSummary(int id)
     {
         var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-        
+
         if (owner == null)
             return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-            
+
         var summary = await _unitOfWork.Payments.GetOwnerPaymentSummaryAsync(id);
         return Ok(summary);
     }
@@ -225,7 +225,7 @@ public class CreatePetOwnerRequest
     public required string Email { get; set; }
     public required string ContactNumber { get; set; }
     public string? HomeAddress { get; set; }
-    public int? Age { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public decimal InitialWalletBalance { get; set; } = 0;
 }
@@ -236,7 +236,7 @@ public class UpdatePetOwnerRequest
     public string? Email { get; set; }
     public string? ContactNumber { get; set; }
     public string? HomeAddress { get; set; }
-    public int? Age { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
 }
 

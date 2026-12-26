@@ -13,36 +13,33 @@ public class VetPaymentConfiguration : IEntityTypeConfiguration<VetPayment>
 {
     public void Configure(EntityTypeBuilder<VetPayment> builder)
     {
-        builder.ToTable("VetPayment");
         builder.HasKey(vp => vp.VetPaymentId);
-        
+
         // Properties
         builder.Property(vp => vp.Amount)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
-        
+
         builder.Property(vp => vp.PaymentMethod)
-            .HasMaxLength(50);
-        
+            .HasMaxLength(20); // enum stored as text
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_vet_payments_amount", "amount >= 0"));
+
         builder.Property(vp => vp.TransactionId)
             .HasMaxLength(100);
-        
+
         // Unique index on TransactionId
         builder.HasIndex(vp => vp.TransactionId)
-            .IsUnique()
-            .HasDatabaseName("IX_VetPayment_TransactionId");
-        
+            .IsUnique();
+
         // Index on payment date
-        builder.HasIndex(vp => vp.PaymentDateTime)
-            .HasDatabaseName("IX_VetPayment_PaymentDateTime");
-        
+        builder.HasIndex(vp => vp.PaymentDateTime);
+
         // FK indexes for query performance
-        builder.HasIndex(vp => vp.VetId)
-            .HasDatabaseName("IX_VetPayment_VetId");
-        
-        builder.HasIndex(vp => vp.PetOwnerId)
-            .HasDatabaseName("IX_VetPayment_PetOwnerId");
-        
+        builder.HasIndex(vp => vp.VetId);
+
+        builder.HasIndex(vp => vp.PetOwnerId);
+
         // Relationships configured in VetAppointment
     }
 }

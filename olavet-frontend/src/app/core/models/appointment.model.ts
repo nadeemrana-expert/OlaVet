@@ -1,3 +1,8 @@
+/** Mirrors OlaVet.Domain.Enums; the API sends and accepts enum names. */
+export type AppointmentType = 'Clinic' | 'Video';
+export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
+export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
+
 // =============================================
 // Appointment models — maps to OlaVet.Application.DTOs.Appointment
 // =============================================
@@ -47,7 +52,8 @@ export interface CreateVetAppointmentRequest {
   petId: number;
   petOwnerId: number;
   vetId: number;
-  appointmentTypeId: number;
+  appointmentType: AppointmentType;
+  /** ISO-8601 instant with offset, e.g. 2026-01-05T05:00:00.000Z */
   appointmentDateTime: string;
   reason?: string;
   notes?: string;

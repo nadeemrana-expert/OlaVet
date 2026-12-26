@@ -78,7 +78,7 @@ public record CreatePetDto
     public string Name { get; init; } = string.Empty;
     public string Species { get; init; } = string.Empty;
     public string? Breed { get; init; }
-    public int? Age { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public decimal? PetWeight { get; init; }
     public string? Color { get; init; }
     public string? Gender { get; init; }
@@ -92,7 +92,7 @@ public record UpdatePetDto
     public string Name { get; init; } = string.Empty;
     public string Species { get; init; } = string.Empty;
     public string? Breed { get; init; }
-    public int? Age { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public decimal? PetWeight { get; init; }
     public string? Color { get; init; }
     public string? Gender { get; init; }

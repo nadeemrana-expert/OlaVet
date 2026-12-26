@@ -26,27 +26,10 @@ public abstract class RepositoryTestBase : IDisposable
 
     private void SeedBaseData()
     {
-        // Seed lookup tables
-        Context.StatusTypes.AddRange(
-            new StatusType { StatusTypeId = 1, StatusName = "Scheduled", AppliesTo = "Appointment" },
-            new StatusType { StatusTypeId = 2, StatusName = "Confirmed", AppliesTo = "Appointment" },
-            new StatusType { StatusTypeId = 3, StatusName = "Completed", AppliesTo = "Appointment" },
-            new StatusType { StatusTypeId = 4, StatusName = "Cancelled", AppliesTo = "Appointment" }
-        );
-
-        Context.VetAppointmentTypes.AddRange(
-            new VetAppointmentType { VetAppointmentTypeId = 1, TypeName = "Clinic Visit" },
-            new VetAppointmentType { VetAppointmentTypeId = 2, TypeName = "Video Call" }
-        );
-
+        // Seed lookup tables (statuses and appointment/record types are enums, so need no seeding)
         Context.MedicineTypes.AddRange(
             new MedicineType { MedicineTypeId = 1, TypeName = "Antibiotic" },
             new MedicineType { MedicineTypeId = 2, TypeName = "Antiparasitic" }
-        );
-
-        Context.RecordTypes.AddRange(
-            new RecordType { RecordTypeId = 1, TypeName = "Checkup" },
-            new RecordType { RecordTypeId = 2, TypeName = "Vaccination" }
         );
 
         Context.SaveChanges();
@@ -60,7 +43,7 @@ public abstract class RepositoryTestBase : IDisposable
             Email = $"{name.Replace(" ", "").ToLower()}@test.com",
             ContactNumber = "+92-300-1234567",
             HomeAddress = "Test Address, Lahore",
-            Age = 30,
+            DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-30),
             Gender = "Male",
             Wallet = 5000
         };
@@ -95,7 +78,7 @@ public abstract class RepositoryTestBase : IDisposable
             Name = name,
             Species = "Dog",
             Breed = "Labrador",
-            Age = 3,
+            DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-3),
             PetWeight = 25.5m,
             Color = "Golden",
             Gender = "Male"

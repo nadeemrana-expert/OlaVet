@@ -13,55 +13,55 @@ public class MedicineOrderDetailConfiguration : IEntityTypeConfiguration<Medicin
 {
     public void Configure(EntityTypeBuilder<MedicineOrderDetail> builder)
     {
-        builder.ToTable("MedicineOrderDetails");
-        
+
         builder.HasKey(mod => mod.OrderDetailId);
-        
+
         // =============================================
         // PROPERTIES
         // =============================================
-        
+
         builder.Property(mod => mod.Quantity)
             .IsRequired();
-        
+
         builder.Property(mod => mod.UnitPrice)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
-        
+
         // =============================================
         // COMPUTED COLUMN - Database calculates this
         // =============================================
-        
-        builder.Property(mod => mod.Subtotal)
-            .HasColumnType("decimal(18,2)")
-            .HasComputedColumnSql("[Quantity] * [UnitPrice]", stored: true);
+
+        // Subtotal is computed in C# (Quantity * UnitPrice) and not stored; EF ignores get-only properties.
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_medicine_order_details_quantity", "quantity > 0");
+            t.HasCheckConstraint("ck_medicine_order_details_unit_price", "unit_price >= 0");
+        });
         // stored: true = computed once and stored (faster reads, slower writes)
         // stored: false = computed on every read (slower reads, faster writes)
-        
+
         // =============================================
         // RELATIONSHIPS
         // =============================================
-        
+
         builder.HasOne(mod => mod.MedicineOrder)
             .WithMany(mo => mo.MedicineOrderDetails)
             .HasForeignKey(mod => mod.MedicineOrderId)
             .OnDelete(DeleteBehavior.Cascade);
-        
+
         builder.HasOne(mod => mod.Medicine)
             .WithMany(m => m.MedicineOrderDetails)
             .HasForeignKey(mod => mod.MedicineId)
             .OnDelete(DeleteBehavior.Restrict);  // Don't delete medicine if it's in orders
-        
+
         // =============================================
         // INDEXES
         // =============================================
-        
+
         // Index for finding all items in an order
-        builder.HasIndex(mod => mod.MedicineOrderId)
-            .HasDatabaseName("IX_MedicineOrderDetail_MedicineOrderId");
-        
+        builder.HasIndex(mod => mod.MedicineOrderId);
+
         // Index for finding all orders containing a medicine
-        builder.HasIndex(mod => mod.MedicineId)
-            .HasDatabaseName("IX_MedicineOrderDetail_MedicineId");
+        builder.HasIndex(mod => mod.MedicineId);
     }
 }

@@ -3,6 +3,7 @@
 // DTOs for Medicine Order operations
 // =============================================
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Application.DTOs.Order;
 
 /// <summary>
@@ -61,7 +62,7 @@ public record CreateOrderItemDto
 /// </summary>
 public record UpdateOrderStatusDto
 {
-    public int StatusId { get; init; }
+    public OrderStatus Status { get; init; }
     public string? Notes { get; init; }
 }
 

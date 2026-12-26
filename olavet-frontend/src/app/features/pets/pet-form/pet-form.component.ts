@@ -28,13 +28,15 @@ export class PetFormComponent implements OnInit {
   isEdit = false;
   petId: number | null = null;
   loading = false;
+  readonly today = new Date().toISOString().slice(0, 10); // yyyy-MM-dd, for the date input max
 
   ngOnInit(): void {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(100)]],
       species: ['', Validators.required],
       breed: ['', Validators.maxLength(100)],
-      age: [null, [Validators.required, Validators.min(0)]],
+      // Age is derived by the API from the date of birth, so only the date is edited.
+      dateOfBirth: [null as string | null],
       petWeight: [null, [Validators.min(0)]],
       color: [''],
       gender: ['', Validators.required],

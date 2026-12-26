@@ -12,6 +12,7 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.API.Controllers;
 
 [ApiController]
@@ -77,7 +78,7 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> GetVetAppointment(int id)
     {
         var appointment = await _unitOfWork.VetAppointments.GetWithDetailsAsync(id);
-        
+
         if (appointment == null)
             return NotFound(new { Message = $"Vet appointment with ID {id} not found" });
 
@@ -87,15 +88,15 @@ public class AppointmentsController : ControllerBase
         // Vet can only see their own appointments
         if (User.IsVet() && appointment.VetId != User.GetVetId())
             return Forbid();
-            
+
         return Ok(new
         {
             appointment.VetAppointmentId,
             appointment.AppointmentDateTime,
             appointment.Reason,
             appointment.Notes,
-            Status = appointment.StatusType?.StatusName,
-            AppointmentType = appointment.VetAppointmentType?.TypeName,
+            Status = appointment.Status.ToString(),
+            AppointmentType = appointment.AppointmentType.ToString(),
             Pet = appointment.Pet == null ? null : new { appointment.Pet.PetId, appointment.Pet.Name, appointment.Pet.Species },
             Owner = appointment.PetOwner == null ? null : new { appointment.PetOwner.PetOwnerId, appointment.PetOwner.OwnerName },
             Vet = appointment.Vet == null ? null : new { appointment.Vet.VetId, appointment.Vet.VetName, appointment.Vet.Fee }
@@ -219,31 +220,31 @@ public class AppointmentsController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         // Check time slot availability
         var isAvailable = await _unitOfWork.VetAppointments
             .IsTimeSlotAvailableAsync(request.VetId, request.AppointmentDateTime);
-            
+
         if (!isAvailable)
             return BadRequest(new { Message = "The selected time slot is not available" });
-            
+
         var appointment = new VetAppointment
         {
             PetId = request.PetId,
             PetOwnerId = request.PetOwnerId,
             VetId = request.VetId,
-            VetAppointmentTypeId = request.AppointmentTypeId,
-            StatusTypeId = 1, // Scheduled
+            AppointmentType = request.AppointmentType,
+            Status = AppointmentStatus.Pending,
             AppointmentDateTime = request.AppointmentDateTime,
             Reason = request.Reason,
             Notes = request.Notes
         };
-        
+
         await _unitOfWork.VetAppointments.AddAsync(appointment);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created vet appointment: {AppointmentId}", appointment.VetAppointmentId);
-        
+
         return CreatedAtAction(nameof(GetVetAppointment), new { id = appointment.VetAppointmentId }, appointment);
     }
 
@@ -281,20 +282,20 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> GetLabAppointment(int id)
     {
         var appointment = await _unitOfWork.LabAppointments.GetWithDetailsAsync(id);
-        
+
         if (appointment == null)
             return NotFound(new { Message = $"Lab appointment with ID {id} not found" });
 
         // PetOwner can only see their own appointments
         if (User.IsPetOwner() && appointment.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             appointment.LabAppointmentId,
             appointment.AppointmentDateTime,
             appointment.Notes,
-            Status = appointment.StatusType?.StatusName,
+            Status = appointment.Status.ToString(),
             Pet = appointment.Pet == null ? null : new { appointment.Pet.PetId, appointment.Pet.Name },
             Owner = appointment.PetOwner == null ? null : new { appointment.PetOwner.PetOwnerId, appointment.PetOwner.OwnerName },
             Lab = appointment.Lab == null ? null : new { appointment.Lab.LabId, appointment.Lab.LabName },
@@ -351,22 +352,22 @@ public class AppointmentsController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         var appointment = new LabAppointment
         {
             PetId = request.PetId,
             PetOwnerId = request.PetOwnerId,
             LabId = request.LabId,
-            StatusTypeId = 1, // Scheduled
+            Status = AppointmentStatus.Pending,
             AppointmentDateTime = request.AppointmentDateTime,
             Notes = request.Notes
         };
-        
+
         await _unitOfWork.LabAppointments.AddAsync(appointment);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created lab appointment: {AppointmentId}", appointment.LabAppointmentId);
-        
+
         return CreatedAtAction(nameof(GetLabAppointment), new { id = appointment.LabAppointmentId }, appointment);
     }
 }
@@ -380,7 +381,7 @@ public class CreateVetAppointmentRequest
     public int PetId { get; set; }
     public int PetOwnerId { get; set; }
     public int VetId { get; set; }
-    public int AppointmentTypeId { get; set; } // 1 = Clinic, 2 = Video
+    public AppointmentType AppointmentType { get; set; } = AppointmentType.Clinic;
     public DateTime AppointmentDateTime { get; set; }
     public string? Reason { get; set; }
     public string? Notes { get; set; }

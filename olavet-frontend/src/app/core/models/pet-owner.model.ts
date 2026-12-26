@@ -34,7 +34,8 @@ export interface CreatePetOwnerRequest {
   email: string;
   contactNumber: string;
   homeAddress?: string;
-  age?: number;
+  /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
+  dateOfBirth?: string;
   gender?: string;
   initialWalletBalance: number;
 }
@@ -44,7 +45,8 @@ export interface UpdatePetOwnerRequest {
   email?: string;
   contactNumber?: string;
   homeAddress?: string;
-  age?: number;
+  /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
+  dateOfBirth?: string;
   gender?: string;
 }
 

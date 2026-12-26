@@ -3,6 +3,7 @@
 // DTOs for Appointment operations
 // =============================================
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Application.DTOs.Appointment;
 
 /// <summary>
@@ -59,7 +60,7 @@ public record CreateVetAppointmentDto
     public int PetId { get; init; }
     public int VetId { get; init; }
     public DateTime AppointmentDate { get; init; }
-    public int VetAppointmentTypeId { get; init; }
+    public AppointmentType AppointmentType { get; init; } = AppointmentType.Clinic;
     public string? Notes { get; init; }
 }
 
@@ -80,7 +81,7 @@ public record CreateLabAppointmentDto
 /// </summary>
 public record UpdateAppointmentStatusDto
 {
-    public int StatusId { get; init; }
+    public AppointmentStatus Status { get; init; }
     public string? Notes { get; init; }
 }
 
@@ -105,7 +106,7 @@ public record SearchAppointmentsDto
     public int? OwnerId { get; init; }
     public DateTime? FromDate { get; init; }
     public DateTime? ToDate { get; init; }
-    public int? StatusId { get; init; }
+    public AppointmentStatus? Status { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 10;
 }

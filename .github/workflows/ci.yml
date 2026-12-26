@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every pull request, whatever its base branch (stacked PRs target another feature branch).
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 # Cancel an in-progress run when a newer commit is pushed to the same branch/PR.
@@ -34,6 +34,17 @@ jobs:
 
       - name: Build
         run: dotnet build OlaVet.slnx --no-restore --configuration Release
+
+      # Fails if the EF Core model was changed without adding a migration.
+      - name: Check migrations are up to date
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes \
+            --project OlaVet.Infrastructure --startup-project OlaVet.API \
+            --no-build --configuration Release
+        env:
+          # Only needed so the API's startup code can build its service container; nothing connects to it.
+          ConnectionStrings__DefaultConnection: Host=localhost;Database=unused
 
       - name: Test
         run: >

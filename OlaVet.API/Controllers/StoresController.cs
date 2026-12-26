@@ -10,6 +10,7 @@ using OlaVet.API.Security;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.API.Controllers;
 
 [ApiController]
@@ -45,10 +46,10 @@ public class StoresController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var store = await _unitOfWork.Stores.GetByIdAsync(id);
-        
+
         if (store == null)
             return NotFound(new { Message = $"Store with ID {id} not found" });
-            
+
         return Ok(store);
     }
 
@@ -59,17 +60,17 @@ public class StoresController : ControllerBase
     public async Task<IActionResult> GetWithInventory(int id)
     {
         var store = await _unitOfWork.Stores.GetWithInventoryAsync(id);
-        
+
         if (store == null)
             return NotFound(new { Message = $"Store with ID {id} not found" });
-            
+
         return Ok(new
         {
             store.StoreId,
             store.StoreName,
             store.StoreAddress,
-            OpeningTime = store.OpeningTime?.ToString(@"hh\:mm"),
-            ClosingTime = store.ClosingTime?.ToString(@"hh\:mm"),
+            OpeningTime = store.OpeningTime?.ToString("HH:mm"),
+            ClosingTime = store.ClosingTime?.ToString("HH:mm"),
             Inventory = (store.Inventories ?? Enumerable.Empty<OlaVet.Domain.Entities.Inventory>()).Select(i => new
             {
                 i.InventoryId,
@@ -110,7 +111,7 @@ public class StoresController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(term))
             return BadRequest(new { Message = "Search term is required" });
-            
+
         var stores = await _unitOfWork.Stores.SearchAsync(term);
         return Ok(stores);
     }
@@ -202,21 +203,21 @@ public class MedicineOrdersController : ControllerBase
     public async Task<IActionResult> GetById(int id)
     {
         var order = await _unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
-        
+
         if (order == null)
             return NotFound(new { Message = $"Order with ID {id} not found" });
 
         // PetOwner can only see their own orders
         if (User.IsPetOwner() && order.PetOwnerId != User.GetPetOwnerId())
             return Forbid();
-            
+
         return Ok(new
         {
             order.MedicineOrderId,
             order.OrderDateTime,
             order.TotalAmount,
             order.DeliveryAddress,
-            Status = order.StatusType?.StatusName,
+            Status = order.Status.ToString(),
             Store = order.Store == null ? null : new { order.Store.StoreId, order.Store.StoreName },
             Owner = order.PetOwner == null ? null : new { order.PetOwner.PetOwnerId, order.PetOwner.OwnerName },
             Items = (order.MedicineOrderDetails ?? Enumerable.Empty<OlaVet.Domain.Entities.MedicineOrderDetail>()).Select(d => new
@@ -274,21 +275,21 @@ public class MedicineOrdersController : ControllerBase
             if (ownerId == null || request.PetOwnerId != ownerId)
                 return Forbid();
         }
-            
+
         var order = new MedicineOrder
         {
             PetOwnerId = request.PetOwnerId,
             StoreId = request.StoreId,
-            StatusTypeId = 7, // Pending
+            Status = OrderStatus.Pending,
             DeliveryAddress = request.DeliveryAddress,
             TotalAmount = 0 // Will be calculated
         };
-        
+
         await _unitOfWork.MedicineOrders.AddAsync(order);
         await _unitOfWork.SaveChangesAsync();
-        
+
         _logger.LogInformation("Created order: {OrderId}", order.MedicineOrderId);
-        
+
         return CreatedAtAction(nameof(GetById), new { id = order.MedicineOrderId }, order);
     }
 }

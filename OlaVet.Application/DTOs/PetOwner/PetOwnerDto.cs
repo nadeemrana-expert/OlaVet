@@ -53,7 +53,7 @@ public record CreatePetOwnerDto
     public string Email { get; init; } = string.Empty;
     public string ContactNumber { get; init; } = string.Empty;
     public string? HomeAddress { get; init; }
-    public int? Age { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public string? Gender { get; init; }
     public decimal InitialWalletBalance { get; init; }
 }
@@ -67,7 +67,7 @@ public record UpdatePetOwnerDto
     public string Email { get; init; } = string.Empty;
     public string ContactNumber { get; init; } = string.Empty;
     public string? HomeAddress { get; init; }
-    public int? Age { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public string? Gender { get; init; }
 }
 

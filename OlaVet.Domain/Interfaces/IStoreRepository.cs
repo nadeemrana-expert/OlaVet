@@ -16,27 +16,27 @@ public interface IStoreRepository : IRepository<Store>
     /// Get store with inventory
     /// </summary>
     Task<Store?> GetWithInventoryAsync(int storeId);
-    
+
     /// <summary>
     /// Search stores by name or address
     /// </summary>
     Task<IEnumerable<Store>> SearchAsync(string searchTerm);
-    
+
     /// <summary>
     /// Get stores with a specific medicine in stock
     /// </summary>
     Task<IEnumerable<Store>> GetStoresWithMedicineAsync(int medicineId);
-    
+
     /// <summary>
     /// Get top rated stores
     /// </summary>
     Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10);
-    
+
     /// <summary>
     /// Get stores with average rating
     /// </summary>
     Task<IEnumerable<StoreWithRating>> GetStoresWithRatingsAsync();
-    
+
     /// <summary>
     /// Get currently open stores
     /// </summary>
@@ -52,8 +52,8 @@ public class StoreWithRating
     public string StoreName { get; set; } = string.Empty;
     public string? StoreAddress { get; set; }
     public string ContactNumber { get; set; } = string.Empty;
-    public TimeSpan? OpeningTime { get; set; }
-    public TimeSpan? ClosingTime { get; set; }
+    public TimeOnly? OpeningTime { get; set; }
+    public TimeOnly? ClosingTime { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
     public int OrderCount { get; set; }

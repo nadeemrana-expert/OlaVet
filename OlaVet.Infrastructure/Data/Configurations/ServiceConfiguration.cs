@@ -8,7 +8,6 @@ public class ServiceConfiguration : IEntityTypeConfiguration<Service>
 {
     public void Configure(EntityTypeBuilder<Service> builder)
     {
-        builder.ToTable("Service");
 
         builder.HasKey(s => s.ServiceId);
 
@@ -21,11 +20,10 @@ public class ServiceConfiguration : IEntityTypeConfiguration<Service>
             .HasMaxLength(500);
 
         builder.Property(s => s.ServiceFee)
-            .HasColumnType("decimal(18,2)");
+            .HasPrecision(18, 2);
 
         // INDEXES
-        builder.HasIndex(s => new { s.VetId, s.ServiceType })
-            .HasDatabaseName("IX_Service_Vet_Type");
+        builder.HasIndex(s => new { s.VetId, s.ServiceType });
 
         // RELATIONSHIPS
         builder.HasOne(s => s.Vet)

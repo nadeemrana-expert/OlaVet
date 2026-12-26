@@ -8,19 +8,20 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Infrastructure.Repositories;
 
 public class LabRepository : Repository<Lab>, ILabRepository
 {
     public LabRepository(OlaVetDbContext context) : base(context) { }
-    
+
     public async Task<Lab?> GetWithAppointmentsAsync(int labId)
     {
         return await _context.Labs
             .Include(l => l.LabAppointments)
             .FirstOrDefaultAsync(l => l.LabId == labId);
     }
-    
+
     public async Task<IEnumerable<Lab>> SearchAsync(string searchTerm)
     {
         var term = searchTerm.ToLower();
@@ -32,14 +33,14 @@ public class LabRepository : Repository<Lab>, ILabRepository
             .AsNoTracking()
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Lab>> GetBySpecializationAsync(string specialization)
     {
         return await _context.Labs
             .Where(l => l.Specialization != null && l.Specialization.Contains(specialization))
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Lab>> GetTopRatedAsync(int count = 10)
     {
         var topLabIds = await _context.LabReviews
@@ -49,13 +50,13 @@ public class LabRepository : Repository<Lab>, ILabRepository
             .Take(count)
             .Select(x => x.LabId)
             .ToListAsync();
-            
+
         return await _context.Labs
             .Where(l => topLabIds.Contains(l.LabId))
             .AsNoTracking()
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabWithRating>> GetLabsWithRatingsAsync()
     {
         return await _context.Labs
@@ -78,19 +79,18 @@ public class LabRepository : Repository<Lab>, ILabRepository
 public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointmentRepository
 {
     public LabAppointmentRepository(OlaVetDbContext context) : base(context) { }
-    
+
     public async Task<LabAppointment?> GetWithDetailsAsync(int appointmentId)
     {
         return await _context.LabAppointments
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
             .Include(a => a.Lab)
-            .Include(a => a.StatusType)
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
             .FirstOrDefaultAsync(a => a.LabAppointmentId == appointmentId);
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetByLabAndDateAsync(int labId, DateTime date)
     {
         return await _context.LabAppointments
@@ -100,28 +100,26 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetByOwnerIdAsync(int ownerId)
     {
         return await _context.LabAppointments
             .Include(a => a.Lab)
             .Include(a => a.Pet)
-            .Include(a => a.StatusType)
             .Where(a => a.PetOwnerId == ownerId)
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetByPetIdAsync(int petId)
     {
         return await _context.LabAppointments
             .Include(a => a.Lab)
-            .Include(a => a.StatusType)
             .Where(a => a.PetId == petId)
             .OrderByDescending(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetUpcomingAsync(int days = 7)
     {
         var endDate = DateTime.UtcNow.AddDays(days);
@@ -129,30 +127,30 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Pet)
             .Include(a => a.PetOwner)
             .Include(a => a.Lab)
-            .Where(a => a.AppointmentDateTime >= DateTime.UtcNow && 
+            .Where(a => a.AppointmentDateTime >= DateTime.UtcNow &&
                        a.AppointmentDateTime <= endDate &&
-                       a.StatusType.StatusName != "Cancelled")
+                       a.Status != AppointmentStatus.Cancelled)
             .OrderBy(a => a.AppointmentDateTime)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetCompletedWithResultsAsync()
     {
         return await _context.LabAppointments
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
-            .Where(a => a.StatusType.StatusName == "Completed" &&
+            .Where(a => a.Status == AppointmentStatus.Completed &&
                        a.LabAppointmentTests.Any(t => t.TestResult != null))
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<LabAppointment>> GetAwaitingResultsAsync()
     {
         return await _context.LabAppointments
             .Include(a => a.Pet)
             .Include(a => a.Lab)
             .Include(a => a.LabAppointmentTests)
-            .Where(a => a.StatusType.StatusName == "Completed" &&
+            .Where(a => a.Status == AppointmentStatus.Completed &&
                        a.LabAppointmentTests.Any(t => t.TestResult == null))
             .ToListAsync();
     }
@@ -161,7 +159,7 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
 public class StoreRepository : Repository<Store>, IStoreRepository
 {
     public StoreRepository(OlaVetDbContext context) : base(context) { }
-    
+
     public async Task<Store?> GetWithInventoryAsync(int storeId)
     {
         return await _context.Stores
@@ -169,7 +167,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
                 .ThenInclude(i => i.Medicine)
             .FirstOrDefaultAsync(s => s.StoreId == storeId);
     }
-    
+
     public async Task<IEnumerable<Store>> SearchAsync(string searchTerm)
     {
         var term = searchTerm.ToLower();
@@ -180,14 +178,14 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             .AsNoTracking()
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Store>> GetStoresWithMedicineAsync(int medicineId)
     {
         return await _context.Stores
             .Where(s => s.Inventories.Any(i => i.MedicineId == medicineId && i.Quantity > 0))
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10)
     {
         var topStoreIds = await _context.StoreReviews
@@ -197,13 +195,13 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             .Take(count)
             .Select(x => x.StoreId)
             .ToListAsync();
-            
+
         return await _context.Stores
             .Where(s => topStoreIds.Contains(s.StoreId))
             .AsNoTracking()
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<StoreWithRating>> GetStoresWithRatingsAsync()
     {
         return await _context.Stores
@@ -222,10 +220,10 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             })
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Store>> GetOpenStoresAsync()
     {
-        var currentTime = DateTime.UtcNow.TimeOfDay;
+        var currentTime = TimeOnly.FromDateTime(DateTime.UtcNow);
         return await _context.Stores
             .Where(s => s.OpeningTime.HasValue && s.ClosingTime.HasValue &&
                        s.OpeningTime.Value <= currentTime && s.ClosingTime.Value >= currentTime)
@@ -236,7 +234,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
 public class MedicineRepository : Repository<Medicine>, IMedicineRepository
 {
     public MedicineRepository(OlaVetDbContext context) : base(context) { }
-    
+
     public async Task<Medicine?> GetWithDetailsAsync(int medicineId)
     {
         return await _context.Medicines
@@ -245,7 +243,7 @@ public class MedicineRepository : Repository<Medicine>, IMedicineRepository
                 .ThenInclude(i => i.Store)
             .FirstOrDefaultAsync(m => m.MedicineId == medicineId);
     }
-    
+
     public async Task<IEnumerable<Medicine>> SearchAsync(string searchTerm)
     {
         var term = searchTerm.ToLower();
@@ -255,35 +253,35 @@ public class MedicineRepository : Repository<Medicine>, IMedicineRepository
                        (m.Manufacturer != null && m.Manufacturer.ToLower().Contains(term)))
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Medicine>> GetByTypeAsync(int medicineTypeId)
     {
         return await _context.Medicines
             .Where(m => m.MedicineTypeId == medicineTypeId)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Medicine>> GetInStockAtStoreAsync(int storeId)
     {
         return await _context.Medicines
             .Where(m => m.Inventories.Any(i => i.StoreId == storeId && i.Quantity > 0))
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Medicine>> GetPrescriptionMedicinesAsync()
     {
         return await _context.Medicines
             .Where(m => m.RequiresPrescription)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<Medicine>> GetOtcMedicinesAsync()
     {
         return await _context.Medicines
             .Where(m => !m.RequiresPrescription)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicineWithStock>> GetLowStockAsync(int threshold = 10)
     {
         return await _context.Medicines
@@ -306,7 +304,7 @@ public class MedicineRepository : Repository<Medicine>, IMedicineRepository
 public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecordRepository
 {
     public MedicalRecordRepository(OlaVetDbContext context) : base(context) { }
-    
+
     public async Task<MedicalRecord?> GetWithDetailsAsync(int recordId)
     {
         return await _context.MedicalRecords
@@ -316,7 +314,7 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .Include(r => r.Vet)
             .FirstOrDefaultAsync(r => r.RecordId == recordId);
     }
-    
+
     public async Task<IEnumerable<MedicalRecord>> GetByPetIdAsync(int petId)
     {
         return await _context.MedicalRecords
@@ -326,7 +324,7 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicalRecord>> GetByOwnerIdAsync(int ownerId)
     {
         return await _context.MedicalRecords
@@ -336,16 +334,16 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }
-    
-    public async Task<IEnumerable<MedicalRecord>> GetByTypeAsync(int recordTypeId)
+
+    public async Task<IEnumerable<MedicalRecord>> GetByTypeAsync(MedicalRecordType recordType)
     {
         return await _context.MedicalRecords
             .Include(r => r.Pet)
-            .Where(r => r.RecordTypeId == recordTypeId)
+            .Where(r => r.RecordType == recordType)
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicalRecord>> GetByVetIdAsync(int vetId)
     {
         return await _context.MedicalRecords
@@ -355,7 +353,7 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicalRecord>> GetByDateRangeAsync(DateTime startDate, DateTime endDate)
     {
         return await _context.MedicalRecords
@@ -365,7 +363,7 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
             .OrderByDescending(r => r.RecordDate)
             .ToListAsync();
     }
-    
+
     public async Task<IEnumerable<MedicalRecord>> SearchByDiagnosisAsync(string searchTerm)
     {
         var term = searchTerm.ToLower();

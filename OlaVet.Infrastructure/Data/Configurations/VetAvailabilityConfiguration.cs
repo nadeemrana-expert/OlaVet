@@ -8,14 +8,12 @@ public class VetAvailabilityConfiguration : IEntityTypeConfiguration<VetAvailabi
 {
     public void Configure(EntityTypeBuilder<VetAvailability> builder)
     {
-        builder.ToTable("VetAvailability");
 
         builder.HasKey(va => va.AvailabilityId);
 
         // PROPERTIES
         builder.Property(va => va.DayOfWeek)
-            .IsRequired()
-            .HasMaxLength(20);
+            .IsRequired(); // stored as text ("Monday") by the enum convention in OlaVetDbContext
 
         builder.Property(va => va.StartTime)
             .IsRequired();
@@ -24,8 +22,14 @@ public class VetAvailabilityConfiguration : IEntityTypeConfiguration<VetAvailabi
             .IsRequired();
 
         // INDEXES
-        builder.HasIndex(va => new { va.VetId, va.DayOfWeek })
-            .HasDatabaseName("IX_VetAvailability_Vet_Day");
+        builder.HasIndex(va => new { va.VetId, va.DayOfWeek, va.StartTime })
+            .IsUnique();
+
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_vet_availabilities_time_range", "end_time > start_time");
+            t.HasCheckConstraint("ck_vet_availabilities_slot_duration", "slot_duration_minutes > 0");
+        });
 
         // RELATIONSHIPS
         builder.HasOne(va => va.Vet)

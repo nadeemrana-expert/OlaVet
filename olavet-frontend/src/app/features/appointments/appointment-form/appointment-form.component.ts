@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import type { AppointmentType } from '../../../core/models/appointment.model';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { VetService } from '../../../core/services/vet.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -29,6 +30,13 @@ import { NotificationService } from '../../../core/services/notification.service
           <div class="form-group">
             <label for="petOwnerId">Owner ID *</label>
             <input id="petOwnerId" formControlName="petOwnerId" type="number" />
+          </div>
+          <div class="form-group">
+            <label for="appointmentType">Type *</label>
+            <select id="appointmentType" formControlName="appointmentType">
+              <option value="Clinic">Clinic visit</option>
+              <option value="Video">Video consultation</option>
+            </select>
           </div>
           <div class="form-group">
             <label for="appointmentDateTime">Date & Time *</label>
@@ -71,14 +79,18 @@ export class AppointmentFormComponent implements OnInit {
       appointmentDateTime: ['', Validators.required],
       reason: ['', Validators.required],
       notes: [''],
-      vetAppointmentTypeId: [1],
+      appointmentType: ['Clinic' as AppointmentType, Validators.required],
     });
   }
 
   submit(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.loading = true;
-    this.appointmentService.createVetAppointment(this.form.value).subscribe({
+    const value = this.form.value;
+    // <input type="datetime-local"> gives local time with no offset ("2026-01-05T10:00").
+    // Convert it to an ISO instant so the API stores the moment the user actually meant.
+    const request = { ...value, appointmentDateTime: new Date(value.appointmentDateTime).toISOString() };
+    this.appointmentService.createVetAppointment(request).subscribe({
       next: () => {
         this.notify.success('Appointment created!');
         this.router.navigate(['/appointments']);

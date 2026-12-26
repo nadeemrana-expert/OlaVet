@@ -13,36 +13,33 @@ public class LabPaymentConfiguration : IEntityTypeConfiguration<LabPayment>
 {
     public void Configure(EntityTypeBuilder<LabPayment> builder)
     {
-        builder.ToTable("LabPayment");
         builder.HasKey(lp => lp.LabPaymentId);
-        
+
         // Properties
         builder.Property(lp => lp.Amount)
-            .HasColumnType("decimal(18,2)")
+            .HasPrecision(18, 2)
             .IsRequired();
-        
+
         builder.Property(lp => lp.PaymentMethod)
-            .HasMaxLength(50);
-        
+            .HasMaxLength(20); // enum stored as text
+
+        builder.ToTable(t => t.HasCheckConstraint("ck_lab_payments_amount", "amount >= 0"));
+
         builder.Property(lp => lp.TransactionId)
             .HasMaxLength(100);
-        
+
         // Unique index on TransactionId
         builder.HasIndex(lp => lp.TransactionId)
-            .IsUnique()
-            .HasDatabaseName("IX_LabPayment_TransactionId");
-        
+            .IsUnique();
+
         // Index on payment date
-        builder.HasIndex(lp => lp.PaymentDateTime)
-            .HasDatabaseName("IX_LabPayment_PaymentDateTime");
-        
+        builder.HasIndex(lp => lp.PaymentDateTime);
+
         // FK indexes for query performance
-        builder.HasIndex(lp => lp.LabId)
-            .HasDatabaseName("IX_LabPayment_LabId");
-        
-        builder.HasIndex(lp => lp.PetOwnerId)
-            .HasDatabaseName("IX_LabPayment_PetOwnerId");
-        
+        builder.HasIndex(lp => lp.LabId);
+
+        builder.HasIndex(lp => lp.PetOwnerId);
+
         // Relationships configured in LabAppointment
     }
 }

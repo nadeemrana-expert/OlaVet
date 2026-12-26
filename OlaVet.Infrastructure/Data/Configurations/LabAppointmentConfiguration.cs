@@ -8,7 +8,6 @@ public class LabAppointmentConfiguration : IEntityTypeConfiguration<LabAppointme
 {
     public void Configure(EntityTypeBuilder<LabAppointment> builder)
     {
-        builder.ToTable("LabAppointment");
 
         builder.HasKey(la => la.LabAppointmentId);
 
@@ -21,26 +20,23 @@ public class LabAppointmentConfiguration : IEntityTypeConfiguration<LabAppointme
         builder.Property(la => la.AppointmentDateTime)
             .IsRequired();
 
-        builder.Property(la => la.CreatedDate)
-            .HasDefaultValueSql("GETUTCDATE()");
+        builder.Property<uint>("Version").IsRowVersion(); // optimistic concurrency (xmin)
+
+        builder.Property(la => la.CreatedDate);
 
         // =============================================
         // CRITICAL INDEXES
         // =============================================
-        builder.HasIndex(la => la.AppointmentDateTime)
-            .HasDatabaseName("IX_LabAppointment_AppointmentDateTime");
+        builder.HasIndex(la => la.AppointmentDateTime);
 
-        builder.HasIndex(la => la.StatusTypeId)
-            .HasDatabaseName("IX_LabAppointment_StatusTypeId");
+        builder.HasIndex(la => la.Status);
 
         // Composite: "Find lab appointments for this owner on this date"
-        builder.HasIndex(la => new { la.PetOwnerId, la.AppointmentDateTime })
-            .HasDatabaseName("IX_LabAppointment_Owner_DateTime");
+        builder.HasIndex(la => new { la.PetOwnerId, la.AppointmentDateTime });
 
         // Covering Index for Lab Dashboard (Status + Date + Lab filtering)
-        builder.HasIndex(la => new { la.LabId, la.StatusTypeId, la.AppointmentDateTime })
-            .IncludeProperties(la => new { la.PetId, la.Notes })
-            .HasDatabaseName("IX_LabAppointment_Lab_Status_Date_Covering");
+        builder.HasIndex(la => new { la.LabId, la.Status, la.AppointmentDateTime })
+            .IncludeProperties(la => new { la.PetId, la.Notes });
 
         // =============================================
         // RELATIONSHIPS
@@ -58,11 +54,6 @@ public class LabAppointmentConfiguration : IEntityTypeConfiguration<LabAppointme
         builder.HasOne(la => la.Lab)
             .WithMany(l => l.LabAppointments)
             .HasForeignKey(la => la.LabId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(la => la.StatusType)
-            .WithMany(st => st.LabAppointments)
-            .HasForeignKey(la => la.StatusTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // One-to-One: LabAppointment ↔ LabPayment

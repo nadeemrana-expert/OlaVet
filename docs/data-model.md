@@ -1,0 +1,239 @@
+# Data model
+
+The database is PostgreSQL. The schema is defined only by EF Core: the entity classes in
+`OlaVet.Domain`, the configurations in `OlaVet.Infrastructure/Data/Configurations`, and one
+migration history in `OlaVet.Infrastructure/Data/Migrations`. No hand-written SQL scripts exist.
+
+The original designs are in [design/](design/README.md). This page records how their gaps and
+contradictions were resolved, and why.
+
+## Entity overview
+
+```mermaid
+erDiagram
+    PET_OWNER ||--o{ PET : owns
+    PET_OWNER ||--o{ WALLET_TRANSACTION : "wallet ledger"
+    PET ||--o{ MEDICAL_RECORD : has
+    VET |o--o{ MEDICAL_RECORD : writes
+
+    VET ||--o{ VET_AVAILABILITY : "works on"
+    VET ||--o{ SERVICE : offers
+    VET ||--o{ EDUCATION_QUALIFICATION : holds
+    PET ||--o{ VET_APPOINTMENT : attends
+    VET ||--o{ VET_APPOINTMENT : "is booked for"
+    VET_APPOINTMENT ||--o| VET_PAYMENT : "paid by"
+    VET_APPOINTMENT ||--o| VET_REVIEW : "reviewed by"
+
+    LAB ||--o{ LAB_APPOINTMENT : "is booked for"
+    PET ||--o{ LAB_APPOINTMENT : attends
+    LAB_APPOINTMENT ||--|{ LAB_APPOINTMENT_TEST : includes
+    LAB_TEST ||--o{ LAB_APPOINTMENT_TEST : "catalogue entry"
+    LAB_APPOINTMENT ||--o| LAB_PAYMENT : "paid by"
+    LAB_APPOINTMENT ||--o| LAB_REVIEW : "reviewed by"
+
+    STORE ||--o{ INVENTORY : stocks
+    MEDICINE ||--o{ INVENTORY : "stocked as"
+    MEDICINE_TYPE ||--o{ MEDICINE : classifies
+    PET_OWNER ||--o{ MEDICINE_ORDER : places
+    STORE ||--o{ MEDICINE_ORDER : fulfils
+    MEDICINE_ORDER ||--|{ MEDICINE_ORDER_DETAIL : contains
+    MEDICINE ||--o{ MEDICINE_ORDER_DETAIL : "ordered as"
+    MEDICINE_ORDER ||--o| STORE_PAYMENT : "paid by"
+    MEDICINE_ORDER ||--o| STORE_REVIEW : "reviewed by"
+
+    USER }o--o| PET_OWNER : "is (owner)"
+    USER }o--o| VET : "is (vet)"
+    USER }o--o| LAB : "works at"
+    USER }o--o| STORE : manages
+    USER ||--o{ USER_ROLE : has
+    ROLE ||--o{ USER_ROLE : "assigned via"
+    ROLE ||--o{ ROLE_PERMISSION : grants
+    PERMISSION ||--o{ ROLE_PERMISSION : "granted via"
+    USER ||--o{ REFRESH_TOKEN : holds
+```
+
+Each payment and review belongs to exactly one appointment or order. That's why those
+relationships are one-to-zero-or-one.
+
+## Decisions
+
+### 1. Statuses and fixed types are enums, not lookup tables
+
+**Gap:** the docs model statuses and types as lookup tables. The previous schema put appointment,
+order and payment statuses together in one shared `StatusType` table, distinguished by an
+`AppliesTo` column.
+
+**Problem:** the code had to refer to rows by magic ids. Those ids disagreed: one controller created
+orders with status `7`, a service used `1`, and repositories compared strings like `"Scheduled"`.
+The table also had a unique index on `StatusName` alone, so two different areas couldn't both have
+a "Pending" status.
+
+**Decision:** a value that drives behaviour in code, and only changes when the code changes, is a
+C# enum:
+
+- `AppointmentStatus`
+- `AppointmentType` (Clinic / Video)
+- `OrderStatus`
+- `MedicalRecordType`
+- `PaymentMethod`
+- `WalletTransactionType`
+
+Enums are stored **as text** (`'Pending'`, not `0`). That keeps the data readable in SQL, and
+reordering enum members can never silently change the meaning of existing rows. The API also sends
+and accepts the names.
+
+Data that users or admins may extend without a code change stays a table: `MedicineType`.
+
+### 2. Status lifecycles are an explicit state machine
+
+**Gap:** the docs list only scheduled, completed and canceled, but the sketches say a vet *accepts*
+an appointment.
+
+**Decision:**
+
+```
+Appointment (vet and lab)          Order
+Pending ──► Confirmed ──► Completed       Pending ──► Confirmed ──► Dispatched ──► Delivered
+   │            ├──► NoShow                  └────────────┴──► Cancelled
+   │            └──► Cancelled
+   ├──► Rejected
+   └──► Cancelled
+```
+
+The allowed transitions live in one place, `OlaVet.Domain/Enums/StatusTransitions.cs`, and are
+unit-tested. Services reject any other change: for example, you can't complete a Pending
+appointment, or cancel a dispatched order.
+
+### 3. A vet can't be double-booked
+
+A **partial unique index** on `(vet_id, appointment_date_time)` covers only rows whose status is
+Pending or Confirmed. The database itself refuses a second active booking for the same slot.
+Cancelled or rejected appointments free the slot again.
+
+### 4. Lab appointments contain many tests, each with a result
+
+**Gap:** the ERD has a single `TestId` on `LabAppointment` and nowhere to store results. The docx
+asks for "a table containing all tests included in this appointment, [with] results".
+
+**Decision:** `lab_appointment_tests` is the line-item table. Each row holds:
+
+- `lab_test_id`
+- the `fee` charged
+- `test_result`, `result_date` and `result_file`
+
+A unique index stops the same test from being booked twice in one appointment. `LabTest` stays a
+global catalogue priced by `test_fee`, and each lab applies its own `discount` percentage, as the
+docs describe.
+
+### 5. Prices are snapshotted on transactions
+
+Order lines store `unit_price`, and lab appointment tests store `fee`. Both are copied at booking
+time rather than looked up later, so a later price change never alters what someone was charged.
+Derived amounts such as an order line's subtotal are computed in C# and not stored.
+
+### 6. Orders belong to a store
+
+**Gap:** in the ERD, `MedicineOrder` has no `StoreId`. The store is reachable only through the
+payment or the review.
+
+**Decision:** `medicine_orders.store_id` is required. An order is placed with one store.
+
+### 7. The wallet is a ledger
+
+**Gap:** `PetOwner.Wallet` existed as a bare number, with no history.
+
+**Decision:** `wallet_transactions` is an append-only ledger. Each row records:
+
+- the type: TopUp, Payment or Refund
+- a signed amount
+- the balance after the change
+- a reference
+
+`pet_owners.wallet` is the cached running total. It is always updated in the same `SaveChanges` as
+its ledger row. Check constraints keep balances non-negative.
+
+### 8. Optimistic concurrency where money and stock change
+
+Two requests that both spend the last of a wallet balance, or take the last unit of stock, must not
+both succeed. These tables use PostgreSQL's built-in `xmin` row version as a concurrency token:
+
+- `pet_owners`
+- `inventories`
+- `vet_appointments`
+- `lab_appointments`
+- `medicine_orders`
+
+EF Core raises `DbUpdateConcurrencyException` instead of silently overwriting the other change.
+
+### 9. Dates and times use the right types
+
+| Kind of value | C# type | PostgreSQL type | Examples |
+|---|---|---|---|
+| An instant | `DateTime` (UTC) | `timestamp with time zone` | appointment time, created date |
+| A calendar date | `DateOnly` | `date` | date of birth, store opening date |
+| A time of day | `TimeOnly` | `time` | store hours, vet availability |
+| A weekday | `DayOfWeek` | text | vet availability |
+
+Every `DateTime` is converted to UTC on write (`UtcDateTimeConverter`) and marked UTC on read, so
+JSON carries a trailing `Z`. Clients must send instants with an offset, which the Angular
+appointment form does.
+
+The design docs keep date and time in separate columns. For instants that's discouraged, because it
+loses the time zone and complicates queries. Here an instant is one `timestamptz` column.
+
+Known limitation: vet availability hours are wall-clock times with no time zone, while appointments
+are UTC instants. To turn availability into bookable slots correctly, the slot logic needs to know
+the clinic's time zone (Pakistan is UTC+5). That's tracked for phase 4.
+
+### 10. Ages are derived, not stored
+
+`Pet.Age` and `PetOwner.Age` are computed from `DateOfBirth`. A stored age is wrong a year later.
+The API still returns `age`, but clients send `dateOfBirth`.
+
+### 11. Staff users are linked to their workplace
+
+**Gap:** the `LabTechnician` and `StoreManager` roles existed, but nothing linked those users to a
+lab or a store.
+
+**Decision:** `users.lab_id` and `users.store_id` are nullable foreign keys, alongside the existing
+`pet_owner_id` and `vet_id`.
+
+### 12. Integrity lives in the database, not only in validators
+
+Check constraints enforce:
+
+- ratings between 1 and 5
+- non-negative amounts, fees, prices and stock
+- positive order quantities
+- a lab discount between 0 and 100
+- availability `end_time > start_time`
+
+Email columns are `citext`, PostgreSQL's case-insensitive text type, so `Ann@x.com` and `ann@x.com`
+can't both register.
+
+### 13. PostgreSQL naming conventions
+
+PostgreSQL folds unquoted identifiers to lower case. Tables, columns, keys and indexes therefore
+use **snake_case**, produced by `EFCore.NamingConventions`; for example `pet_owners.contact_number`.
+C# keeps PascalCase.
+
+## Seeding
+
+| What | How | Why |
+|---|---|---|
+| Roles, permissions, role-permission matrix, medicine types | `HasData` in the migration (`ReferenceDataSeed`) | Every environment needs identical rows and ids. The matrix is defined once in code, in `RoleDefinitions`, and a test checks it against the permission constants. |
+| The first admin account | `OlaVet.DataSeeder admin` | Its password is a secret, so it comes from configuration, never source. |
+| Demo data | `OlaVet.DataSeeder demo` | Environment-specific, and never in production. |
+
+## Changing the schema
+
+```bash
+# 1. Change entities or configurations
+# 2. Add a migration (review the generated code before committing)
+dotnet ef migrations add <DescriptiveName> --project OlaVet.Infrastructure --startup-project OlaVet.API
+# 3. Apply it to your database
+dotnet ef database update --project OlaVet.Infrastructure --startup-project OlaVet.API
+```
+
+CI fails if the model changes without a matching migration (`dotnet ef migrations
+has-pending-model-changes`). Run `dotnet tool restore` once to get the pinned `dotnet-ef` version.

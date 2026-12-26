@@ -8,7 +8,6 @@ public class MedicalRecordConfiguration : IEntityTypeConfiguration<MedicalRecord
 {
     public void Configure(EntityTypeBuilder<MedicalRecord> builder)
     {
-        builder.ToTable("MedicalRecord");
 
         builder.HasKey(mr => mr.RecordId);
 
@@ -24,24 +23,20 @@ public class MedicalRecordConfiguration : IEntityTypeConfiguration<MedicalRecord
         builder.Property(mr => mr.AttachmentPath)
             .HasMaxLength(500);
 
-        builder.Property(mr => mr.RecordDate)
-            .HasDefaultValueSql("GETUTCDATE()");
+        builder.Property(mr => mr.RecordDate);
 
         // =============================================
         // CRITICAL INDEXES
         // =============================================
         // 1. Primary query: "Show me this pet's medical history"
-        builder.HasIndex(mr => new { mr.PetId, mr.RecordDate })
-            .HasDatabaseName("IX_MedicalRecord_Pet_Date");
+        builder.HasIndex(mr => new { mr.PetId, mr.RecordDate });
 
         // 2. Filter by record type (Vaccination, Surgery, etc.)
-        builder.HasIndex(mr => mr.RecordTypeId)
-            .HasDatabaseName("IX_MedicalRecord_RecordTypeId");
+        builder.HasIndex(mr => mr.RecordType);
 
         // 3. Covering Index for Medical History Timeline
-        builder.HasIndex(mr => new { mr.PetId, mr.RecordTypeId })
-            .IncludeProperties(mr => new { mr.RecordDate, mr.Diagnosis })
-            .HasDatabaseName("IX_MedicalRecord_Timeline_Covering");
+        builder.HasIndex(mr => new { mr.PetId, mr.RecordType })
+            .IncludeProperties(mr => new { mr.RecordDate, mr.Diagnosis });
 
         // =============================================
         // RELATIONSHIPS
@@ -54,11 +49,6 @@ public class MedicalRecordConfiguration : IEntityTypeConfiguration<MedicalRecord
         builder.HasOne(mr => mr.PetOwner)
             .WithMany(po => po.MedicalRecords)
             .HasForeignKey(mr => mr.PetOwnerId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasOne(mr => mr.RecordType)
-            .WithMany(rt => rt.MedicalRecords)
-            .HasForeignKey(mr => mr.RecordTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(mr => mr.Vet)
