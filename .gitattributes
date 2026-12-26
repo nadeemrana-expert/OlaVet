@@ -1,0 +1,18 @@
+# Normalise line endings: store LF in the repo, check out native endings.
+* text=auto
+
+# Scripts that must keep a specific ending regardless of OS
+*.sh   text eol=lf
+*.ps1  text eol=crlf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# Binary files: never touch
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.docx binary
+*.zip  binary
