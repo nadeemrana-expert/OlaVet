@@ -3,6 +3,7 @@
 // Secure file upload API endpoints
 // =============================================
 
+using OlaVet.API.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -18,7 +19,7 @@ namespace OlaVet.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-[EnableRateLimiting("FileUploadRateLimit")]
+[EnableRateLimiting(RateLimitPolicies.FileUpload)]
 public class FileUploadController : ControllerBase
 {
     private readonly IFileUploadService _fileUploadService;

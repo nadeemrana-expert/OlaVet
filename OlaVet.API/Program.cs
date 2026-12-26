@@ -1,279 +1,104 @@
-using System.Text;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
-using OlaVet.Application;
-using OlaVet.Application.Security;
-using OlaVet.Infrastructure;
-using OlaVet.Infrastructure.Data;
+// =============================================
+// File: OlaVet.API/Program.cs
+// Composition root: registers services, then builds the HTTP pipeline.
+// Each Add* method is documented in Extensions/ApiServiceCollectionExtensions.cs.
+//
+// Configuration: non-secret values live in appsettings*.json. Secrets come from
+// `dotnet user-secrets` in development and environment variables in production
+// (e.g. JwtSettings__SecretKey). See README "Configuration".
+// =============================================
+
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using OlaVet.API.Configuration;
+using OlaVet.API.Extensions;
 using OlaVet.API.Middleware;
+using OlaVet.Application;
+using OlaVet.Infrastructure;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+var isDevelopment = builder.Environment.IsDevelopment();
 
-// =============================================
-// CONFIGURATION
-// Non-secret values live in appsettings.json. Secrets come from:
-//   - Development: `dotnet user-secrets` (see README)
-//   - Production:  environment variables, e.g. JwtSettings__SecretKey
-// =============================================
-builder.Services.AddOptions<JwtSettings>()
-    .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
-    .Validate(s => s.SecretKey.Length >= 32,
-        $"{JwtSettings.SectionName}:SecretKey must be set and at least 32 characters. " +
-        "In development run: dotnet user-secrets set \"JwtSettings:SecretKey\" \"<value>\" --project OlaVet.API")
-    .Validate(s => !string.IsNullOrWhiteSpace(s.Issuer) && !string.IsNullOrWhiteSpace(s.Audience),
-        $"{JwtSettings.SectionName}:Issuer and Audience must be set.")
-    .ValidateOnStart();
+// Don't advertise the server technology in every response.
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
-builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection(FileUploadSettings.SectionName));
-
-// =============================================
-// Database (PostgreSQL) - see OlaVet.Infrastructure/DependencyInjection.cs
-// =============================================
-builder.Services.AddOlaVetDbContext(builder.Configuration, builder.Environment.IsDevelopment());
-
-// =============================================
-// AUTHENTICATION - JWT Bearer
-// =============================================
-builder.Services.AddAuthentication(options =>
+if (!isDevelopment)
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer();
-
-// Configure JwtBearer from the validated JwtSettings options (resolved lazily from DI),
-// instead of reading configuration eagerly while the builder is still being set up.
-builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtSettings>>((options, jwtOptions) =>
-{
-    var jwtSettings = jwtOptions.Value;
-    options.TokenValidationParameters = new TokenValidationParameters
+    // One JSON object per log line: easy for hosting platforms to parse, filter and search.
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings.Issuer,
-        ValidAudience = jwtSettings.Audience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-        ClockSkew = TimeSpan.Zero // No clock skew tolerance (strict expiry)
-    };
-
-    options.Events = new JwtBearerEvents
-    {
-        OnAuthenticationFailed = context =>
-        {
-            if (context.Exception is SecurityTokenExpiredException)
-            {
-                context.Response.Headers["Token-Expired"] = "true";
-            }
-            return Task.CompletedTask;
-        }
-    };
-});
-
-// =============================================
-// AUTHORIZATION - Role-based + Policy-based
-// =============================================
-builder.Services.AddAuthorization(options =>
-{
-    // Role-based policies
-    options.AddPolicy("AdminOnly", policy => policy.RequireRole(RoleNames.Admin));
-    options.AddPolicy("VetOnly", policy => policy.RequireRole(RoleNames.Vet, RoleNames.Admin));
-    options.AddPolicy("PetOwnerOnly", policy => policy.RequireRole(RoleNames.PetOwner, RoleNames.Admin));
-
-    // Permission-based policies
-    options.AddPolicy("CanManageVets", policy =>
-        policy.RequireAssertion(context =>
-            context.User.HasClaim("permission", Permissions.VetsManage) ||
-            context.User.HasClaim("permission", Permissions.AdminFullAccess)));
-
-    options.AddPolicy("CanManageUsers", policy =>
-        policy.RequireAssertion(context =>
-            context.User.HasClaim("permission", Permissions.AdminUserManagement) ||
-            context.User.HasClaim("permission", Permissions.AdminFullAccess)));
-});
-
-// =============================================
-// RATE LIMITING - Prevent abuse
-// =============================================
-builder.Services.AddRateLimiter(options =>
-{
-    // Global rate limit: 100 requests per minute per IP
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = 100,
-                Window = TimeSpan.FromMinutes(1)
-            }));
-
-    // Stricter rate limit for auth endpoints (login/register)
-    options.AddFixedWindowLimiter("AuthRateLimit", opt =>
-    {
-        opt.PermitLimit = 10;
-        opt.Window = TimeSpan.FromMinutes(5);
-        opt.AutoReplenishment = true;
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
     });
 
-    // Rate limit for file uploads
-    options.AddFixedWindowLimiter("FileUploadRateLimit", opt =>
-    {
-        opt.PermitLimit = 20;
-        opt.Window = TimeSpan.FromMinutes(10);
-        opt.AutoReplenishment = true;
-    });
-
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.ContentType = "application/json";
-        await context.HttpContext.Response.WriteAsJsonAsync(
-            new { error = "Too many requests. Please try again later." },
-            cancellationToken);
-    };
-});
-
-// =============================================
-// CORS - Cross-Origin Resource Sharing
-// =============================================
-builder.Services.AddCors(options =>
-{
-    // Development: Allow all origins
-    options.AddPolicy("Development", policy =>
-    {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
-    });
-
-    // Production: Restrict to specific origins
-    options.AddPolicy("Production", policy =>
-    {
-        var allowedOrigins = builder.Configuration
-            .GetSection("CorsSettings:AllowedOrigins")
-            .Get<string[]>() ?? ["https://olavet.com"];
-
-        policy.WithOrigins(allowedOrigins)
-              .AllowAnyMethod()
-              .AllowAnyHeader()
-              .AllowCredentials()
-              .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
-    });
-});
-
-// =============================================
-// Other Services
-// =============================================
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.ReferenceHandler =
-            System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
-
-        // Enums travel as names ("Pending"), not numbers, so the API is self-describing.
-        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
-    });
-
-builder.Services.AddEndpointsApiExplorer();
-
-// Swagger with JWT support
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo
-    {
-        Title = "OlaVet API",
-        Version = "v1",
-        Description = "Veterinary Management System API with JWT Authentication"
-    });
-
-    // Add JWT authentication to Swagger
-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-    {
-        Name = "Authorization",
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        In = ParameterLocation.Header,
-        Description = "Enter your JWT token. Example: eyJhbGciOiJIUzI1NiIs..."
-    });
-
-    options.AddSecurityRequirement(_ => new OpenApiSecurityRequirement
-    {
-        {
-            new OpenApiSecuritySchemeReference("Bearer"),
-            new List<string>()
-        }
-    });
-});
-
-// =============================================
-// DI Registration - Application & Infrastructure layers
-// =============================================
-builder.Services.AddApplicationServices();
-builder.Services.AddInfrastructureServices();
-
-// =============================================
-// HSTS - HTTP Strict Transport Security
-// =============================================
-if (!builder.Environment.IsDevelopment())
-{
     builder.Services.AddHsts(options =>
     {
-        options.Preload = true;
-        options.IncludeSubDomains = true;
         options.MaxAge = TimeSpan.FromDays(365);
+        options.IncludeSubDomains = true;
     });
 }
+
+builder.Services
+    .AddApiSettings(builder.Configuration)
+    .AddOlaVetDbContext(builder.Configuration, isDevelopment)
+    .AddApplicationServices()
+    .AddInfrastructureServices()
+    .AddApiControllers()
+    .AddApiErrorHandling()
+    .AddApiAuthentication()
+    .AddApiAuthorization()
+    .AddApiRateLimiting()
+    .AddApiCors(builder.Configuration)
+    .AddApiForwardedHeaders()
+    .AddApiHealthChecks()
+    .AddApiOpenApi();
 
 var app = builder.Build();
 
-// =============================================
-// MIDDLEWARE PIPELINE (order matters!)
-// =============================================
-
-// 0. Global exception handler (must be first to catch all errors)
-app.UseGlobalExceptionHandler();
-
-// 1. Exception handling
-if (app.Environment.IsDevelopment())
+if (!isDevelopment && app.Configuration.GetSection(CorsSettings.SectionName).Get<CorsSettings>()?.AllowedOrigins is not { Length: > 0 })
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-else
-{
-    app.UseHsts();
+    app.Logger.LogWarning("No CORS origins configured (CorsSettings:AllowedOrigins); browsers on other origins can't call the API.");
 }
 
-// 2. HTTPS Redirection
-app.UseHttpsRedirection();
+// =============================================
+// HTTP PIPELINE: order matters. Each request passes through these top to bottom.
+// =============================================
+app.UseForwardedHeaders();    // 1. first, so everything below sees the real client IP and https scheme
+app.UseExceptionHandler();    // 2. turns exceptions thrown anywhere below into problem details
+app.UseStatusCodePages();     // 3. gives empty error responses (e.g. 404 on an unknown route) a problem body
 
-// 3. Sensitive data masking in logs
-app.UseSensitiveDataMasking();
+if (!isDevelopment)
+{
+    app.UseHsts();            // 4. tell browsers to only ever use https for this host
+}
 
-// 4. XSS Protection & security headers
-app.UseXssProtection();
+app.UseHttpsRedirection();    // 5.
+app.UseSecurityHeaders();     // 6. nosniff, frame-deny, CSP, ...
+app.UseRouting();             // 7. picks the endpoint, so the steps below can read its metadata
+app.UseCors(CorsSettings.PolicyName); // 8. before auth: preflight requests carry no token
+app.UseAuthentication();      // 9. who is calling?
+app.UseRateLimiter();         // 10. after authentication, so limits can be per user rather than per IP
+app.UseAuthorization();       // 11. may they do this?
 
-// 5. CORS
-app.UseCors(app.Environment.IsDevelopment() ? "Development" : "Production");
-
-// 6. Rate limiting
-app.UseRateLimiter();
-
-// 7. Authentication & Authorization (must be in this order)
-app.UseAuthentication();
-app.UseAuthorization();
-
-// 8. Map controllers
 app.MapControllers();
 
+// Liveness: is the process alive? Checks nothing, so a database outage doesn't trigger restarts.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
+    .DisableRateLimiting();
+
+// Readiness: can it serve traffic? Includes a database round-trip.
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .DisableRateLimiting();
+
+if (isDevelopment)
+{
+    app.MapOpenApi();                                                  // /openapi/v1.json
+    app.MapScalarApiReference(options => options.WithTitle("OlaVet API")); // /scalar
+}
+
 app.Run();
+
+/// <summary>Exposed so integration tests can start the app with WebApplicationFactory&lt;Program&gt;.</summary>
+public partial class Program;
