@@ -31,8 +31,8 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label for="age">Age (years) *</label>
-        <input id="age" formControlName="age" type="number" min="0" />
+        <label for="dateOfBirth">Date of birth</label>
+        <input id="dateOfBirth" formControlName="dateOfBirth" type="date" [max]="today" />
       </div>
       <div class="form-group">
         <label for="petWeight">Weight (kg)</label>

@@ -189,7 +189,7 @@ export class DashboardComponent implements OnInit {
 
   private buildAppointmentChart(data: AppointmentStats): void {
     const vet = data.vetAppointments;
-    const statuses = ['Scheduled', 'Completed', 'Cancelled'];
+    const statuses = ['Confirmed', 'Completed', 'Cancelled'];
     const counts = [vet.scheduled, vet.completed, vet.cancelled];
     this.appointmentChartData = {
       labels: statuses,

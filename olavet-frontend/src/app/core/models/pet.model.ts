@@ -52,10 +52,10 @@ export interface CreatePetRequest {
   name: string;
   species: string;
   breed?: string;
-  age?: number;
   petWeight?: number;
   color?: string;
   gender?: string;
+  /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
   dateOfBirth?: string;
 }
 
@@ -63,7 +63,7 @@ export interface UpdatePetRequest {
   name: string;
   species: string;
   breed?: string;
-  age?: number;
+  dateOfBirth?: string;
   weight?: number;
   color?: string;
   gender?: string;
