@@ -3,6 +3,7 @@
 // Authentication & Authorization API endpoints
 // =============================================
 
+using OlaVet.API.Configuration;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,7 @@ namespace OlaVet.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[EnableRateLimiting("AuthRateLimit")]
+[EnableRateLimiting(RateLimitPolicies.Auth)]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;

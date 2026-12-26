@@ -12,8 +12,8 @@ public record VetDto
 {
     public int VetId { get; init; }
     public string VetName { get; init; } = string.Empty;
-    public string Specialization { get; init; } = string.Empty;
-    public string ClinicLocation { get; init; } = string.Empty;
+    public string? Specialization { get; init; }
+    public string? ClinicLocation { get; init; }
     public decimal Fee { get; init; }
     public string ContactNumber { get; init; } = string.Empty;
     public string? Email { get; init; }

@@ -144,7 +144,7 @@ public class MappingProfile : Profile
             .ForMember(dest => dest.MedicineName, opt => opt.MapFrom(src => src.Medicine.MedicineName));
 
         CreateMap<Medicine, MedicineDto>()
-            .ForMember(dest => dest.MedicineType, opt => opt.MapFrom(src => src.MedicineType.TypeName))
+            .ForMember(dest => dest.MedicineType, opt => opt.MapFrom(src => src.MedicineType != null ? src.MedicineType.TypeName : null))
             .ForMember(dest => dest.IsAvailable, opt => opt.MapFrom(src => src.IsActive));
 
         CreateMap<Store, StoreDto>()
