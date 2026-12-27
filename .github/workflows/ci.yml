@@ -46,12 +46,16 @@ jobs:
           # Only needed so the API's startup code can build its service container; nothing connects to it.
           ConnectionStrings__DefaultConnection: Host=localhost;Database=unused
 
+      # Includes the PostgreSQL integration tests: Testcontainers starts postgres:17 on the runner's Docker.
+      # Required here, so they fail rather than skip if Docker isn't available.
       - name: Test
         run: >
           dotnet test OlaVet.slnx --no-build --configuration Release
           --logger "trx;LogFileName=test-results.trx"
           --collect:"XPlat Code Coverage"
           --results-directory ./TestResults
+        env:
+          OLAVET_REQUIRE_POSTGRES_TESTS: "true"
 
       - name: Upload test results
         if: always()
@@ -60,6 +64,52 @@ jobs:
           name: backend-test-results
           path: TestResults
           retention-days: 7
+
+  image:
+    name: API image (Docker)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: olavet-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The image starts, validates its settings (it fails fast on a bad time zone or a missing key) and answers
+      # both health checks, the ready one with a round trip to the database.
+      - name: Smoke test
+        run: |
+          docker run -d --name api --network host \
+            -e ConnectionStrings__DefaultConnection="Host=localhost;Database=postgres;Username=postgres;Password=ci-only-password" \
+            -e JwtSettings__SecretKey="ci-only-signing-key-not-a-secret-0123456789abcdef" \
+            -e CorsSettings__AllowedOrigins__0="https://frontend.test" \
+            olavet-api:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8080/health/live && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/health/ready
+          test "$(docker inspect --format '{{.Config.User}}' olavet-api:ci)" = "app"
+
+      - name: Container logs
+        if: always()
+        run: docker logs api || true
 
   frontend:
     name: Frontend (Angular)
