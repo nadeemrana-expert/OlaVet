@@ -1,4 +1,14 @@
 import { Routes } from '@angular/router';
 
-// Placeholder: the order list and detail screens are added in this phase.
-export const ordersRoutes: Routes = [];
+export const ordersRoutes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('./order-list/order-list.component').then((m) => m.OrderListComponent),
+  },
+  {
+    path: ':id',
+    loadComponent: () =>
+      import('./order-detail/order-detail.component').then((m) => m.OrderDetailComponent),
+  },
+];

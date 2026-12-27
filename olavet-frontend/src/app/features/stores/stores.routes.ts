@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/auth.guard';
+import { Permissions } from '../../core/constants/permissions';
 
 export const storesRoutes: Routes = [
   {
@@ -13,6 +15,7 @@ export const storesRoutes: Routes = [
   },
   {
     path: ':id/order',
+    canActivate: [permissionGuard(Permissions.OrdersCreate)],
     loadComponent: () =>
       import('./order-form/order-form.component').then((m) => m.OrderFormComponent),
   },

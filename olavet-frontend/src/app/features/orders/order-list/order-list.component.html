@@ -1,0 +1,64 @@
+<div class="page-header">
+  <div>
+    <h1>Orders</h1>
+    <p class="subtitle">Medicine orders and their delivery</p>
+  </div>
+  <a routerLink="/stores" class="btn btn-primary">Browse pharmacies</a>
+</div>
+
+@if (loading()) {
+  <app-loading-spinner message="Loading orders…" />
+} @else if (result(); as page) {
+  @if (page.items.length === 0) {
+    <app-empty-state
+      icon="🧾"
+      title="No orders yet"
+      message="Orders placed at a pharmacy show here."
+    />
+  } @else {
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Ordered</th>
+            <th>Pharmacy</th>
+            @if (showOwner()) {
+              <th>Owner</th>
+            }
+            <th class="num">Total</th>
+            <th>Status</th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of page.items; track order.medicineOrderId) {
+            <tr>
+              <td>{{ order.orderDateTime | date: 'medium' }}</td>
+              <td>{{ order.store?.storeName }}</td>
+              @if (showOwner()) {
+                <td>{{ order.owner?.ownerName }}</td>
+              }
+              <td class="num">{{ order.totalAmount | currency }}</td>
+              <td>
+                <span [class]="order.status | statusBadge">{{ order.status }}</span>
+              </td>
+              <td>
+                <a [routerLink]="[order.medicineOrderId]" class="btn-sm">
+                  View<span class="sr-only"> order {{ order.medicineOrderId }}</span>
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [currentPage]="page.page"
+      [totalPages]="page.totalPages"
+      [totalCount]="page.totalCount"
+      (pageChange)="currentPage.set($event)"
+    />
+  }
+} @else {
+  <app-empty-state icon="🧾" title="Orders could not be loaded" message="Please try again." />
+}

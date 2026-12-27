@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreService } from '../../../core/services/store.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { Permissions } from '../../../core/constants/permissions';
 import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 
@@ -15,8 +24,15 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
     } @else if (store(); as store) {
       <a routerLink="/stores" class="back-link">← Back</a>
       <div class="store-header">
-        <h1>{{ store.storeName }}</h1>
-        <p>📍 {{ store.storeAddress }} | 📞 {{ store.contactNumber }}</p>
+        <div>
+          <h1>{{ store.storeName }}</h1>
+          <p>📍 {{ store.storeAddress }} | 📞 {{ store.contactNumber }}</p>
+        </div>
+        @if (canOrder() && store.inventory.length) {
+          <a [routerLink]="['/stores', store.storeId, 'order']" class="order-btn">
+            Order from this pharmacy
+          </a>
+        }
       </div>
       <h3>Inventory</h3>
       <div class="inventory-grid">
@@ -41,6 +57,10 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         text-decoration: none;
       }
       .store-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
         background: #fff;
         border-radius: 12px;
         padding: 1.5rem 2rem;
@@ -56,6 +76,15 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
       }
       h3 {
         margin: 0 0 1rem;
+      }
+      .order-btn {
+        padding: 0.55rem 1.25rem;
+        border-radius: 8px;
+        background: #667eea;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
       }
       .inventory-grid {
         display: grid;
@@ -95,9 +124,11 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 export class StoreDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly storeService = inject(StoreService);
+  private readonly auth = inject(AuthService);
 
   protected readonly store = signal<StoreWithInventory | null>(null);
   protected readonly loading = signal(true);
+  protected readonly canOrder = computed(() => this.auth.hasPermission(Permissions.OrdersCreate));
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
