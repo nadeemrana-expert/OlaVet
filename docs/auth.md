@@ -127,4 +127,9 @@ the cookie is first-party, so it can use the strictest setting.
 | `POST /api/auth/logout` | refresh cookie | Revoke this session; delete the cookie |
 | `POST /api/auth/change-password` | bearer | Change password; revokes all sessions |
 | `GET /api/auth/me` | bearer | Current user, roles and permissions |
+
+Every response that signs someone in (register, login, refresh) and `/auth/me` also carry the caller's
+own profile ids: `petOwnerId`, `vetId`, `labId` and `storeId`, each null unless linked. They are the
+same ids as in the access token. The app uses them to fill in "my pets" or "my hours" instead of asking
+for an id; the API never trusts them from a request, it reads them from the token.
 | `POST /api/auth/create-staff-account` | bearer, Admin | Create a Vet, LabTechnician or StoreManager account |

@@ -211,5 +211,5 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 2 | Data model reconciled with the design docs; PostgreSQL; a single EF Core migration and code-based seeding; SQL scripts retired | done |
 | 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | done |
 | 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | done |
-| 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | 5a in progress |
+| 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | 5a done, 5b in progress |
 | 6 | Integration tests, Docker image, deployment to Vercel, Render and Neon, continuous deployment | planned |
