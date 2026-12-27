@@ -320,6 +320,10 @@ public class AuthService(
             AccessTokenExpiry = accessToken?.ExpiresAt ?? default,
             Roles = roles,
             Permissions = permissions,
+            PetOwnerId = user.PetOwnerId,
+            VetId = user.VetId,
+            LabId = user.LabId,
+            StoreId = user.StoreId,
         };
     }
 

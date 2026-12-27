@@ -98,6 +98,21 @@ public sealed class PetOwnerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheOwnerDirectory_ShowsWalletsToAdminsOnly()
+    {
+        _ann.TopUp(500, "Top-up", DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
+        var vetList = (await As(FakeCurrentUser.Vet()).GetPagedAsync(1, 10)).Data!.Items;
+        var vetSearch = (await As(FakeCurrentUser.Vet()).SearchAsync("Ann")).Data!;
+        var adminList = (await As(FakeCurrentUser.Admin()).GetPagedAsync(1, 10)).Data!.Items;
+
+        vetList.Should().OnlyContain(o => o.Wallet == null);
+        vetSearch.Should().OnlyContain(o => o.Wallet == null);
+        adminList.Single(o => o.OwnerName == "Ann").Wallet.Should().Be(500);
+    }
+
+    [Fact]
     public async Task DeletedOwners_AreLeftOutOfTheList()
     {
         var admin = As(FakeCurrentUser.Admin());

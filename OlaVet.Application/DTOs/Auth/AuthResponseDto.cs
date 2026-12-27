@@ -19,6 +19,13 @@ public class AuthResponseDto
     public DateTime AccessTokenExpiry { get; set; }
     public IEnumerable<string> Roles { get; set; } = [];
     public IEnumerable<string> Permissions { get; set; } = [];
+
+    // The caller's own profile, by role (null when not linked). The same ids are in the access token; they
+    // are here so the app can fill in "my pets", "my hours" and so on without asking for them.
+    public int? PetOwnerId { get; set; }
+    public int? VetId { get; set; }
+    public int? LabId { get; set; }
+    public int? StoreId { get; set; }
 }
 
 /// <summary>
