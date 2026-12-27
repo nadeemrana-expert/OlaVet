@@ -134,13 +134,24 @@ asks for "a table containing all tests included in this appointment, [with] resu
 
 A unique index stops the same test from being booked twice in one appointment. `LabTest` stays a
 global catalogue priced by `test_fee`, and each lab applies its own `discount` percentage, as the
-docs describe.
+docs describe (`GET /api/labs/{id}/tests` shows a lab's prices).
+
+The lab's technicians record each result (`PUT /api/appointments/lab/{id}/tests/{testId}/result`)
+once the appointment is confirmed and has taken place. A lab appointment can only be **completed**
+when every test has a result; after that, results can still be corrected.
 
 ### 5. Prices are snapshotted on transactions
 
 Order lines store `unit_price`, and lab appointment tests store `fee`. Both are copied at booking
 time rather than looked up later, so a later price change never alters what someone was charged.
 Derived amounts such as an order line's subtotal are computed in C# and not stored.
+
+### 5a. One review per completed appointment or delivered order
+
+A review belongs to the appointment or order it rates, and the unique index on that id means one
+review each. Only the pet owner writes it, and only once the appointment is completed or the order
+delivered. The owner can edit or delete it, and an admin can delete it (moderation). Ratings are
+1 to 5, checked by the API and by a database check constraint.
 
 ### 6. Orders belong to a store
 
