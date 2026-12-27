@@ -51,7 +51,7 @@ builder.Services
     .AddApiAuthorization()
     .AddApiRateLimiting(builder.Configuration)
     .AddApiCors(builder.Configuration)
-    .AddApiForwardedHeaders()
+    .AddApiForwardedHeaders(builder.Configuration)
     .AddApiHealthChecks()
     .AddApiOpenApi();
 
@@ -91,6 +91,12 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 // Readiness: can it serve traffic? Includes a database round-trip.
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
     .DisableRateLimiting();
+
+// The commit this build came from (Render sets RENDER_GIT_COMMIT), so a deployment can wait until the new
+// version is the one answering. Public on purpose: a commit id of a public repository tells nobody anything.
+app.MapGet("/version", () => Results.Ok(new { commit = Environment.GetEnvironmentVariable("RENDER_GIT_COMMIT") ?? "unknown" }))
+    .DisableRateLimiting()
+    .ExcludeFromDescription();
 
 if (isDevelopment)
 {

@@ -1,0 +1,35 @@
+# Render Blueprint for the OlaVet API (https://render.com/docs/blueprint-spec). See docs/deployment.md.
+#
+# Render builds the Dockerfile at the repo root and runs it on the free plan. It never deploys on its own: the
+# Deploy workflow (.github/workflows/deploy.yml) applies the database migrations first and then calls this
+# service's deploy hook with the commit to run.
+services:
+  - type: web
+    name: olavet-api
+    runtime: docker
+    plan: free
+    # The Neon database is in AWS us-east-2 (Ohio). The API makes several queries per request, so keeping it in
+    # the same region saves tens of milliseconds on each.
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Liveness only: a slow or sleeping database (Neon scales to zero) must not fail a deploy or restart the app.
+    healthCheckPath: /health/live
+    autoDeployTrigger: off
+    envVars:
+      # The image listens on 8080; Render's default expectation is 10000.
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Vercel's edge, then Render's proxy: see ForwardedHeaders in docs/deployment.md.
+      - key: ForwardedHeaders__ForwardLimit
+        value: "2"
+      # Secrets: entered in the Render dashboard when the Blueprint is created, never stored in git.
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: CorsSettings__AllowedOrigins__0
+        sync: false
+      # A random 256-bit signing key, generated once by Render. Changing it signs everyone out.
+      - key: JwtSettings__SecretKey
+        generateValue: true

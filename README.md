@@ -19,7 +19,7 @@ The original requirements and ERDs are in [docs/design](docs/design/README.md).
 | Frontend | Angular 21 (standalone components), Chart.js, Vitest |
 | Database | PostgreSQL ([Neon](https://neon.tech)), EF Core migrations, snake_case naming |
 | CI | GitHub Actions |
-| Hosting (planned) | Frontend on [Vercel](https://vercel.com), API as a Docker container on [Render](https://render.com) |
+| Hosting | Frontend on [Vercel](https://vercel.com), API as a Docker container on [Render](https://render.com), database on [Neon](https://neon.tech); see [docs/deployment.md](docs/deployment.md) |
 
 ## Repository layout
 
@@ -208,6 +208,10 @@ for a section separator:
   health endpoints and that it runs as a non-root user.
 - **Frontend:** `npm ci`, Prettier and ESLint checks, the unit tests, and a production build.
 
+**Deployment:** after CI passes on `main`, [.github/workflows/deploy.yml](.github/workflows/deploy.yml) migrates the
+production database, deploys the API to Render and then the frontend to Vercel. Setup, rollback and the
+production architecture are in [docs/deployment.md](docs/deployment.md).
+
 NuGet lock files (`packages.lock.json`) are committed. After adding or upgrading a package,
 run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 
@@ -220,4 +224,4 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | done |
 | 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | done |
 | 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | done |
-| 6 | (a) PostgreSQL integration tests and the API's Docker image; (b) deployment to Vercel, Render and Neon, continuous deployment | 6a in progress |
+| 6 | (a) PostgreSQL integration tests and the API's Docker image; (b) deployment to Vercel, Render and Neon, continuous deployment | 6a done, 6b in progress |

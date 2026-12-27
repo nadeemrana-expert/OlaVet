@@ -248,11 +248,16 @@ public static class ApiServiceCollectionExtensions
     /// restore the real client IP (used by rate limiting and logs) and the original https scheme (used by
     /// HTTPS redirection and HSTS).
     /// </summary>
-    public static IServiceCollection AddApiForwardedHeaders(this IServiceCollection services)
+    public static IServiceCollection AddApiForwardedHeaders(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // How many proxies stand in front of the app, each adding one X-Forwarded-For entry. Behind Vercel's
+            // rewrite and Render's proxy that is 2: with the default of 1 every request would seem to come from a
+            // Vercel edge server, and all users would share one rate-limit bucket. See docs/deployment.md.
+            options.ForwardLimit = configuration.GetValue("ForwardedHeaders:ForwardLimit", 1);
 
             // The platform's proxy addresses aren't known in advance. Trusting any forwarder is safe only because
             // the container is reachable solely through the platform's proxy, never directly.

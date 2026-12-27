@@ -81,7 +81,7 @@ The browser only ever calls `/api/...` on **the frontend's own origin**:
 | Environment | How `/api` reaches the API |
 |---|---|
 | Development | The Angular dev server proxies it to `http://localhost:5027` ([proxy.conf.json](../olavet-frontend/proxy.conf.json)) |
-| Production | A Vercel rewrite proxies it to the API on Render (added when deploying) |
+| Production | A Vercel rewrite (`olavet-frontend/vercel.json`) proxies it to the API on Render; see [deployment.md](deployment.md) |
 
 If the frontend called `https://<api>.onrender.com` directly, the refresh cookie would be a third-party
 cookie. Safari and Firefox block those by default, and Chrome is restricting them. Through the proxy
