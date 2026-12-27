@@ -49,7 +49,7 @@ builder.Services
     .AddApiErrorHandling()
     .AddApiAuthentication()
     .AddApiAuthorization()
-    .AddApiRateLimiting()
+    .AddApiRateLimiting(builder.Configuration)
     .AddApiCors(builder.Configuration)
     .AddApiForwardedHeaders()
     .AddApiHealthChecks()

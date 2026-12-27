@@ -5,6 +5,10 @@
 
 namespace OlaVet.Application.DTOs.Auth;
 
+/// <summary>
+/// What the client receives after login, registration or a refresh. The refresh token is deliberately not
+/// here: it travels only in an HttpOnly cookie, so page scripts (and any XSS) can never read it.
+/// </summary>
 public class AuthResponseDto
 {
     public int UserId { get; set; }
@@ -13,7 +17,11 @@ public class AuthResponseDto
     public string LastName { get; set; } = string.Empty;
     public string AccessToken { get; set; } = string.Empty;
     public DateTime AccessTokenExpiry { get; set; }
-    public string RefreshToken { get; set; } = string.Empty;
     public IEnumerable<string> Roles { get; set; } = [];
     public IEnumerable<string> Permissions { get; set; } = [];
 }
+
+/// <summary>
+/// The result of signing in: the response body plus the refresh token, which the API layer puts in a cookie.
+/// </summary>
+public sealed record AuthSession(AuthResponseDto Response, string RefreshToken, DateTime RefreshTokenExpiresAt);

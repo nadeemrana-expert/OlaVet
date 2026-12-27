@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <!-- Referenced explicitly so every consumer gets the same Relational version EF Core was built against. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />

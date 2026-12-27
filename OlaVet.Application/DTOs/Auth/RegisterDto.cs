@@ -13,12 +13,7 @@ public class RegisterDto
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
-    
-    /// <summary>
-    /// Role to register as: "PetOwner" or "Vet"
-    /// </summary>
-    public string Role { get; set; } = "PetOwner";
-    
+
     /// <summary>
     /// GDPR consent flag (required for EU users)
     /// </summary>

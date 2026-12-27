@@ -14,10 +14,10 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   phoneNumber?: string;
-  role: 'PetOwner' | 'Vet';
   gdprConsent: boolean;
 }
 
+/** Login/register/refresh response. The refresh token is not here: it's an HttpOnly cookie. */
 export interface AuthResponse {
   userId: number;
   email: string;
@@ -25,14 +25,8 @@ export interface AuthResponse {
   lastName: string;
   accessToken: string;
   accessTokenExpiry: string;
-  refreshToken: string;
   roles: string[];
   permissions: string[];
-}
-
-export interface RefreshTokenRequest {
-  accessToken: string;
-  refreshToken: string;
 }
 
 export interface ChangePasswordRequest {

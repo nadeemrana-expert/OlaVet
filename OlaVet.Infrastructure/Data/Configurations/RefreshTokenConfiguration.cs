@@ -16,9 +16,11 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 
         builder.HasKey(rt => rt.RefreshTokenId);
 
-        builder.Property(rt => rt.Token)
+        // SHA-256 as 64 hex characters; the token itself is never stored.
+        builder.Property(rt => rt.TokenHash)
             .IsRequired()
-            .HasMaxLength(512);
+            .HasMaxLength(64)
+            .IsFixedLength();
 
         builder.Property(rt => rt.CreatedByIp)
             .HasMaxLength(50);
@@ -26,14 +28,16 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.Property(rt => rt.RevokedByIp)
             .HasMaxLength(50);
 
-        builder.Property(rt => rt.ReplacedByToken)
-            .HasMaxLength(512);
+        builder.Property(rt => rt.ReplacedByTokenHash)
+            .HasMaxLength(64)
+            .IsFixedLength();
 
         builder.Property(rt => rt.RevokeReason)
             .HasMaxLength(256);
 
         // Index for fast lookup by token
-        builder.HasIndex(rt => rt.Token);
+        builder.HasIndex(rt => rt.TokenHash)
+            .IsUnique();
 
         // Ignore computed properties
         builder.Ignore(rt => rt.IsExpired);

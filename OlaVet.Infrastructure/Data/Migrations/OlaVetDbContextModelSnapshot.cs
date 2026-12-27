@@ -1565,10 +1565,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
-                    b.Property<string>("ReplacedByToken")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("replaced_by_token");
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("replaced_by_token_hash")
+                        .IsFixedLength();
 
                     b.Property<string>("RevokeReason")
                         .HasMaxLength(256)
@@ -1584,11 +1585,12 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("revoked_by_ip");
 
-                    b.Property<string>("Token")
+                    b.Property<string>("TokenHash")
                         .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
-                        .HasColumnName("token");
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
@@ -1597,8 +1599,9 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.HasKey("RefreshTokenId")
                         .HasName("pk_refresh_tokens");
 
-                    b.HasIndex("Token")
-                        .HasDatabaseName("ix_refresh_tokens_token");
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_refresh_tokens_token_hash");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_refresh_tokens_user_id");

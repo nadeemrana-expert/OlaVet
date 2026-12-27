@@ -29,9 +29,8 @@ export class RegisterComponent {
         lastName: ['', [Validators.required, Validators.minLength(2)]],
         email: ['', [Validators.required, Validators.email]],
         phoneNumber: [''],
-        password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/)]],
+        password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/)]],
         confirmPassword: ['', [Validators.required]],
-        role: ['PetOwner', [Validators.required]],
         gdprConsent: [false, [Validators.requiredTrue]],
       },
       { validators: this.passwordMatchValidator }

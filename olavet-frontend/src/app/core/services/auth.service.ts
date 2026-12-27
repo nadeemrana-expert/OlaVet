@@ -1,26 +1,34 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, tap, catchError, throwError } from 'rxjs';
 import { Router } from '@angular/router';
+import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import {
-  LoginRequest,
-  RegisterRequest,
-  AuthResponse,
-  RefreshTokenRequest,
-  ChangePasswordRequest,
-} from '../models';
+import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } from '../models';
 
-const TOKEN_KEY = 'olavet_access_token';
-const USER_KEY = 'olavet_user';
-
+/**
+ * Session handling (see docs/auth.md):
+ * - The access token lives only in memory. Nothing is written to localStorage, so a script injected through
+ *   an XSS bug can't read a long-lived credential, and closing the tab really ends it.
+ * - The refresh token is an HttpOnly cookie the browser sends to /api/auth; this code never sees it.
+ * - On page load, `restoreSession()` exchanges the cookie for a fresh access token.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
   private readonly apiUrl = `${environment.apiUrl}/auth`;
-  private currentUserSubject = new BehaviorSubject<AuthResponse | null>(this.getStoredUser());
-  currentUser$ = this.currentUserSubject.asObservable();
 
-  constructor(private http: HttpClient, private router: Router) {}
+  private readonly currentUserSubject = new BehaviorSubject<AuthResponse | null>(null);
+  readonly currentUser$ = this.currentUserSubject.asObservable();
+
+  /** The one refresh request in flight, shared by every caller, so a burst of 401s triggers a single refresh. */
+  private refreshInFlight$: Observable<AuthResponse> | null = null;
+
+  constructor() {
+    // Earlier versions kept the token and user in localStorage; remove anything they left behind.
+    localStorage.removeItem('olavet_access_token');
+    localStorage.removeItem('olavet_user');
+  }
 
   get currentUser(): AuthResponse | null {
     return this.currentUserSubject.value;
@@ -31,7 +39,7 @@ export class AuthService {
   }
 
   get accessToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY);
+    return this.currentUser?.accessToken ?? null;
   }
 
   get roles(): string[] {
@@ -51,63 +59,68 @@ export class AuthService {
   }
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, credentials).pipe(
-      tap((res) => this.handleAuthSuccess(res)),
-      catchError((err) => throwError(() => err))
-    );
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/login`, credentials)
+      .pipe(tap((res) => this.currentUserSubject.next(res)));
   }
 
   register(data: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, data).pipe(
-      tap((res) => this.handleAuthSuccess(res)),
-      catchError((err) => throwError(() => err))
-    );
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/register`, data)
+      .pipe(tap((res) => this.currentUserSubject.next(res)));
   }
 
-  refreshToken(): Observable<AuthResponse> {
-    const request: RefreshTokenRequest = {
-      accessToken: this.accessToken ?? '',
-      refreshToken: '', // Sent via HTTP-only cookie by the backend
-    };
-    return this.http.post<AuthResponse>(`${this.apiUrl}/refresh-token`, request).pipe(
-      tap((res) => this.handleAuthSuccess(res)),
+  /**
+   * Gets a new access token using the refresh-token cookie. Concurrent callers share one request: the
+   * server rotates the cookie on every refresh, so parallel refreshes would race each other.
+   */
+  refresh(): Observable<AuthResponse> {
+    this.refreshInFlight$ ??= this.http.post<AuthResponse>(`${this.apiUrl}/refresh-token`, null).pipe(
+      tap((res) => this.currentUserSubject.next(res)),
       catchError((err) => {
-        this.logout();
+        this.clearSession();
         return throwError(() => err);
-      })
+      }),
+      finalize(() => (this.refreshInFlight$ = null)),
+      shareReplay({ bufferSize: 1, refCount: false })
+    );
+    return this.refreshInFlight$;
+  }
+
+  /** Called once at startup: signs the user back in if their refresh cookie is still valid. Never fails. */
+  restoreSession(): Observable<void> {
+    return this.refresh().pipe(
+      map(() => undefined),
+      catchError(() => of(undefined))
     );
   }
 
-  changePassword(data: ChangePasswordRequest): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`${this.apiUrl}/change-password`, data);
+  changePassword(data: ChangePasswordRequest): Observable<void> {
+    // The server revokes every session on a password change, this one included.
+    return this.http
+      .post<void>(`${this.apiUrl}/change-password`, data)
+      .pipe(tap(() => this.endSession()));
   }
 
   getMe(): Observable<AuthResponse> {
     return this.http.get<AuthResponse>(`${this.apiUrl}/me`);
   }
 
+  /** Revokes the refresh token on the server (the endpoint needs only the cookie), then clears local state. */
   logout(): void {
-    this.http.post(`${this.apiUrl}/revoke-token`, null).subscribe({ error: () => {} });
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    this.currentUserSubject.next(null);
+    this.http
+      .post<void>(`${this.apiUrl}/logout`, null)
+      .pipe(finalize(() => this.endSession()))
+      .subscribe({ error: () => undefined });
+  }
+
+  /** Forget the session locally and go to the login page (e.g. after the session was revoked elsewhere). */
+  endSession(): void {
+    this.clearSession();
     this.router.navigate(['/auth/login']);
   }
 
-  // ── Helpers ──────────────────────────────────
-
-  private handleAuthSuccess(res: AuthResponse): void {
-    localStorage.setItem(TOKEN_KEY, res.accessToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(res));
-    this.currentUserSubject.next(res);
-  }
-
-  private getStoredUser(): AuthResponse | null {
-    try {
-      const raw = localStorage.getItem(USER_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
+  private clearSession(): void {
+    this.currentUserSubject.next(null);
   }
 }
