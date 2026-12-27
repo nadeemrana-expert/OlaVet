@@ -10,6 +10,7 @@ import {
   CreateLabAppointmentRequest,
   TimeSlot,
   PagedResult,
+  UpdateAppointmentStatusRequest,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -58,6 +59,10 @@ export class AppointmentService {
     return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request);
   }
 
+  changeVetAppointmentStatus(id: number, request: UpdateAppointmentStatusRequest): Observable<VetAppointment> {
+    return this.http.patch<VetAppointment>(`${this.apiUrl}/vet/${id}/status`, request);
+  }
+
   // ── Lab Appointments ─────────────────────────
 
   getLabAppointments(page = 1, pageSize = 10): Observable<PagedResult<LabAppointmentSummary>> {
@@ -80,5 +85,9 @@ export class AppointmentService {
 
   createLabAppointment(request: CreateLabAppointmentRequest): Observable<LabAppointment> {
     return this.http.post<LabAppointment>(`${this.apiUrl}/lab`, request);
+  }
+
+  changeLabAppointmentStatus(id: number, request: UpdateAppointmentStatusRequest): Observable<LabAppointment> {
+    return this.http.patch<LabAppointment>(`${this.apiUrl}/lab/${id}/status`, request);
   }
 }
