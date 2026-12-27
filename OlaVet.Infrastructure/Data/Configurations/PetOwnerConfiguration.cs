@@ -73,9 +73,9 @@ public class PetOwnerConfiguration : IEntityTypeConfiguration<PetOwner>
         builder.HasIndex(p => p.Email)
             .IsUnique();
 
-        // Unique index on ContactNumber
-        builder.HasIndex(p => p.ContactNumber)
-            .IsUnique();
+        // Look-ups by phone number. Not unique: a household may share one phone, owners may sign up without
+        // one (stored as ""), and the account's identity is the email anyway.
+        builder.HasIndex(p => p.ContactNumber);
 
         // Non-unique index on RegistrationDate for queries like "owners registered in last month"
         builder.HasIndex(p => p.RegistrationDate);

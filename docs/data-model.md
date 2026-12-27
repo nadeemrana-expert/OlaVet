@@ -257,6 +257,12 @@ Check constraints enforce:
 Email columns are `citext`, PostgreSQL's case-insensitive text type, so `Ann@x.com` and `ann@x.com`
 can't both register.
 
+**Phone numbers aren't unique for owners.** A household may share one phone, and owners may sign up
+without one. The account's identity is the email, which stays unique. Vets, labs and stores keep
+unique phone numbers: admins create them, always with a phone. Migration `PetOwnerPhoneNotUnique` made
+the index non-unique; the integration tests caught the problem, since the in-memory tests enforce no
+indexes.
+
 ### 13. PostgreSQL naming conventions
 
 PostgreSQL folds unquoted identifiers to lower case. Tables, columns, keys and indexes therefore
