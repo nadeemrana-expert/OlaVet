@@ -39,6 +39,19 @@ docs/design/            Original requirements, ER sketches and diagrams.
 Dependencies point inward: `API → Application/Infrastructure → Domain`. The Domain project
 references nothing.
 
+A request flows like this:
+
+1. **The controller** handles HTTP only. It declares the permission an endpoint needs
+   (`[HasPermission]`), passes DTOs to a service, and turns the returned `Result` into a response
+   (`this.ToActionResult(...)`: success, 404, 403, 409 and so on, as problem details).
+2. **The service** (`OlaVet.Application/Services`) holds the business rules and the per-record access
+   checks through `ICurrentUser`. For example, a pet owner only ever sees their own pets. It maps
+   entities to DTOs with explicit `ToDto()` methods (`OlaVet.Application/Mappings`).
+3. **Repositories and the unit of work** (`OlaVet.Infrastructure`) query and save with EF Core.
+
+Controllers following this pattern never touch the `DbContext` or return entities. Pets and pet owners
+use it today; the other controllers move over in the rest of roadmap phase 3c.
+
 Build settings shared by every project live in [Directory.Build.props](Directory.Build.props).
 Every NuGet version is declared once in [Directory.Packages.props](Directory.Packages.props)
 (Central Package Management).
