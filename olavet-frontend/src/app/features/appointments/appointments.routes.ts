@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/auth.guard';
+import { Permissions } from '../../core/constants/permissions';
 
 export const appointmentsRoutes: Routes = [
   {
@@ -10,6 +12,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: 'new',
+    canActivate: [permissionGuard(Permissions.AppointmentsCreate)],
     loadComponent: () =>
       import('./appointment-form/appointment-form.component').then(
         (m) => m.AppointmentFormComponent,

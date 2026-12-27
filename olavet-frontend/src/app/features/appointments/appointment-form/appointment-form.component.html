@@ -1,0 +1,213 @@
+<div class="form-page">
+  <a routerLink="/appointments" class="back-link">← Back</a>
+  <h1>Book an appointment</h1>
+
+  <div class="kind-switch" role="group" aria-label="What to book">
+    <button
+      type="button"
+      [class.active]="kind() === 'vet'"
+      [attr.aria-pressed]="kind() === 'vet'"
+      (click)="setKind('vet')"
+    >
+      🏥 Vet visit
+    </button>
+    <button
+      type="button"
+      [class.active]="kind() === 'lab'"
+      [attr.aria-pressed]="kind() === 'lab'"
+      (click)="setKind('lab')"
+    >
+      🔬 Lab tests
+    </button>
+  </div>
+
+  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="form-group">
+      <label for="petId">Pet *</label>
+      <select id="petId" formControlName="petId">
+        <option [ngValue]="null" disabled>Choose a pet…</option>
+        @for (p of pets(); track p.petId) {
+          <option [ngValue]="p.petId">{{ p.name }} ({{ p.species }})</option>
+        }
+      </select>
+      @if (!pets().length) {
+        <span class="hint">No pets to book for yet.</span>
+      }
+    </div>
+
+    @if (kind() === 'vet') {
+      <ng-container formGroupName="vet">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="vetId">Vet *</label>
+            <select id="vetId" formControlName="vetId">
+              <option [ngValue]="null" disabled>Choose a vet…</option>
+              @for (v of vets(); track v.vetId) {
+                <option [ngValue]="v.vetId">
+                  {{ v.vetName }}{{ v.specialization ? ' — ' + v.specialization : '' }} ·
+                  {{ v.fee | currency }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="date">Day *</label>
+            <input id="date" type="date" formControlName="date" [min]="today" [max]="lastVetDay" />
+          </div>
+        </div>
+
+        <fieldset class="form-group slots">
+          <legend>Time *</legend>
+          @if (slotsLoading()) {
+            <span class="hint">Finding free times…</span>
+          } @else if (slots(); as list) {
+            @if (list.length) {
+              <div class="slot-grid">
+                @for (s of list; track s.startTime) {
+                  <button
+                    type="button"
+                    class="slot"
+                    [class.selected]="selectedSlot() === s"
+                    [attr.aria-pressed]="selectedSlot() === s"
+                    [disabled]="!s.isAvailable"
+                    (click)="chooseSlot(s)"
+                  >
+                    {{ s.startTime | date: 'shortTime' }}
+                  </button>
+                }
+              </div>
+              <span class="hint">Times are in your time zone.</span>
+            } @else {
+              <span class="hint">No free slots that day.</span>
+            }
+          } @else {
+            <span class="hint">Choose a vet and a day to see the free times.</span>
+          }
+        </fieldset>
+
+        <fieldset class="form-group">
+          <legend>Visit</legend>
+          <div class="radio-row">
+            <label
+              ><input type="radio" formControlName="appointmentType" value="Clinic" /> At the
+              clinic</label
+            >
+            <label
+              ><input type="radio" formControlName="appointmentType" value="Video" /> Video
+              call</label
+            >
+          </div>
+        </fieldset>
+
+        <div class="form-group">
+          <label for="reason">Reason</label>
+          <textarea id="reason" formControlName="reason" rows="2" maxlength="500"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="vetNotes">Notes</label>
+          <textarea id="vetNotes" formControlName="notes" rows="2" maxlength="1000"></textarea>
+        </div>
+      </ng-container>
+    } @else {
+      <ng-container formGroupName="lab">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="labId">Lab *</label>
+            <select id="labId" formControlName="labId">
+              <option [ngValue]="null" disabled>Choose a lab…</option>
+              @for (l of labs(); track l.labId) {
+                <option [ngValue]="l.labId">
+                  {{ l.labName }}{{ l.discount ? ' — ' + l.discount + '% off' : '' }}
+                </option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dateTime">When *</label>
+            <input
+              id="dateTime"
+              type="datetime-local"
+              formControlName="dateTime"
+              [min]="labMin"
+              [max]="labMax"
+            />
+            @if (labForm.controls.dateTime.touched && labForm.controls.dateTime.errors; as e) {
+              <span class="error-text">
+                @if (e['past']) {
+                  Choose a time in the future.
+                } @else if (e['tooFar']) {
+                  Labs take bookings up to a year ahead.
+                }
+              </span>
+            }
+          </div>
+        </div>
+
+        <fieldset class="form-group">
+          <legend>Tests *</legend>
+          @if (testsLoading()) {
+            <span class="hint">Loading the lab's tests…</span>
+          } @else if (!lab()) {
+            <span class="hint">Choose a lab to see its tests and prices.</span>
+          } @else if (!tests().length) {
+            <span class="hint">This lab has no tests listed.</span>
+          } @else {
+            <ul class="test-list">
+              @for (t of tests(); track t.labTestId) {
+                <li>
+                  <label>
+                    <input
+                      type="checkbox"
+                      [checked]="selectedTests().has(t.labTestId)"
+                      (change)="toggleTest(t.labTestId, $event)"
+                    />
+                    <span class="test-name">{{ t.labTestName }}</span>
+                    @if (t.turnaroundTimeHours) {
+                      <span class="hint">results in ~{{ t.turnaroundTimeHours }} h</span>
+                    }
+                    <span class="test-price">
+                      @if (t.price < t.listPrice) {
+                        <s>{{ t.listPrice | currency }}</s>
+                      }
+                      {{ t.price | currency }}
+                    </span>
+                  </label>
+                </li>
+              }
+            </ul>
+            @if (selectedTests().size > maxTests) {
+              <span class="error-text">No more than {{ maxTests }} tests per appointment.</span>
+            }
+          }
+        </fieldset>
+
+        <div class="form-group">
+          <label for="labNotes">Notes</label>
+          <textarea id="labNotes" formControlName="notes" rows="2" maxlength="1000"></textarea>
+        </div>
+      </ng-container>
+    }
+
+    @if (price() !== null) {
+      <div class="summary" [class.warn]="short()" aria-live="polite">
+        <strong>{{ price() | currency }}</strong> will be paid from the wallet when you book.
+        @if (wallet() !== null) {
+          <span>Your balance: {{ wallet() | currency }}.</span>
+        }
+        @if (short()) {
+          <span>That isn't enough to book; ask the clinic to top up the wallet.</span>
+        }
+      </div>
+    }
+
+    <div class="form-actions">
+      <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
+      <button type="submit" class="btn btn-primary" [disabled]="!canSubmit()">
+        @if (saving()) {
+          <span class="spinner" aria-hidden="true"></span>
+        }
+        Book
+      </button>
+    </div>
+  </form>
+</div>
