@@ -9,6 +9,7 @@ import {
   PaymentInfo,
   VetAppointment,
 } from '../../../core/models/appointment.model';
+import { Review } from '../../../core/models/review.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -46,6 +47,7 @@ interface StatusAction {
           <div class="info-item"><span class="label">Payment</span><span class="value">{{ paymentText(vet.payment) }}</span></div>
         </div>
         <ng-container *ngTemplateOutlet="actionsPanel; context: { status: vet.status }" />
+        <ng-container *ngTemplateOutlet="reviewPanel; context: { status: vet.status, review: vet.review }" />
       </div>
     } @else if (lab) {
       <a routerLink="/appointments" class="back-link">← Back</a>
@@ -71,12 +73,25 @@ interface StatusAction {
               <tr>
                 <td>{{ test.testName }}</td>
                 <td>{{ test.fee | currency }}</td>
-                <td>{{ test.testResult || 'Awaiting result' }}</td>
+                <td>
+                  @if (canRecordResults(lab.status)) {
+                    <div class="result-entry">
+                      <input [(ngModel)]="results[test.labAppointmentTestId]" maxlength="2000"
+                             [placeholder]="test.testResult || 'Enter the result'" [attr.aria-label]="'Result for ' + test.testName" />
+                      <button type="button" class="btn btn-primary" [disabled]="saving || !results[test.labAppointmentTestId]?.trim()"
+                              (click)="recordResult(test.labAppointmentTestId)">Save</button>
+                    </div>
+                  } @else {
+                    {{ test.testResult || 'Awaiting result' }}
+                  }
+                  @if (test.resultDate) { <span class="result-date">{{ test.resultDate | date:'medium' }}</span> }
+                </td>
               </tr>
             }
           </tbody>
         </table>
         <ng-container *ngTemplateOutlet="actionsPanel; context: { status: lab.status }" />
+        <ng-container *ngTemplateOutlet="reviewPanel; context: { status: lab.status, review: lab.review }" />
       </div>
     } @else {
       <a routerLink="/appointments" class="back-link">← Back</a>
@@ -101,6 +116,38 @@ interface StatusAction {
         }
       }
     </ng-template>
+
+    <ng-template #reviewPanel let-status="status" let-review="review">
+      @if (status === 'Completed' && (review || isOwner)) {
+        <div class="review">
+          <h2 class="tests-title">Review</h2>
+          @if (isOwner && (editingReview || !review)) {
+            <div class="stars" role="radiogroup" aria-label="Rating">
+              @for (star of [1, 2, 3, 4, 5]; track star) {
+                <button type="button" role="radio" [attr.aria-checked]="rating === star" [class.on]="star <= rating"
+                        (click)="rating = star">★</button>
+              }
+            </div>
+            <textarea rows="2" maxlength="1000" placeholder="How did it go? (optional)" [(ngModel)]="reviewComments"></textarea>
+            <div class="buttons">
+              <button type="button" class="btn btn-primary" [disabled]="saving || !rating" (click)="saveReview(!!review)">
+                {{ review ? 'Save changes' : 'Post review' }}
+              </button>
+              @if (review) { <button type="button" class="btn btn-muted" (click)="editingReview = false">Cancel</button> }
+            </div>
+          } @else if (review) {
+            <p class="stars-read">{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</p>
+            @if (review.comments) { <p>{{ review.comments }}</p> }
+            @if (isOwner) {
+              <div class="buttons">
+                <button type="button" class="btn btn-muted" (click)="editReview(review)">Edit</button>
+                <button type="button" class="btn btn-danger" [disabled]="saving" (click)="deleteReview()">Delete</button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </ng-template>
   `,
   styles: [`
     .back-link { display: inline-block; margin-bottom: 1rem; color: #667eea; text-decoration: none; &:hover { text-decoration: underline; } }
@@ -117,6 +164,12 @@ interface StatusAction {
     .btn { padding: 0.5rem 1rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; color: #fff; &:disabled { opacity: 0.6; cursor: default; } }
     .btn-primary { background: #667eea; } .btn-success { background: #48bb78; } .btn-danger { background: #e53e3e; } .btn-muted { background: #a0aec0; }
     .hint { margin: 0; font-size: 0.8rem; color: #888; }
+    .result-entry { display: flex; gap: 0.4rem; input { flex: 1; padding: 0.35rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; } .btn { padding: 0.35rem 0.8rem; } }
+    .result-date { display: block; font-size: 0.75rem; color: #888; margin-top: 0.2rem; }
+    .review { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;
+      textarea { padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 8px; font: inherit; } }
+    .stars button { background: none; border: none; font-size: 1.6rem; color: #cbd5e0; cursor: pointer; padding: 0 0.1rem; &.on { color: #ecc94b; } }
+    .stars-read { margin: 0; color: #ecc94b; font-size: 1.2rem; }
     .tests-title { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
     .tests { width: 100%; border-collapse: collapse; th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #edf2f7; } }
     :host ::ng-deep { .badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
@@ -135,6 +188,14 @@ export class AppointmentDetailComponent implements OnInit {
   loading = true;
   saving = false;
   note = '';
+  results: Record<number, string> = {};
+  rating = 0;
+  reviewComments = '';
+  editingReview = false;
+
+  get isOwner(): boolean {
+    return this.auth.hasRole('PetOwner');
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -188,6 +249,74 @@ export class AppointmentDetailComponent implements OnInit {
         next: (a) => this.changed((this.vet = a).status),
       });
     }
+  }
+
+  /** The lab's technicians (and admins) enter results once the lab has accepted the booking. */
+  canRecordResults(status: AppointmentStatus): boolean {
+    return (this.auth.hasRole('LabTechnician') || this.auth.hasRole('Admin')) && (status === 'Confirmed' || status === 'Completed');
+  }
+
+  recordResult(testId: number): void {
+    if (!this.lab) return;
+    this.saving = true;
+    this.appointmentService.recordLabResult(this.lab.labAppointmentId, testId, { testResult: this.results[testId].trim() }).subscribe({
+      next: (a) => {
+        this.lab = a;
+        delete this.results[testId];
+        this.saving = false;
+        this.notify.success('Result saved');
+      },
+      error: () => (this.saving = false),
+    });
+  }
+
+  editReview(review: Review): void {
+    this.rating = review.rating;
+    this.reviewComments = review.comments ?? '';
+    this.editingReview = true;
+  }
+
+  saveReview(exists: boolean): void {
+    const target = this.reviewTarget();
+    if (!target) return;
+    this.saving = true;
+    const request = { rating: this.rating, comments: this.reviewComments.trim() || undefined };
+    this.appointmentService.saveReview(target.kind, target.id, request, exists).subscribe({
+      next: (review) => {
+        this.setReview(review);
+        this.editingReview = false;
+        this.saving = false;
+        this.notify.success(exists ? 'Review updated' : 'Thanks for your review!');
+      },
+      error: () => (this.saving = false),
+    });
+  }
+
+  deleteReview(): void {
+    const target = this.reviewTarget();
+    if (!target) return;
+    this.saving = true;
+    this.appointmentService.deleteReview(target.kind, target.id).subscribe({
+      next: () => {
+        this.setReview(null);
+        this.rating = 0;
+        this.reviewComments = '';
+        this.saving = false;
+        this.notify.success('Review deleted');
+      },
+      error: () => (this.saving = false),
+    });
+  }
+
+  private reviewTarget(): { kind: 'vet' | 'lab'; id: number } | null {
+    if (this.lab) return { kind: 'lab', id: this.lab.labAppointmentId };
+    if (this.vet) return { kind: 'vet', id: this.vet.vetAppointmentId };
+    return null;
+  }
+
+  private setReview(review: Review | null): void {
+    if (this.lab) this.lab = { ...this.lab, review };
+    if (this.vet) this.vet = { ...this.vet, review };
   }
 
   paymentText(payment: PaymentInfo | null | undefined): string {

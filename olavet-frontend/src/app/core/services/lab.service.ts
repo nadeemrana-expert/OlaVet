@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Lab, LabDetails } from '../models';
+import { Lab, LabDetails, LabTestOption } from '../models';
 import { Review, RatingDistribution, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -18,6 +18,11 @@ export class LabService {
 
   getById(id: number): Observable<Lab> {
     return this.http.get<Lab>(`${this.apiUrl}/${id}`);
+  }
+
+  /** The test catalogue: at list prices, or at a lab's prices (its discount applied). */
+  getTests(labId?: number): Observable<LabTestOption[]> {
+    return this.http.get<LabTestOption[]>(labId ? `${this.apiUrl}/${labId}/tests` : `${this.apiUrl}/tests`);
   }
 
   getWithAppointments(id: number): Observable<LabDetails> {

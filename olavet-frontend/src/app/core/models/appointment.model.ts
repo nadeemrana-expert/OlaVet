@@ -1,6 +1,8 @@
 /** Mirrors OlaVet.Domain.Enums; the API sends and accepts enum names. */
 export type AppointmentType = 'Clinic' | 'Video';
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
+import { Review } from './review.model';
+
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
 
 // =============================================
@@ -27,6 +29,8 @@ export interface VetAppointment {
   completedDate?: string | null;
   /** Paid from the wallet at booking; absent for bookings from before payments existed. */
   payment?: PaymentInfo | null;
+  /** The owner's review (detail only), once completed and reviewed. */
+  review?: Review | null;
 }
 
 /** What was paid for an appointment or order. */
@@ -59,6 +63,7 @@ export interface LabAppointment extends LabAppointmentSummary {
   createdDate: string;
   completedDate?: string | null;
   payment?: PaymentInfo | null;
+  review?: Review | null;
 }
 
 /** PATCH /appointments/{vet|lab}/{id}/status */
@@ -96,6 +101,22 @@ export interface CreateLabAppointmentRequest {
   appointmentDateTime: string;
   notes?: string;
   testIds: number[];
+}
+
+/** PUT /appointments/lab/{id}/tests/{testId}/result */
+export interface RecordLabResultRequest {
+  testResult: string;
+}
+
+/** A test from the catalogue; price is the given lab's (its discount applied). */
+export interface LabTestOption {
+  labTestId: number;
+  labTestName: string;
+  labTestType?: string | null;
+  labTestDescription?: string | null;
+  listPrice: number;
+  price: number;
+  turnaroundTimeHours?: number | null;
 }
 
 /** One slot of a vet's day (UTC instants). */
