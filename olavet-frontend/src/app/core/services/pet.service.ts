@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Pet, PetWithOwner, PetMedicalHistory, CreatePetRequest, UpdatePetRequest, PagedResult } from '../models';
+import { Pet, PetWithOwner, CreatePetRequest, UpdatePetRequest, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class PetService {
@@ -21,10 +21,6 @@ export class PetService {
 
   getWithOwner(id: number): Observable<PetWithOwner> {
     return this.http.get<PetWithOwner>(`${this.apiUrl}/${id}/with-owner`);
-  }
-
-  getMedicalHistory(id: number): Observable<PetMedicalHistory> {
-    return this.http.get<PetMedicalHistory>(`${this.apiUrl}/${id}/medical-history`);
   }
 
   getByOwner(ownerId: number): Observable<Pet[]> {

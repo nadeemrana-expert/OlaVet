@@ -83,6 +83,8 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Lab)
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
+            .Include(a => a.LabAppointmentTests)
+                .ThenInclude(t => t.ResultFile)
             .Include(a => a.LabPayment)
             .Include(a => a.LabReview)
             .FirstOrDefaultAsync(a => a.LabAppointmentId == appointmentId);
@@ -325,72 +327,35 @@ public class MedicalRecordRepository : Repository<MedicalRecord>, IMedicalRecord
 {
     public MedicalRecordRepository(OlaVetDbContext context) : base(context) { }
 
-    public async Task<MedicalRecord?> GetWithDetailsAsync(int recordId)
-    {
-        return await _context.MedicalRecords
+    public Task<MedicalRecord?> GetWithDetailsAsync(int recordId, CancellationToken cancellationToken = default) =>
+        _context.MedicalRecords
             .Include(r => r.Pet)
-            .Include(r => r.PetOwner)
-            .Include(r => r.RecordType)
             .Include(r => r.Vet)
-            .FirstOrDefaultAsync(r => r.RecordId == recordId);
-    }
+            .Include(r => r.Attachment) // metadata only: the bytes are in another table
+            .FirstOrDefaultAsync(r => r.RecordId == recordId, cancellationToken);
 
-    public async Task<IEnumerable<MedicalRecord>> GetByPetIdAsync(int petId)
-    {
-        return await _context.MedicalRecords
-            .Include(r => r.RecordType)
+    public async Task<IReadOnlyList<MedicalRecord>> GetByPetIdAsync(int petId, CancellationToken cancellationToken = default) =>
+        await _context.MedicalRecords
+            .AsNoTracking()
+            .Include(r => r.Pet)
             .Include(r => r.Vet)
+            .Include(r => r.Attachment)
             .Where(r => r.PetId == petId)
             .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
+            .ThenByDescending(r => r.RecordId)
+            .ToListAsync(cancellationToken);
+}
 
-    public async Task<IEnumerable<MedicalRecord>> GetByOwnerIdAsync(int ownerId)
-    {
-        return await _context.MedicalRecords
-            .Include(r => r.Pet)
-            .Include(r => r.RecordType)
-            .Where(r => r.PetOwnerId == ownerId)
-            .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
+public class StoredFileRepository(OlaVetDbContext context) : IStoredFileRepository
+{
+    public void Add(StoredFile file) => context.StoredFiles.Add(file);
 
-    public async Task<IEnumerable<MedicalRecord>> GetByTypeAsync(MedicalRecordType recordType)
-    {
-        return await _context.MedicalRecords
-            .Include(r => r.Pet)
-            .Where(r => r.RecordType == recordType)
-            .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
+    public void Remove(StoredFile file) => context.StoredFiles.Remove(file);
 
-    public async Task<IEnumerable<MedicalRecord>> GetByVetIdAsync(int vetId)
-    {
-        return await _context.MedicalRecords
-            .Include(r => r.Pet)
-            .Include(r => r.PetOwner)
-            .Where(r => r.VetId == vetId)
-            .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
-
-    public async Task<IEnumerable<MedicalRecord>> GetByDateRangeAsync(DateTime startDate, DateTime endDate)
-    {
-        return await _context.MedicalRecords
-            .Include(r => r.Pet)
-            .Include(r => r.RecordType)
-            .Where(r => r.RecordDate >= startDate && r.RecordDate <= endDate)
-            .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
-
-    public async Task<IEnumerable<MedicalRecord>> SearchByDiagnosisAsync(string searchTerm)
-    {
-        var term = searchTerm.ToLower();
-        return await _context.MedicalRecords
-            .Include(r => r.Pet)
-            .Where(r => r.Diagnosis != null && r.Diagnosis.ToLower().Contains(term))
-            .OrderByDescending(r => r.RecordDate)
-            .ToListAsync();
-    }
+    public async Task<byte[]?> GetContentAsync(Guid storedFileId, CancellationToken cancellationToken = default) =>
+        await context.StoredFileContents
+            .AsNoTracking()
+            .Where(c => c.StoredFileId == storedFileId)
+            .Select(c => c.Data)
+            .FirstOrDefaultAsync(cancellationToken);
 }

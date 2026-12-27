@@ -34,10 +34,11 @@ public static class DependencyInjection
         services.AddScoped<IStoreService, StoreService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IMedicalRecordService, MedicalRecordService>();
+        services.AddScoped<IFileIntake, FileIntake>();
         
         // Register Auth Services
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IFileUploadService, FileUploadService>();
         
         return services;
     }

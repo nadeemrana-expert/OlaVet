@@ -415,10 +415,9 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("result_date");
 
-                    b.Property<string>("ResultFile")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("result_file");
+                    b.Property<Guid?>("ResultFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("result_file_id");
 
                     b.Property<string>("TestResult")
                         .HasMaxLength(2000)
@@ -430,6 +429,10 @@ namespace OlaVet.Infrastructure.Data.Migrations
 
                     b.HasIndex("LabTestId")
                         .HasDatabaseName("ix_lab_appointment_tests_lab_test_id");
+
+                    b.HasIndex("ResultFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lab_appointment_tests_result_file_id");
 
                     b.HasIndex("LabAppointmentId", "LabTestId")
                         .IsUnique()
@@ -747,10 +750,9 @@ namespace OlaVet.Infrastructure.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("RecordId"));
 
-                    b.Property<string>("AttachmentPath")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("attachment_path");
+                    b.Property<Guid?>("AttachmentFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_file_id");
 
                     b.Property<string>("Diagnosis")
                         .HasMaxLength(500)
@@ -780,12 +782,20 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("treatment_description");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
                     b.Property<int?>("VetId")
                         .HasColumnType("integer")
                         .HasColumnName("vet_id");
 
                     b.HasKey("RecordId")
                         .HasName("pk_medical_records");
+
+                    b.HasIndex("AttachmentFileId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_medical_records_attachment_file_id");
 
                     b.HasIndex("PetOwnerId")
                         .HasDatabaseName("ix_medical_records_pet_owner_id");
@@ -1369,6 +1379,42 @@ namespace OlaVet.Infrastructure.Data.Migrations
                             Description = "View reports and analytics",
                             IsActive = true,
                             Name = "admin.reports"
+                        },
+                        new
+                        {
+                            PermissionId = 38,
+                            Category = "MedicalRecords",
+                            CreatedDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "View medical records",
+                            IsActive = true,
+                            Name = "records.read"
+                        },
+                        new
+                        {
+                            PermissionId = 39,
+                            Category = "MedicalRecords",
+                            CreatedDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Write medical records",
+                            IsActive = true,
+                            Name = "records.create"
+                        },
+                        new
+                        {
+                            PermissionId = 40,
+                            Category = "MedicalRecords",
+                            CreatedDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Edit own medical records",
+                            IsActive = true,
+                            Name = "records.update"
+                        },
+                        new
+                        {
+                            PermissionId = 41,
+                            Category = "MedicalRecords",
+                            CreatedDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Delete medical records",
+                            IsActive = true,
+                            Name = "records.delete"
                         });
                 });
 
@@ -1903,6 +1949,26 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         },
                         new
                         {
+                            RoleId = 1,
+                            PermissionId = 38
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 39
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 40
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 41
+                        },
+                        new
+                        {
                             RoleId = 2,
                             PermissionId = 9
                         },
@@ -1935,6 +2001,21 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             RoleId = 2,
                             PermissionId = 26
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 38
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 39
+                        },
+                        new
+                        {
+                            RoleId = 2,
+                            PermissionId = 40
                         },
                         new
                         {
@@ -2020,6 +2101,26 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             RoleId = 3,
                             PermissionId = 30
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 38
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 39
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 40
+                        },
+                        new
+                        {
+                            RoleId = 3,
+                            PermissionId = 41
                         },
                         new
                         {
@@ -2325,6 +2426,72 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_store_reviews_rating", "rating BETWEEN 1 AND 5");
                         });
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.StoredFile", b =>
+                {
+                    b.Property<Guid>("StoredFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stored_file_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("sha256")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<int>("UploadedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("StoredFileId")
+                        .HasName("pk_stored_files");
+
+                    b.HasIndex("UploadedByUserId")
+                        .HasDatabaseName("ix_stored_files_uploaded_by_user_id");
+
+                    b.ToTable("stored_files", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stored_files_size", "size_bytes > 0");
+                        });
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.StoredFileContent", b =>
+                {
+                    b.Property<Guid>("StoredFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stored_file_id");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.HasKey("StoredFileId")
+                        .HasName("pk_stored_file_contents");
+
+                    b.ToTable("stored_file_contents", (string)null);
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.UserRole", b =>
@@ -2874,9 +3041,17 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_lab_appointment_tests_lab_tests_lab_test_id");
 
+                    b.HasOne("OlaVet.Domain.Entities.StoredFile", "ResultFile")
+                        .WithOne()
+                        .HasForeignKey("OlaVet.Domain.Entities.LabAppointmentTest", "ResultFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_lab_appointment_tests_stored_files_result_file_id");
+
                     b.Navigation("LabAppointment");
 
                     b.Navigation("LabTest");
+
+                    b.Navigation("ResultFile");
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.LabPayment", b =>
@@ -2941,6 +3116,12 @@ namespace OlaVet.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("OlaVet.Domain.Entities.MedicalRecord", b =>
                 {
+                    b.HasOne("OlaVet.Domain.Entities.StoredFile", "Attachment")
+                        .WithOne()
+                        .HasForeignKey("OlaVet.Domain.Entities.MedicalRecord", "AttachmentFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_medical_records_stored_files_attachment_file_id");
+
                     b.HasOne("OlaVet.Domain.Entities.Pet", "Pet")
                         .WithMany("MedicalRecords")
                         .HasForeignKey("PetId")
@@ -2960,6 +3141,8 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasForeignKey("VetId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_medical_records_vets_vet_id");
+
+                    b.Navigation("Attachment");
 
                     b.Navigation("Pet");
 
@@ -3136,6 +3319,26 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.Navigation("PetOwner");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.StoredFile", b =>
+                {
+                    b.HasOne("OlaVet.Domain.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stored_files_users_uploaded_by_user_id");
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.StoredFileContent", b =>
+                {
+                    b.HasOne("OlaVet.Domain.Entities.StoredFile", null)
+                        .WithOne("Content")
+                        .HasForeignKey("OlaVet.Domain.Entities.StoredFileContent", "StoredFileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stored_file_contents_stored_files_stored_file_id");
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.UserRole", b =>
@@ -3381,6 +3584,12 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.Navigation("StorePayments");
 
                     b.Navigation("StoreReviews");
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.StoredFile", b =>
+                {
+                    b.Navigation("Content")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.Vet", b =>

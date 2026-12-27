@@ -7,6 +7,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
+using OlaVet.API.Configuration;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
 using OlaVet.Application.DTOs.Appointment;
@@ -184,6 +186,40 @@ public class AppointmentsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RecordLabResult(int id, int testId, RecordLabResultDto dto, CancellationToken ct) =>
         this.ToActionResult(await labAppointments.RecordResultAsync(id, testId, dto, ct));
+
+    /// <summary>The lab uploads one test's report (PDF or image) as multipart/form-data field "file", replacing any earlier one.</summary>
+    [HttpPut("lab/{id:int}/tests/{testId:int}/result-file")]
+    [HasPermission(Permissions.AppointmentsUpdate)]
+    [EnableRateLimiting(RateLimitPolicies.FileUpload)]
+    [RequestSizeLimit(UploadLimits.MaxRequestBytes)]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<LabAppointmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PutLabResultFile(int id, int testId, IFormFile file, CancellationToken ct)
+    {
+        await using var content = file.OpenReadStream();
+        return this.ToActionResult(await labAppointments.SetResultFileAsync(id, testId, file.ToUpload(content), ct));
+    }
+
+    /// <summary>Downloads a test's report: for anyone who can see the appointment.</summary>
+    [HttpGet("lab/{id:int}/tests/{testId:int}/result-file")]
+    [HasPermission(Permissions.AppointmentsRead)]
+    [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK, "application/pdf", "image/png", "image/jpeg", "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLabResultFile(int id, int testId, CancellationToken ct) =>
+        this.ToFileResult(await labAppointments.GetResultFileAsync(id, testId, ct));
+
+    [HttpDelete("lab/{id:int}/tests/{testId:int}/result-file")]
+    [HasPermission(Permissions.AppointmentsUpdate)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteLabResultFile(int id, int testId, CancellationToken ct) =>
+        this.ToActionResult(await labAppointments.RemoveResultFileAsync(id, testId, ct));
 
     // ---------------------------------------------------------------- Lab appointment review (the owner, once it's completed)
 

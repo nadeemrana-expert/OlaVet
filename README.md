@@ -210,6 +210,6 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 1 | Repository hygiene: `.gitignore`, secrets out of config, shared build props, central package management, CI, docs | done |
 | 2 | Data model reconciled with the design docs; PostgreSQL; a single EF Core migration and code-based seeding; SQL scripts retired | done |
 | 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | done |
-| 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | 4a done, 4b in progress |
+| 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | 4a and 4b done, 4c in progress |
 | 5 | Frontend: environment config, Vercel setup, auth refresh fixes, typed forms, signals, ESLint and Prettier, tests | planned |
 | 6 | Integration tests, Docker image, deployment to Vercel, Render and Neon, continuous deployment | planned |

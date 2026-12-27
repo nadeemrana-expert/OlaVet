@@ -34,12 +34,3 @@ export interface ChangePasswordRequest {
   newPassword: string;
   confirmNewPassword: string;
 }
-
-export interface FileUploadResult {
-  fileName: string;
-  storedFileName: string;
-  url?: string;
-  fileSizeBytes: number;
-  contentType: string;
-  uploadedAt: string;
-}

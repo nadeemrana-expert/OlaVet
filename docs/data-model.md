@@ -15,6 +15,9 @@ erDiagram
     PET_OWNER ||--o{ WALLET_TRANSACTION : "wallet ledger"
     PET ||--o{ MEDICAL_RECORD : has
     VET |o--o{ MEDICAL_RECORD : writes
+    MEDICAL_RECORD |o--o| STORED_FILE : "attachment"
+    LAB_APPOINTMENT_TEST |o--o| STORED_FILE : "report file"
+    STORED_FILE ||--|| STORED_FILE_CONTENT : "bytes"
 
     VET ||--o{ VET_AVAILABILITY : "works on"
     VET ||--o{ SERVICE : offers
@@ -130,15 +133,18 @@ asks for "a table containing all tests included in this appointment, [with] resu
 
 - `lab_test_id`
 - the `fee` charged
-- `test_result`, `result_date` and `result_file`
+- `test_result` and `result_date`
+- `result_file_id`, an optional report file (see section 14)
 
 A unique index stops the same test from being booked twice in one appointment. `LabTest` stays a
 global catalogue priced by `test_fee`, and each lab applies its own `discount` percentage, as the
 docs describe (`GET /api/labs/{id}/tests` shows a lab's prices).
 
 The lab's technicians record each result (`PUT /api/appointments/lab/{id}/tests/{testId}/result`)
-once the appointment is confirmed and has taken place. A lab appointment can only be **completed**
-when every test has a result; after that, results can still be corrected.
+once the appointment is confirmed and has taken place. They can also upload a report file for a
+test (`PUT .../tests/{testId}/result-file`) under the same rules. A lab appointment can only be
+**completed** when every test has a result, either as text or as a file. After that, results can
+still be corrected.
 
 ### 5. Prices are snapshotted on transactions
 
@@ -252,6 +258,56 @@ can't both register.
 PostgreSQL folds unquoted identifiers to lower case. Tables, columns, keys and indexes therefore
 use **snake_case**, produced by `EFCore.NamingConventions`; for example `pet_owners.contact_number`.
 C# keeps PascalCase.
+
+### 14. Medical records, and who may see them
+
+A medical record belongs to a pet. Either a vet writes it (`vet_id` is set) or the owner keeps it
+(`vet_id` is null), such as a vaccination card from another clinic.
+
+| | Read | Write | Edit | Delete |
+|---|---|---|---|---|
+| The pet's owner | ✓ | ✓ | their own records | their own records |
+| A vet who has had an appointment with the pet | ✓ | ✓ | their own records | ✗ (correct it instead) |
+| Admin | ✓ | ✓ | ✓ | ✓ |
+| Any other owner or vet, lab technicians, store managers | ✗ | ✗ | ✗ | ✗ |
+
+Anyone without read access gets **404**, as if the pet had no records, so ids can't be probed. A
+user who can read a record but not edit it gets **403**. The `records.*` permissions decide who may
+use the endpoints at all, and the service checks the row-level rules in the table.
+
+### 15. Files live in the database, behind their owner
+
+**Gap:** uploads were saved to the server's disk by a generic `/api/fileupload` endpoint. Nothing
+recorded who owned a file, and any signed-in user could delete any file by name. Render's disk is
+also wiped on every deploy.
+
+**Decision:** an upload is a `stored_files` row (name, type, size, SHA-256, who uploaded it, when),
+with its bytes in a separate `stored_file_contents` table (`bytea`). Loading a record and its
+attachment's name never reads the bytes. Every file is attached to something:
+`medical_records.attachment_file_id` or `lab_appointment_tests.result_file_id`.
+
+A file has no access rules of its own. You upload, download and delete it through what it is
+attached to (`/api/medical-records/{id}/attachment`,
+`/api/appointments/lab/{id}/tests/{testId}/result-file`), and that parent's access check applies.
+Files have no public URL.
+
+Uploads are checked before they are stored:
+
+- PDF, PNG, JPEG and WebP only, recognised by their first bytes. The client's Content-Type and the
+  file name are not trusted, and a name whose extension disagrees with the content is refused.
+- At most `FileUploadSettings:MaxFileSizeBytes` (5 MB), counted while reading rather than trusting
+  the declared length.
+- The name loses any folder part and control characters. It is only used as the download name;
+  files are stored by id (a time-ordered UUID v7).
+
+Downloads are sent with `Content-Disposition: attachment` and `Cache-Control: private, no-store`.
+Replacing or removing an attachment deletes the old file in the same transaction as the change.
+
+The database was chosen because Render's free tier has no persistent disk and this keeps the
+project to a single account. A 5 MB limit keeps it well inside Neon's free storage. A busier
+deployment would move the bytes to object storage, such as S3 or Cloudflare R2: the
+`stored_file_contents` table would become an object key, and only `StoredFileRepository` would
+change.
 
 ## Seeding
 

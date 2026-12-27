@@ -17,9 +17,6 @@ public class LabAppointmentTestConfiguration : IEntityTypeConfiguration<LabAppoi
         builder.Property(lat => lat.TestResult)
             .HasMaxLength(2000); // Results can be long text
 
-        builder.Property(lat => lat.ResultFile)
-            .HasMaxLength(500); // URL or File path
-
         // =============================================
         // INDEXES
         // =============================================
@@ -45,5 +42,10 @@ public class LabAppointmentTestConfiguration : IEntityTypeConfiguration<LabAppoi
             .WithMany(lt => lt.LabAppointmentTests)
             .HasForeignKey(lat => lat.LabTestId)
             .OnDelete(DeleteBehavior.Restrict); // Don't delete test results if catalog item is deleted
+
+        builder.HasOne(lat => lat.ResultFile)
+            .WithOne()
+            .HasForeignKey<LabAppointmentTest>(lat => lat.ResultFileId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

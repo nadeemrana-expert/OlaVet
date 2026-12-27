@@ -72,6 +72,11 @@ public static class RoleDefinitions
         new(35, Permissions.AdminUserManagement, "User management", "Admin"),
         new(36, Permissions.AdminRoleManagement, "Role management", "Admin"),
         new(37, Permissions.AdminReports, "View reports and analytics", "Admin"),
+
+        new(38, Permissions.RecordsRead, "View medical records", "MedicalRecords"),
+        new(39, Permissions.RecordsCreate, "Write medical records", "MedicalRecords"),
+        new(40, Permissions.RecordsUpdate, "Edit own medical records", "MedicalRecords"),
+        new(41, Permissions.RecordsDelete, "Delete medical records", "MedicalRecords"),
     ];
 
     /// <summary>Which permissions each role grants. Admin is granted every permission.</summary>
@@ -86,6 +91,8 @@ public static class RoleDefinitions
             Permissions.AppointmentsRead, Permissions.AppointmentsUpdate,
             Permissions.ReviewsRead,
             Permissions.LabsRead,
+            // Of patients they have seen; clinical records are corrected, not deleted, so no RecordsDelete.
+            Permissions.RecordsRead, Permissions.RecordsCreate, Permissions.RecordsUpdate,
         ],
 
         [RoleNames.PetOwner] =
@@ -98,6 +105,8 @@ public static class RoleDefinitions
             Permissions.ReviewsRead, Permissions.ReviewsCreate, Permissions.ReviewsUpdate,
             Permissions.LabsRead,
             Permissions.StoresRead,
+            // Their own pets' records; they may edit and delete only the ones they wrote.
+            Permissions.RecordsRead, Permissions.RecordsCreate, Permissions.RecordsUpdate, Permissions.RecordsDelete,
         ],
 
         [RoleNames.LabTechnician] =

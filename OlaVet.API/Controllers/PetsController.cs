@@ -40,13 +40,6 @@ public class PetsController(IPetService pets) : ControllerBase
     public async Task<IActionResult> GetWithOwner(int id, CancellationToken ct) =>
         this.ToActionResult(await pets.GetWithOwnerAsync(id, ct));
 
-    [HttpGet("{id:int}/medical-history")]
-    [HasPermission(Permissions.PetsRead)]
-    [ProducesResponseType<PetMedicalHistoryDto>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMedicalHistory(int id, CancellationToken ct) =>
-        this.ToActionResult(await pets.GetMedicalHistoryAsync(id, ct));
-
     [HttpGet("owner/{ownerId:int}")]
     [HasPermission(Permissions.PetsRead)]
     [ProducesResponseType<IReadOnlyList<PetDto>>(StatusCodes.Status200OK)]

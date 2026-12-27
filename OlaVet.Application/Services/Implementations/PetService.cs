@@ -40,12 +40,6 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
         return CheckAccess(pet, id)?.As<PetWithOwnerDto>() ?? Result<PetWithOwnerDto>.Success(pet!.ToWithOwnerDto());
     }
 
-    public async Task<Result<PetMedicalHistoryDto>> GetMedicalHistoryAsync(int id, CancellationToken ct = default)
-    {
-        var pet = await unitOfWork.Pets.GetWithMedicalHistoryAsync(id);
-        return CheckAccess(pet, id)?.As<PetMedicalHistoryDto>() ?? Result<PetMedicalHistoryDto>.Success(pet!.ToMedicalHistoryDto());
-    }
-
     public async Task<Result<IReadOnlyList<PetDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default)
     {
         if (currentUser.IsOtherOwner(ownerId))

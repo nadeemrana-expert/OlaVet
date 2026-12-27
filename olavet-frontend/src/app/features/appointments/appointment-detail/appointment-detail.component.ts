@@ -10,6 +10,7 @@ import {
   VetAppointment,
 } from '../../../core/models/appointment.model';
 import { Review } from '../../../core/models/review.model';
+import { ACCEPTED_FILE_TYPES } from '../../../core/models/medical-record.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -83,6 +84,18 @@ interface StatusAction {
                     </div>
                   } @else {
                     {{ test.testResult || 'Awaiting result' }}
+                  }
+                  @if (test.resultFile) {
+                    <button type="button" class="file-link" (click)="downloadResultFile(test.labAppointmentTestId)">
+                      📎 {{ test.resultFile.fileName }}
+                    </button>
+                  }
+                  @if (canRecordResults(lab.status)) {
+                    <label class="file-link">
+                      {{ test.resultFile ? 'Replace report' : 'Upload report (PDF or image)' }}
+                      <input type="file" hidden [accept]="acceptedTypes" [disabled]="saving"
+                             (change)="uploadResultFile(test.labAppointmentTestId, $event)" />
+                    </label>
                   }
                   @if (test.resultDate) { <span class="result-date">{{ test.resultDate | date:'medium' }}</span> }
                 </td>
@@ -166,6 +179,7 @@ interface StatusAction {
     .hint { margin: 0; font-size: 0.8rem; color: #888; }
     .result-entry { display: flex; gap: 0.4rem; input { flex: 1; padding: 0.35rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; } .btn { padding: 0.35rem 0.8rem; } }
     .result-date { display: block; font-size: 0.75rem; color: #888; margin-top: 0.2rem; }
+    .file-link { display: block; margin-top: 0.3rem; background: none; border: none; padding: 0; color: #667eea; cursor: pointer; font-size: 0.8rem; }
     .review { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;
       textarea { padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 8px; font: inherit; } }
     .stars button { background: none; border: none; font-size: 1.6rem; color: #cbd5e0; cursor: pointer; padding: 0 0.1rem; &.on { color: #ecc94b; } }
@@ -189,6 +203,7 @@ export class AppointmentDetailComponent implements OnInit {
   saving = false;
   note = '';
   results: Record<number, string> = {};
+  readonly acceptedTypes = ACCEPTED_FILE_TYPES;
   rating = 0;
   reviewComments = '';
   editingReview = false;
@@ -268,6 +283,26 @@ export class AppointmentDetailComponent implements OnInit {
       },
       error: () => (this.saving = false),
     });
+  }
+
+  uploadResultFile(testId: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!this.lab || !file) return;
+    this.saving = true;
+    this.appointmentService.uploadLabResultFile(this.lab.labAppointmentId, testId, file).subscribe({
+      next: (a) => {
+        this.lab = a;
+        this.saving = false;
+        this.notify.success('Report uploaded');
+      },
+      error: () => (this.saving = false),
+    });
+  }
+
+  downloadResultFile(testId: number): void {
+    if (this.lab) this.appointmentService.downloadLabResultFile(this.lab.labAppointmentId, testId).subscribe();
   }
 
   editReview(review: Review): void {

@@ -33,6 +33,7 @@ public interface IUnitOfWork : IDisposable
     IRoleRepository Roles { get; }
     IRepository<LabTest> LabTests { get; }
     IRepository<WalletTransaction> WalletTransactions { get; }
+    IStoredFileRepository Files { get; }
     
     // =============================================
     // TRANSACTION METHODS

@@ -49,26 +49,6 @@ public static class PetMappings
         },
     };
 
-    public static PetMedicalHistoryDto ToMedicalHistoryDto(this Pet pet) => new()
-    {
-        PetId = pet.PetId,
-        Name = pet.Name,
-        Species = pet.Species,
-        Breed = pet.Breed,
-        MedicalRecords = pet.MedicalRecords
-            .OrderByDescending(r => r.RecordDate)
-            .Select(r => new MedicalRecordEntryDto
-            {
-                RecordId = r.RecordId,
-                RecordDate = r.RecordDate,
-                RecordType = r.RecordType.ToString(),
-                Diagnosis = r.Diagnosis,
-                TreatmentDescription = r.TreatmentDescription,
-                VetName = r.Vet?.VetName,
-            })
-            .ToList(),
-    };
-
     public static void Apply(this Pet pet, UpdatePetDto dto)
     {
         pet.Name = dto.Name.Trim();

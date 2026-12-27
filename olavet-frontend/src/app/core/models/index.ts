@@ -9,3 +9,4 @@ export * from './order.model';
 export * from './lab.model';
 export * from './dashboard.model';
 export * from './common.model';
+export * from './medical-record.model';

@@ -26,9 +26,12 @@ public class LabAppointmentTest
     // Test Results
     public string? TestResult { get; set; }
     public DateTime? ResultDate { get; set; }
-    public string? ResultFile { get; set; } // Path to PDF/image
+
+    /// <summary>The lab's report as a PDF or image, alongside (or instead of) the text result.</summary>
+    public Guid? ResultFileId { get; set; }
 
     // Navigation properties
     public virtual LabAppointment LabAppointment { get; set; } = null!;
     public virtual LabTest LabTest { get; set; } = null!;
+    public virtual StoredFile? ResultFile { get; set; }
 }

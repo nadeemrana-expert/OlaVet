@@ -17,7 +17,6 @@ public interface IPetService
     Task<Result<PagedResult<PetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
     Task<Result<PetDto>> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Result<PetWithOwnerDto>> GetWithOwnerAsync(int id, CancellationToken ct = default);
-    Task<Result<PetMedicalHistoryDto>> GetMedicalHistoryAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<PetDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
     Task<Result<IReadOnlyList<PetDto>>> GetBySpeciesAsync(string species, CancellationToken ct = default);
     Task<Result<IReadOnlyList<PetDto>>> GetDueForCheckupAsync(int daysThreshold, CancellationToken ct = default);

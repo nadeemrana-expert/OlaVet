@@ -41,26 +41,6 @@ public record PetWithOwnerDto : PetDto
     public PetOwnerContactDto? Owner { get; init; }
 }
 
-/// <summary>GET /pets/{id}/medical-history</summary>
-public record PetMedicalHistoryDto
-{
-    public int PetId { get; init; }
-    public string Name { get; init; } = string.Empty;
-    public string Species { get; init; } = string.Empty;
-    public string? Breed { get; init; }
-    public IReadOnlyList<MedicalRecordEntryDto> MedicalRecords { get; init; } = [];
-}
-
-public record MedicalRecordEntryDto
-{
-    public int RecordId { get; init; }
-    public DateTime RecordDate { get; init; }
-    public string RecordType { get; init; } = string.Empty;
-    public string? Diagnosis { get; init; }
-    public string? TreatmentDescription { get; init; }
-    public string? VetName { get; init; }
-}
-
 /// <summary>POST /pets</summary>
 public record CreatePetDto
 {

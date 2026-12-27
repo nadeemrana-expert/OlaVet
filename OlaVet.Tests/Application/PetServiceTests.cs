@@ -99,21 +99,4 @@ public sealed class PetServiceTests : IDisposable
         (await service.GetByIdAsync(_annsDog.PetId)).ErrorType.Should().Be(ErrorType.NotFound);
         (await service.GetPagedAsync(1, 10)).Data!.Items.Select(p => p.Name).Should().Equal("Fido");
     }
-
-    [Fact]
-    public async Task MedicalHistory_IncludesTheVetsName_AndTheBreed()
-    {
-        _annsDog.Breed = "Labrador";
-        _db.MedicalRecords.Add(new MedicalRecord
-        {
-            Pet = _annsDog, PetOwner = _ann, RecordType = MedicalRecordType.Vaccination,
-            Vet = new Vet { VetName = "Dr. Khan", ContactNumber = "3" },
-        });
-        await _db.SaveChangesAsync();
-
-        var history = (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetMedicalHistoryAsync(_annsDog.PetId)).Data!;
-
-        history.Breed.Should().Be("Labrador");
-        history.MedicalRecords.Single().VetName.Should().Be("Dr. Khan");
-    }
 }

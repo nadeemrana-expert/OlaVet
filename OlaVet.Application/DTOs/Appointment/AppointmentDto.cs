@@ -3,6 +3,7 @@
 // DTOs for vet and lab appointments. Instants are UTC (serialized with a trailing "Z").
 // =============================================
 
+using OlaVet.Application.DTOs.Files;
 using OlaVet.Application.DTOs.Payment;
 using OlaVet.Application.DTOs.Review;
 using OlaVet.Domain.Enums;
@@ -80,6 +81,9 @@ public record LabAppointmentTestDto
 
     public string? TestResult { get; init; }
     public DateTime? ResultDate { get; init; }
+
+    /// <summary>The lab's report file, downloaded from .../tests/{id}/result-file.</summary>
+    public StoredFileDto? ResultFile { get; init; }
 }
 
 /// <summary>One bookable slot of a vet's day.</summary>
