@@ -7,7 +7,7 @@ import {
   AppointmentStats,
   TopPerformers,
   SpeciesDistribution,
-  RevenueTrend,
+  RevenueDay,
   PaymentStats,
 } from '../models';
 import { Review } from '../models';
@@ -47,8 +47,8 @@ export class DashboardService {
     return this.http.get<SpeciesDistribution[]>(`${this.apiUrl}/species-distribution`);
   }
 
-  getRevenueTrend(days = 30): Observable<RevenueTrend> {
+  getRevenueTrend(days = 30): Observable<RevenueDay[]> {
     const params = new HttpParams().set('days', days);
-    return this.http.get<RevenueTrend>(`${this.apiUrl}/revenue-trend`, { params });
+    return this.http.get<RevenueDay[]>(`${this.apiUrl}/revenue-trend`, { params });
   }
 }

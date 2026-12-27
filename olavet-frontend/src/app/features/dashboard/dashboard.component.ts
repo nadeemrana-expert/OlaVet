@@ -11,7 +11,7 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
 import {
   DashboardStats,
   AppointmentStats,
-  RevenueTrend,
+  RevenueDay,
   SpeciesDistribution,
   TopPerformers,
   PaymentStats,
@@ -42,7 +42,7 @@ export class DashboardComponent implements OnInit {
   paymentStats: PaymentStats | null = null;
   topPerformers: TopPerformers | null = null;
   speciesDistribution: SpeciesDistribution[] = [];
-  revenueTrend: RevenueTrend | null = null;
+  revenueTrend: RevenueDay[] = [];
   recentReviews: Review[] = [];
 
   // Revenue trend chart
@@ -52,7 +52,7 @@ export class DashboardComponent implements OnInit {
     maintainAspectRatio: false,
     plugins: { legend: { display: true } },
     scales: {
-      y: { beginAtZero: true, ticks: { callback: (v) => `$${v}` } },
+      y: { beginAtZero: true, ticks: { callback: (v) => `PKR ${v}` } },
     },
   };
 
@@ -139,14 +139,19 @@ export class DashboardComponent implements OnInit {
     if (this.loadedCount >= this.expectedLoads) this.loading = false;
   }
 
-  private buildRevenueChart(data: RevenueTrend): void {
-    const vetRev = data.vetRevenue ?? [];
+  private buildRevenueChart(days: RevenueDay[]): void {
+    // One entry per local day (yyyy-MM-dd), so the three series line up. Parse as a local date:
+    // new Date('2026-01-05') would be midnight UTC and could show as the 4th in western time zones.
+    const label = (d: string) => {
+      const [y, m, day] = d.split('-').map(Number);
+      return new Date(y, m - 1, day).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+    };
     this.revenueChartData = {
-      labels: vetRev.map((d) => new Date(d.date).toLocaleDateString('en', { month: 'short', day: 'numeric' })),
+      labels: days.map((d) => label(d.date)),
       datasets: [
         {
           label: 'Vet Revenue',
-          data: vetRev.map((d) => d.amount),
+          data: days.map((d) => d.vetRevenue),
           borderColor: '#667eea',
           backgroundColor: 'rgba(102, 126, 234, 0.1)',
           fill: true,
@@ -154,7 +159,7 @@ export class DashboardComponent implements OnInit {
         },
         {
           label: 'Lab Revenue',
-          data: (data.labRevenue ?? []).map((d) => d.amount),
+          data: days.map((d) => d.labRevenue),
           borderColor: '#764ba2',
           backgroundColor: 'rgba(118, 75, 162, 0.1)',
           fill: true,
@@ -162,7 +167,7 @@ export class DashboardComponent implements OnInit {
         },
         {
           label: 'Store Revenue',
-          data: (data.storeRevenue ?? []).map((d) => d.amount),
+          data: days.map((d) => d.storeRevenue),
           borderColor: '#48bb78',
           backgroundColor: 'rgba(72, 187, 120, 0.1)',
           fill: true,
@@ -189,7 +194,7 @@ export class DashboardComponent implements OnInit {
 
   private buildAppointmentChart(data: AppointmentStats): void {
     const vet = data.vetAppointments;
-    const statuses = ['Confirmed', 'Completed', 'Cancelled'];
+    const statuses = ['Scheduled', 'Completed', 'Cancelled']; // scheduled = pending or confirmed
     const counts = [vet.scheduled, vet.completed, vet.cancelled];
     this.appointmentChartData = {
       labels: statuses,

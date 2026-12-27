@@ -29,15 +29,15 @@
         </tr>
       </thead>
       <tbody>
-        @for (appt of result.items; track appt) {
+        @for (appt of result.items; track link(appt).join('/')) {
           <tr>
             <td>{{ appt.appointmentDateTime | date:'medium' }}</td>
             <td>{{ appt.petName }}</td>
-            <td>{{ appt.owner?.ownerName || '—' }}</td>
-            <td>{{ appt.vetName || appt.labName || '—' }}</td>
+            <td>{{ appt.ownerName || '—' }}</td>
+            <td>{{ provider(appt) || '—' }}</td>
             <td><span [class]="appt.status | statusBadge">{{ appt.status }}</span></td>
             <td>
-              <a [routerLink]="[appt.vetAppointmentId || appt.labAppointmentId]" class="btn-sm">View</a>
+              <a [routerLink]="link(appt)" class="btn-sm">View</a>
             </td>
           </tr>
         }
