@@ -1,296 +1,93 @@
 // =============================================
 // File: OlaVet.API/Controllers/PetsController.cs
-// Pets API Controller
+// HTTP endpoints for pets. Business rules and per-record access checks live in IPetService.
 // =============================================
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
-using OlaVet.Domain.Entities;
-using OlaVet.Domain.Interfaces;
+using OlaVet.Application.DTOs.Pet;
+using OlaVet.Application.Security;
+using OlaVet.Application.Services.Interfaces;
+using OlaVet.Domain.Common;
 
 namespace OlaVet.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class PetsController : ControllerBase
+public class PetsController(IPetService pets) : ControllerBase
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<PetsController> _logger;
-
-    public PetsController(IUnitOfWork unitOfWork, ILogger<PetsController> logger)
-    {
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Get all pets with pagination
-    /// </summary>
+    /// <summary>All pets for staff; a pet owner gets only their own (same paged shape either way).</summary>
     [HttpGet]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10)
-    {
-        // PetOwner sees only their own pets
-        if (User.IsPetOwner())
-        {
-            var ownerId = User.GetPetOwnerId();
-            if (ownerId == null) return Forbid();
-            var myPets = await _unitOfWork.Pets.GetByOwnerIdAsync(ownerId.Value);
-            return Ok(myPets);
-        }
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<PagedResult<PetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await pets.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
 
-        // Admin, Vet see all
-        var result = await _unitOfWork.Pets.GetPagedAsync(page, pageSize);
-        return Ok(result);
-    }
+    [HttpGet("{id:int}")]
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<PetDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
+        this.ToActionResult(await pets.GetByIdAsync(id, ct));
 
-    /// <summary>
-    /// Get pet by ID
-    /// </summary>
-    [HttpGet("{id}")]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var pet = await _unitOfWork.Pets.GetByIdAsync(id);
+    [HttpGet("{id:int}/with-owner")]
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<PetWithOwnerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetWithOwner(int id, CancellationToken ct) =>
+        this.ToActionResult(await pets.GetWithOwnerAsync(id, ct));
 
-        if (pet == null)
-            return NotFound(new { Message = $"Pet with ID {id} not found" });
+    [HttpGet("{id:int}/medical-history")]
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<PetMedicalHistoryDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMedicalHistory(int id, CancellationToken ct) =>
+        this.ToActionResult(await pets.GetMedicalHistoryAsync(id, ct));
 
-        // PetOwner can only see their own pets
-        if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
-            return Forbid();
+    [HttpGet("owner/{ownerId:int}")]
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<IReadOnlyList<PetDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetByOwner(int ownerId, CancellationToken ct) =>
+        this.ToActionResult(await pets.GetByOwnerAsync(ownerId, ct));
 
-        return Ok(pet);
-    }
-
-    /// <summary>
-    /// Get pet with owner
-    /// </summary>
-    [HttpGet("{id}/with-owner")]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetWithOwner(int id)
-    {
-        var pet = await _unitOfWork.Pets.GetWithOwnerAsync(id);
-
-        if (pet == null)
-            return NotFound(new { Message = $"Pet with ID {id} not found" });
-
-        // PetOwner can only see their own pets
-        if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
-            return Forbid();
-
-        return Ok(new
-        {
-            pet.PetId,
-            pet.Name,
-            pet.Species,
-            pet.Breed,
-            pet.Age,
-            pet.PetWeight,
-            pet.Color,
-            pet.Gender,
-            Owner = pet.PetOwner == null ? null : new
-            {
-                pet.PetOwner.PetOwnerId,
-                pet.PetOwner.OwnerName,
-                pet.PetOwner.Email,
-                pet.PetOwner.ContactNumber
-            }
-        });
-    }
-
-    /// <summary>
-    /// Get pet with medical history
-    /// </summary>
-    [HttpGet("{id}/medical-history")]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetMedicalHistory(int id)
-    {
-        var pet = await _unitOfWork.Pets.GetWithMedicalHistoryAsync(id);
-
-        if (pet == null)
-            return NotFound(new { Message = $"Pet with ID {id} not found" });
-
-        // PetOwner can only see their own pet's records
-        if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
-            return Forbid();
-
-        return Ok(new
-        {
-            pet.PetId,
-            pet.Name,
-            pet.Species,
-            MedicalRecords = (pet.MedicalRecords ?? Enumerable.Empty<OlaVet.Domain.Entities.MedicalRecord>())
-                .OrderByDescending(r => r.RecordDate).Select(r => new
-            {
-                r.RecordId,
-                r.RecordDate,
-                RecordType = r.RecordType.ToString(),
-                r.Diagnosis,
-                r.TreatmentDescription,
-                VetName = r.Vet?.VetName
-            })
-        });
-    }
-
-    /// <summary>
-    /// Get pets by owner
-    /// </summary>
-    [HttpGet("owner/{ownerId}")]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetByOwner(int ownerId)
-    {
-        // PetOwner can only see their own pets
-        if (User.IsPetOwner() && User.GetPetOwnerId() != ownerId)
-            return Forbid();
-
-        var pets = await _unitOfWork.Pets.GetByOwnerIdAsync(ownerId);
-        return Ok(pets);
-    }
-
-    /// <summary>
-    /// Get pets by species
-    /// </summary>
     [HttpGet("species/{species}")]
-    [HasPermission("pets.read")]
-    public async Task<IActionResult> GetBySpecies(string species)
-    {
-        var pets = await _unitOfWork.Pets.GetBySpeciesAsync(species);
-        return Ok(pets);
-    }
+    [HasPermission(Permissions.PetsRead)]
+    [ProducesResponseType<IReadOnlyList<PetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBySpecies(string species, CancellationToken ct) =>
+        this.ToActionResult(await pets.GetBySpeciesAsync(species, ct));
 
-    /// <summary>
-    /// Get pets due for checkup
-    /// </summary>
     [HttpGet("due-for-checkup")]
-    [HasPermission("pets.read", "vets.read")]
-    public async Task<IActionResult> GetDueForCheckup([FromQuery] int daysThreshold = 180)
-    {
-        var pets = await _unitOfWork.Pets.GetDueForCheckupAsync(daysThreshold);
-        return Ok(pets);
-    }
+    [HasPermission(Permissions.PetsRead, Permissions.VetsRead)]
+    [ProducesResponseType<IReadOnlyList<PetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDueForCheckup([FromQuery] int daysThreshold = 180, CancellationToken ct = default) =>
+        this.ToActionResult(await pets.GetDueForCheckupAsync(daysThreshold, ct));
 
-    /// <summary>
-    /// Create new pet
-    /// </summary>
     [HttpPost]
-    [HasPermission("pets.create")]
-    public async Task<IActionResult> Create([FromBody] CreatePetRequest request)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
+    [HasPermission(Permissions.PetsCreate)]
+    [ProducesResponseType<PetDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Create(CreatePetDto dto, CancellationToken ct) =>
+        this.ToActionResult(await pets.CreateAsync(dto, ct),
+            pet => CreatedAtAction(nameof(GetById), new { id = pet.PetId }, pet));
 
-        // PetOwner can only create pets for themselves
-        if (User.IsPetOwner())
-        {
-            var ownerId = User.GetPetOwnerId();
-            if (ownerId == null || request.PetOwnerId != ownerId)
-                return Forbid();
-        }
+    /// <summary>Replaces the pet's details.</summary>
+    [HttpPut("{id:int}")]
+    [HasPermission(Permissions.PetsUpdate)]
+    [ProducesResponseType<PetDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Update(int id, UpdatePetDto dto, CancellationToken ct) =>
+        this.ToActionResult(await pets.UpdateAsync(id, dto, ct));
 
-        // Verify owner exists
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(request.PetOwnerId);
-        if (owner == null)
-            return BadRequest(new { Message = $"Pet owner with ID {request.PetOwnerId} not found" });
-
-        var pet = new Pet
-        {
-            PetOwnerId = request.PetOwnerId,
-            Name = request.Name,
-            Species = request.Species,
-            Breed = request.Breed,
-            PetWeight = request.Weight,
-            Color = request.Color,
-            Gender = request.Gender,
-            DateOfBirth = request.DateOfBirth
-        };
-
-        await _unitOfWork.Pets.AddAsync(pet);
-        await _unitOfWork.SaveChangesAsync();
-
-        _logger.LogInformation("Created pet: {PetId} - {PetName} for owner {OwnerId}",
-            pet.PetId, pet.Name, pet.PetOwnerId);
-
-        return CreatedAtAction(nameof(GetById), new { id = pet.PetId }, pet);
-    }
-
-    /// <summary>
-    /// Update pet
-    /// </summary>
-    [HttpPut("{id}")]
-    [HasPermission("pets.update")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdatePetRequest request)
-    {
-        var pet = await _unitOfWork.Pets.GetByIdAsync(id);
-
-        if (pet == null)
-            return NotFound(new { Message = $"Pet with ID {id} not found" });
-
-        // PetOwner can only update their own pets
-        if (User.IsPetOwner() && pet.PetOwnerId != User.GetPetOwnerId())
-            return Forbid();
-
-        pet.Name = request.Name ?? pet.Name;
-        pet.Species = request.Species ?? pet.Species;
-        pet.Breed = request.Breed ?? pet.Breed;
-        pet.DateOfBirth = request.DateOfBirth ?? pet.DateOfBirth;
-        pet.PetWeight = request.Weight ?? pet.PetWeight;
-        pet.Color = request.Color ?? pet.Color;
-        pet.Gender = request.Gender ?? pet.Gender;
-
-        _unitOfWork.Pets.Update(pet);
-        await _unitOfWork.SaveChangesAsync();
-
-        return Ok(pet);
-    }
-
-    /// <summary>
-    /// Delete pet (soft delete)
-    /// </summary>
-    [HttpDelete("{id}")]
-    [HasPermission("pets.delete")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var pet = await _unitOfWork.Pets.GetByIdAsync(id);
-
-        if (pet == null)
-            return NotFound(new { Message = $"Pet with ID {id} not found" });
-
-        _unitOfWork.Pets.SoftDelete(pet);
-        await _unitOfWork.SaveChangesAsync();
-
-        return NoContent();
-    }
-}
-
-// =============================================
-// REQUEST MODELS
-// =============================================
-
-public class CreatePetRequest
-{
-    public int PetOwnerId { get; set; }
-    public required string Name { get; set; }
-    public required string Species { get; set; }
-    public string? Breed { get; set; }
-    public decimal? Weight { get; set; }
-    public string? Color { get; set; }
-    public string? Gender { get; set; }
-    public DateOnly? DateOfBirth { get; set; }
-}
-
-public class UpdatePetRequest
-{
-    public DateOnly? DateOfBirth { get; set; }
-    public string? Name { get; set; }
-    public string? Species { get; set; }
-    public string? Breed { get; set; }
-    public decimal? Weight { get; set; }
-    public string? Color { get; set; }
-    public string? Gender { get; set; }
+    [HttpDelete("{id:int}")]
+    [HasPermission(Permissions.PetsDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        this.ToActionResult(await pets.DeleteAsync(id, ct));
 }

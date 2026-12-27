@@ -26,9 +26,9 @@ public class PetRepository : Repository<Pet>, IPetRepository
     public async Task<Pet?> GetWithMedicalHistoryAsync(int petId)
     {
         return await _dbSet
+            // Each record's vet is needed for its "vetName"; appointments aren't part of the history.
             .Include(p => p.MedicalRecords.OrderByDescending(r => r.RecordDate))
-            .Include(p => p.VetAppointments.OrderByDescending(a => a.AppointmentDateTime))
-                .ThenInclude(a => a.Vet)
+                .ThenInclude(r => r.Vet)
             .FirstOrDefaultAsync(p => p.PetId == petId);
     }
     

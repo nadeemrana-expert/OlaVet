@@ -1,6 +1,5 @@
 // =============================================
 // File: OlaVet.Application/Services/Interfaces/IPetOwnerService.cs
-// Service interface for PetOwner business logic
 // =============================================
 
 using OlaVet.Application.Common;
@@ -9,15 +8,19 @@ using OlaVet.Domain.Common;
 
 namespace OlaVet.Application.Services.Interfaces;
 
+/// <summary>Pet-owner profiles. A pet owner can only see and change their own profile.</summary>
 public interface IPetOwnerService
 {
-    Task<Result<PetOwnerDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<PetOwnerDetailsDto>> GetWithDetailsAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<PagedResult<PetOwnerDto>>> GetPagedAsync(int page, int pageSize, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<PetOwnerDto>>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default);
-    Task<Result<PetOwnerDto>> CreateAsync(CreatePetOwnerDto dto, CancellationToken cancellationToken = default);
-    Task<Result<PetOwnerDto>> UpdateAsync(int id, UpdatePetOwnerDto dto, CancellationToken cancellationToken = default);
-    Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<decimal>> AddFundsAsync(int id, AddFundsDto dto, CancellationToken cancellationToken = default);
-    Task<Result<OwnerPaymentSummaryDto>> GetPaymentSummaryAsync(int id, CancellationToken cancellationToken = default);
+    Task<Result<PagedResult<PetOwnerDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<PetOwnerDto>> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Result<PetOwnerWithPetsDto>> GetWithPetsAsync(int id, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<PetOwnerDto>>> SearchAsync(string term, CancellationToken ct = default);
+    Task<Result<PetOwnerDto>> CreateAsync(CreatePetOwnerDto dto, CancellationToken ct = default);
+    Task<Result<PetOwnerDto>> UpdateAsync(int id, UpdatePetOwnerDto dto, CancellationToken ct = default);
+    Task<Result> DeleteAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Admin-only manual top-up. Writes a wallet ledger entry together with the new balance.</summary>
+    Task<Result<WalletBalanceDto>> AddFundsAsync(int id, AddFundsDto dto, CancellationToken ct = default);
+
+    Task<Result<OwnerPaymentSummaryDto>> GetPaymentSummaryAsync(int id, CancellationToken ct = default);
 }

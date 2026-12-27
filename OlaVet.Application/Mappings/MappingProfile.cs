@@ -6,8 +6,6 @@
 using AutoMapper;
 using OlaVet.Application.DTOs.Appointment;
 using OlaVet.Application.DTOs.Order;
-using OlaVet.Application.DTOs.Pet;
-using OlaVet.Application.DTOs.PetOwner;
 using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.DTOs.Vet;
 using OlaVet.Domain.Entities;
@@ -22,25 +20,6 @@ public class MappingProfile : Profile
 {
     public MappingProfile()
     {
-        // =============================================
-        // PET OWNER MAPPINGS
-        // =============================================
-
-        CreateMap<PetOwner, PetOwnerDto>();
-
-        CreateMap<PetOwner, PetOwnerDetailsDto>()
-            .ForMember(dest => dest.Pets, opt => opt.MapFrom(src => src.Pets));
-
-        CreateMap<Pet, PetSummaryDto>();
-
-        CreateMap<CreatePetOwnerDto, PetOwner>()
-            .ForMember(dest => dest.Wallet, opt => opt.MapFrom(src => src.InitialWalletBalance))
-            .ForMember(dest => dest.IsActive, opt => opt.MapFrom(_ => true))
-            .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(_ => DateTime.UtcNow));
-
-        CreateMap<UpdatePetOwnerDto, PetOwner>()
-            .ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));
-
         // =============================================
         // VET MAPPINGS
         // =============================================
@@ -70,32 +49,7 @@ public class MappingProfile : Profile
         CreateMap<UpdateVetDto, Vet>()
             .ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));
 
-        // =============================================
-        // PET MAPPINGS
-        // =============================================
-
-        CreateMap<Pet, PetDto>();
-
-        CreateMap<Pet, PetWithOwnerDto>()
-            .ForMember(dest => dest.OwnerName, opt => opt.MapFrom(src => src.PetOwner.OwnerName))
-            .ForMember(dest => dest.OwnerContactNumber, opt => opt.MapFrom(src => src.PetOwner.ContactNumber));
-
-        CreateMap<Pet, PetDetailsDto>()
-            .ForMember(dest => dest.OwnerName, opt => opt.MapFrom(src => src.PetOwner.OwnerName))
-            .ForMember(dest => dest.OwnerContactNumber, opt => opt.MapFrom(src => src.PetOwner.ContactNumber))
-            .ForMember(dest => dest.MedicalHistory, opt => opt.MapFrom(src => src.MedicalRecords))
-            .ForMember(dest => dest.TotalAppointments, opt => opt.MapFrom(src => src.VetAppointments.Count));
-
-        CreateMap<MedicalRecord, MedicalRecordDto>()
-            .ForMember(dest => dest.RecordType, opt => opt.MapFrom(src => src.RecordType.ToString()))
-            .ForMember(dest => dest.VetName, opt => opt.MapFrom(src => src.Vet != null ? src.Vet.VetName : null));
-
-        CreateMap<CreatePetDto, Pet>()
-            .ForMember(dest => dest.IsActive, opt => opt.MapFrom(_ => true))
-            .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(_ => DateTime.UtcNow));
-
-        CreateMap<UpdatePetDto, Pet>()
-            .ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));
+        // Pet and pet-owner mappings are hand-written: see PetMappings.cs and PetOwnerMappings.cs.
 
         // =============================================
         // APPOINTMENT MAPPINGS

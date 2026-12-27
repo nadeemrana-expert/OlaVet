@@ -110,3 +110,16 @@ public record SearchAppointmentsDto
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 10;
 }
+
+/// <summary>
+/// Appointment summary
+/// </summary>
+public record AppointmentSummaryDto
+{
+    public int AppointmentId { get; init; }
+    public DateTime AppointmentDate { get; init; }
+    public string AppointmentType { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public string? VetName { get; init; }
+    public decimal? Fee { get; init; }
+}

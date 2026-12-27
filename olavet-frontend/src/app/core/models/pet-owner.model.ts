@@ -8,6 +8,9 @@ export interface PetOwner {
   email: string;
   contactNumber: string;
   homeAddress?: string;
+  /** ISO date (yyyy-MM-dd). */
+  dateOfBirth?: string;
+  /** Derived by the API from dateOfBirth. */
   age?: number;
   gender?: string;
   wallet: number;
@@ -15,10 +18,9 @@ export interface PetOwner {
   createdDate: string;
 }
 
-export interface PetOwnerDetails extends PetOwner {
+/** GET /petowners/{id}/with-pets */
+export interface PetOwnerWithPets extends PetOwner {
   pets: PetSummary[];
-  totalAppointments: number;
-  totalSpent: number;
 }
 
 export interface PetSummary {
@@ -40,20 +42,25 @@ export interface CreatePetOwnerRequest {
   initialWalletBalance: number;
 }
 
+/** PUT replaces the owner's details: send every field. */
 export interface UpdatePetOwnerRequest {
-  ownerName?: string;
-  email?: string;
-  contactNumber?: string;
+  ownerName: string;
+  email: string;
+  contactNumber: string;
   homeAddress?: string;
   /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
   dateOfBirth?: string;
   gender?: string;
 }
 
+/** POST /petowners/{id}/add-funds (admin only) */
 export interface AddFundsRequest {
   amount: number;
-  paymentMethod?: string;
-  transactionReference?: string;
+  reference?: string;
+}
+
+export interface WalletBalance {
+  wallet: number;
 }
 
 export interface OwnerPaymentSummary {

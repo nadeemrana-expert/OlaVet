@@ -17,7 +17,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         <div class="info-grid">
           <div class="info"><span>Email</span><strong>{{ owner.email }}</strong></div>
           <div class="info"><span>Phone</span><strong>{{ owner.contactNumber }}</strong></div>
-          <div class="info"><span>Address</span><strong>{{ owner.address || '—' }}</strong></div>
+          <div class="info"><span>Address</span><strong>{{ owner.homeAddress || '—' }}</strong></div>
           <div class="info"><span>Wallet Balance</span><strong>{{ owner.wallet | currency }}</strong></div>
         </div>
       </div>
