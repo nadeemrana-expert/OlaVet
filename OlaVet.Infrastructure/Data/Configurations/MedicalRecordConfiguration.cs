@@ -20,8 +20,6 @@ public class MedicalRecordConfiguration : IEntityTypeConfiguration<MedicalRecord
         builder.Property(mr => mr.TreatmentDescription)
             .HasMaxLength(2000);
 
-        builder.Property(mr => mr.AttachmentPath)
-            .HasMaxLength(500);
 
         builder.Property(mr => mr.RecordDate);
 
@@ -55,5 +53,11 @@ public class MedicalRecordConfiguration : IEntityTypeConfiguration<MedicalRecord
             .WithMany(v => v.MedicalRecords)
             .HasForeignKey(mr => mr.VetId)
             .OnDelete(DeleteBehavior.SetNull); // Keep record even if vet leaves the system
+
+        // One file per record. Removing the file leaves the record.
+        builder.HasOne(mr => mr.Attachment)
+            .WithOne()
+            .HasForeignKey<MedicalRecord>(mr => mr.AttachmentFileId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

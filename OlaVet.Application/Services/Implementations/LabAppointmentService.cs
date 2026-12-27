@@ -16,6 +16,7 @@ public class LabAppointmentService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock,
+    IFileIntake fileIntake,
     ILogger<LabAppointmentService> logger) : ILabAppointmentService
 {
     private const int MaxListed = 100;
@@ -193,8 +194,8 @@ public class LabAppointmentService(
             return appointment.ToDto();
         }
 
-        // Completed means the results are in: every booked test needs one first.
-        if (dto.Status == AppointmentStatus.Completed && appointment.LabAppointmentTests.Any(t => t.TestResult is null))
+        // Completed means the results are in: every booked test needs one first (a text result, a report file, or both).
+        if (dto.Status == AppointmentStatus.Completed && appointment.LabAppointmentTests.Any(t => !HasResult(t)))
         {
             return Result<LabAppointmentDto>.Failure("Record every test's result before completing the appointment.", ErrorType.Validation);
         }
@@ -226,40 +227,87 @@ public class LabAppointmentService(
     public async Task<Result<LabAppointmentDto>> RecordResultAsync(int id, int labAppointmentTestId, RecordLabResultDto dto,
         CancellationToken ct = default)
     {
-        var appointment = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
-        if (appointment is null || !await CanSeeAsync(appointment, ct))
+        var (appointment, test, denied) = await FindTestForResultAsync(id, labAppointmentTestId, ct);
+        if (denied is not null)
         {
-            return Result<LabAppointmentDto>.NotFound($"Lab appointment with ID {id} not found");
+            return denied;
         }
 
-        if (!currentUser.IsAdmin() && !(currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == appointment.LabId))
-        {
-            return Result<LabAppointmentDto>.Forbidden("Only the lab can record results.");
-        }
-
-        if (appointment.LabAppointmentTests.FirstOrDefault(t => t.LabAppointmentTestId == labAppointmentTestId) is not { } test)
-        {
-            return Result<LabAppointmentDto>.NotFound($"Test {labAppointmentTestId} isn't part of lab appointment {id}");
-        }
-
-        // Results come in once the lab has accepted the booking; a completed appointment can still be corrected.
-        if (appointment.Status is not (AppointmentStatus.Confirmed or AppointmentStatus.Completed))
-        {
-            return Result<LabAppointmentDto>.Conflict($"Results can't be recorded for a {appointment.Status} appointment.");
-        }
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        if (appointment.AppointmentDateTime > now)
-        {
-            return Result<LabAppointmentDto>.Failure("The appointment hasn't taken place yet, so there's no result to record.", ErrorType.Validation);
-        }
-
-        test.TestResult = dto.TestResult.Trim();
-        test.ResultDate = now;
+        test!.TestResult = dto.TestResult.Trim();
+        test.ResultDate = clock.GetUtcNow().UtcDateTime;
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Result recorded for test {TestId} of lab appointment {AppointmentId} by user {UserId}",
             labAppointmentTestId, id, currentUser.UserId);
-        return appointment.ToDto();
+        return appointment!.ToDto();
+    }
+
+    public async Task<Result<LabAppointmentDto>> SetResultFileAsync(int id, int labAppointmentTestId, FileUpload upload,
+        CancellationToken ct = default)
+    {
+        var (appointment, test, denied) = await FindTestForResultAsync(id, labAppointmentTestId, ct);
+        if (denied is not null)
+        {
+            return denied;
+        }
+
+        var accepted = await fileIntake.AcceptAsync(upload, ct);
+        if (!accepted.IsSuccess)
+        {
+            return accepted.As<LabAppointmentDto>();
+        }
+
+        // The new file, the test's change and the old file's removal are saved together.
+        if (test!.ResultFile is { } previous)
+        {
+            unitOfWork.Files.Remove(previous);
+        }
+
+        unitOfWork.Files.Add(accepted.Data!);
+        test.ResultFile = accepted.Data;
+        test.ResultDate = clock.GetUtcNow().UtcDateTime;
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Result file {FileId} ({Bytes} bytes) attached to test {TestId} of lab appointment {AppointmentId} by user {UserId}",
+            accepted.Data!.StoredFileId, accepted.Data.SizeBytes, labAppointmentTestId, id, currentUser.UserId);
+        return appointment!.ToDto();
+    }
+
+    public async Task<Result<FileDownload>> GetResultFileAsync(int id, int labAppointmentTestId, CancellationToken ct = default)
+    {
+        var appointment = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
+        if (appointment is null || !await CanSeeAsync(appointment, ct))
+        {
+            return Result<FileDownload>.NotFound($"Lab appointment with ID {id} not found");
+        }
+
+        var test = appointment.LabAppointmentTests.FirstOrDefault(t => t.LabAppointmentTestId == labAppointmentTestId);
+        return test is null
+            ? Result<FileDownload>.NotFound($"Test {labAppointmentTestId} isn't part of lab appointment {id}")
+            : await unitOfWork.Files.DownloadAsync(test.ResultFile, $"Test {labAppointmentTestId} has no result file", ct);
+    }
+
+    public async Task<Result> RemoveResultFileAsync(int id, int labAppointmentTestId, CancellationToken ct = default)
+    {
+        var (appointment, test, denied) = await FindTestForResultAsync(id, labAppointmentTestId, ct);
+        if (denied is not null)
+        {
+            return Result.Failure(denied.Error!, denied.ErrorType);
+        }
+
+        if (test!.ResultFile is not { } file)
+        {
+            return Result.NotFound($"Test {labAppointmentTestId} has no result file");
+        }
+
+        // A completed appointment keeps a result for every test.
+        if (appointment!.Status == AppointmentStatus.Completed && test.TestResult is null)
+        {
+            return Result.Conflict("This file is the test's only result and the appointment is completed; upload a replacement or record a text result first.");
+        }
+
+        test.ResultFile = null;
+        unitOfWork.Files.Remove(file);
+        await unitOfWork.SaveChangesAsync(ct);
+        return Result.Success();
     }
 
     /// <summary>The list price less the lab's percentage discount, to the paisa.</summary>
@@ -267,6 +315,44 @@ public class LabAppointmentService(
         Math.Round(listPrice * (1 - Math.Clamp(discountPercent, 0, 100) / 100m), 2, MidpointRounding.AwayFromZero);
 
     // ------------------------------------------------------------------ helpers
+
+    private static bool HasResult(LabAppointmentTest test) => test.TestResult is not null || test.ResultFileId is not null || test.ResultFile is not null;
+
+    /// <summary>
+    /// The appointment and test if the caller may enter a result for it now: the lab (or an admin), once the
+    /// booking is confirmed and its time has passed. A completed appointment's results can still be corrected.
+    /// </summary>
+    private async Task<(LabAppointment? Appointment, LabAppointmentTest? Test, Result<LabAppointmentDto>? Denied)> FindTestForResultAsync(
+        int id, int labAppointmentTestId, CancellationToken ct)
+    {
+        var appointment = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
+        if (appointment is null || !await CanSeeAsync(appointment, ct))
+        {
+            return (null, null, Result<LabAppointmentDto>.NotFound($"Lab appointment with ID {id} not found"));
+        }
+
+        if (!currentUser.IsAdmin() && !(currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == appointment.LabId))
+        {
+            return (null, null, Result<LabAppointmentDto>.Forbidden("Only the lab can record results."));
+        }
+
+        if (appointment.LabAppointmentTests.FirstOrDefault(t => t.LabAppointmentTestId == labAppointmentTestId) is not { } test)
+        {
+            return (null, null, Result<LabAppointmentDto>.NotFound($"Test {labAppointmentTestId} isn't part of lab appointment {id}"));
+        }
+
+        if (appointment.Status is not (AppointmentStatus.Confirmed or AppointmentStatus.Completed))
+        {
+            return (null, null, Result<LabAppointmentDto>.Conflict($"Results can't be recorded for a {appointment.Status} appointment."));
+        }
+
+        if (appointment.AppointmentDateTime > clock.GetUtcNow().UtcDateTime)
+        {
+            return (null, null, Result<LabAppointmentDto>.Failure("The appointment hasn't taken place yet, so there's no result to record.", ErrorType.Validation));
+        }
+
+        return (appointment, test, null);
+    }
 
     /// <summary>
     /// Which appointments the caller may list. Vets see their patients' lab work (pets they've had an

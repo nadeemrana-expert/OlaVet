@@ -73,4 +73,16 @@ public interface ILabAppointmentService
     /// has taken place; a completed appointment's results can still be corrected. Anyone who can see the appointment can read them.
     /// </summary>
     Task<Result<LabAppointmentDto>> RecordResultAsync(int id, int labAppointmentTestId, RecordLabResultDto dto, CancellationToken ct = default);
+
+    /// <summary>
+    /// Attaches the lab's report file to one test, under the same rules as <see cref="RecordResultAsync"/>,
+    /// replacing (and deleting) any earlier file.
+    /// </summary>
+    Task<Result<LabAppointmentDto>> SetResultFileAsync(int id, int labAppointmentTestId, FileUpload upload, CancellationToken ct = default);
+
+    /// <summary>The test's report file, for anyone who can see the appointment.</summary>
+    Task<Result<FileDownload>> GetResultFileAsync(int id, int labAppointmentTestId, CancellationToken ct = default);
+
+    /// <summary>Removes the report file; refused when it is a completed appointment's only result for the test.</summary>
+    Task<Result> RemoveResultFileAsync(int id, int labAppointmentTestId, CancellationToken ct = default);
 }

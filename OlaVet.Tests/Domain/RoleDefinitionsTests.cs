@@ -47,4 +47,12 @@ public class RoleDefinitionsTests
     [InlineData(RoleNames.StoreManager, Permissions.OrdersUpdate)]
     public void EachRole_CanReachTheStatusEndpointsItNeeds(string role, string permission) =>
         RoleDefinitions.PermissionsByRole[role].Should().Contain(permission);
+
+    [Theory]
+    [InlineData(RoleNames.Vet, new[] { Permissions.RecordsRead, Permissions.RecordsCreate, Permissions.RecordsUpdate })]
+    [InlineData(RoleNames.PetOwner, new[] { Permissions.RecordsRead, Permissions.RecordsCreate, Permissions.RecordsUpdate, Permissions.RecordsDelete })]
+    [InlineData(RoleNames.LabTechnician, new string[0])]
+    [InlineData(RoleNames.StoreManager, new string[0])]
+    public void MedicalRecords_AreOpenOnlyToVetsAndOwners(string role, string[] expected) =>
+        RoleDefinitions.PermissionsByRole[role].Where(p => p.StartsWith("records.")).Should().BeEquivalentTo(expected);
 }

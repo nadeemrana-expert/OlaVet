@@ -56,6 +56,7 @@ public static class AppointmentMappings
                 Fee = t.Fee,
                 TestResult = t.TestResult,
                 ResultDate = t.ResultDate,
+                ResultFile = t.ResultFile?.ToDto(),
             })
             .ToList();
 

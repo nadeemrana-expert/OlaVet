@@ -21,6 +21,21 @@ public static class ResultExtensions
             ? onSuccess?.Invoke() ?? controller.NoContent()
             : controller.ToProblem(result.ErrorType, result.Error, result.Errors);
 
+    /// <summary>
+    /// Sends a file as a download (Content-Disposition: attachment, so a browser saves it rather than rendering it
+    /// in the API's origin). Files here are medical, so no cache may keep a copy.
+    /// </summary>
+    public static IActionResult ToFileResult(this ControllerBase controller, Result<FileDownload> result)
+    {
+        if (!result.IsSuccess)
+        {
+            return controller.ToProblem(result.ErrorType, result.Error, result.Errors);
+        }
+
+        controller.Response.Headers.CacheControl = "private, no-store";
+        return controller.File(result.Data!.Content, result.Data.ContentType, result.Data.FileName);
+    }
+
     private static IActionResult ToProblem(this ControllerBase controller, ErrorType type, string? error, List<string> errors)
     {
         var (status, title) = type switch

@@ -61,8 +61,11 @@ public sealed class AppointmentServiceTests : IDisposable
     private VetAppointmentService Vets(ICurrentUser user, DateTimeOffset? now = null) =>
         new(new UnitOfWork(_db), user, Karachi, new FixedClock(now ?? Now), NullLogger<VetAppointmentService>.Instance);
 
-    private LabAppointmentService Labs(ICurrentUser user, DateTimeOffset? now = null) =>
-        new(new UnitOfWork(_db), user, new FixedClock(now ?? Now), NullLogger<LabAppointmentService>.Instance);
+    private LabAppointmentService Labs(ICurrentUser user, DateTimeOffset? now = null)
+    {
+        var clock = new FixedClock(now ?? Now);
+        return new(new UnitOfWork(_db), user, clock, TestFiles.Intake(user, clock), NullLogger<LabAppointmentService>.Instance);
+    }
 
     /// <summary>A local Karachi wall-clock time as the instant a browser would send.</summary>
     private static DateTimeOffset Local(DateOnly date, int hour, int minute = 0) =>
@@ -492,5 +495,31 @@ public sealed class AppointmentServiceTests : IDisposable
         await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Cancelled));
         (await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).RecordResultAsync(booked.LabAppointmentId, testId, Result("x")))
             .ErrorType.Should().Be(ErrorType.Conflict, "the appointment was cancelled");
+    }
+
+    [Fact]
+    public async Task TheLabsReportFile_CountsAsATestsResult_AndAnyoneWhoCanSeeTheAppointmentCanDownloadIt()
+    {
+        var booked = await ConfirmedLabBooking();
+        var lab = Labs(FakeCurrentUser.LabTechnician(_lab.LabId), Local(NextMonday, 11));
+        var (id, cbc, thyroid) = (booked.LabAppointmentId, booked.Tests[0].LabAppointmentTestId, booked.Tests[1].LabAppointmentTestId);
+
+        (await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).SetResultFileAsync(id, cbc, TestFiles.Upload(TestFiles.Pdf())))
+            .ErrorType.Should().Be(ErrorType.Validation, "the visit is next week");
+        (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId), Local(NextMonday, 11)).SetResultFileAsync(id, cbc, TestFiles.Upload(TestFiles.Pdf())))
+            .ErrorType.Should().Be(ErrorType.Forbidden);
+
+        var withFile = (await lab.SetResultFileAsync(id, cbc, TestFiles.Upload(TestFiles.Pdf("cbc"), "cbc.pdf"))).Data!;
+        withFile.Tests[0].ResultFile.Should().BeEquivalentTo(new { FileName = "cbc.pdf", ContentType = "application/pdf" });
+        await lab.RecordResultAsync(id, thyroid, Result("Normal"));
+        (await lab.ChangeStatusAsync(id, To(AppointmentStatus.Completed))).IsSuccess.Should().BeTrue("the CBC's file is its result");
+
+        (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetResultFileAsync(id, cbc)).Data!.Content.Should().Equal(TestFiles.Pdf("cbc"));
+        (await Labs(FakeCurrentUser.Owner(_bob.PetOwnerId)).GetResultFileAsync(id, cbc)).ErrorType.Should().Be(ErrorType.NotFound);
+        (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetResultFileAsync(id, thyroid)).ErrorType.Should().Be(ErrorType.NotFound, "no file for that test");
+
+        (await lab.RemoveResultFileAsync(id, cbc)).ErrorType.Should().Be(ErrorType.Conflict, "it's the CBC's only result");
+        await lab.SetResultFileAsync(id, cbc, TestFiles.Upload(TestFiles.Png(), "cbc.png"));
+        _db.StoredFiles.Should().ContainSingle().Which.ContentType.Should().Be("image/png", "the replaced file is deleted");
     }
 }

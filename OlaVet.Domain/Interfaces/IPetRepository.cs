@@ -16,11 +16,6 @@ public interface IPetRepository : IRepository<Pet>
     Task<Pet?> GetWithOwnerAsync(int petId);
     
     /// <summary>
-    /// Get pet with medical history
-    /// </summary>
-    Task<Pet?> GetWithMedicalHistoryAsync(int petId);
-    
-    /// <summary>
     /// Get all pets for an owner
     /// </summary>
     Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId);

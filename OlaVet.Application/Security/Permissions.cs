@@ -83,6 +83,14 @@ public static class Permissions
     public const string StoresCreate = "stores.create";
     public const string StoresUpdate = "stores.update";
     public const string StoresDelete = "stores.delete";
+
+    // =============================================
+    // MEDICAL RECORD PERMISSIONS
+    // =============================================
+    public const string RecordsRead = "records.read";
+    public const string RecordsCreate = "records.create";
+    public const string RecordsUpdate = "records.update";
+    public const string RecordsDelete = "records.delete";
 }
 
 /// <summary>

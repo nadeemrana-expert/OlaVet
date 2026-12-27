@@ -141,6 +141,17 @@ public class OlaVetDbContext : DbContext
 
     #endregion
 
+    #region Files
+
+    /// <summary>
+    /// Uploaded files' metadata; the bytes are in <see cref="StoredFileContents"/>
+    /// </summary>
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    public DbSet<StoredFileContent> StoredFileContents => Set<StoredFileContent>();
+
+    #endregion
+
     #region Payment Entities
 
     /// <summary>
