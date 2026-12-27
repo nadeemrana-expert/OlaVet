@@ -48,9 +48,17 @@ A request flows like this:
    checks through `ICurrentUser`. For example, a pet owner only ever sees their own pets. It maps
    entities to DTOs with explicit `ToDto()` methods (`OlaVet.Application/Mappings`).
 3. **Repositories and the unit of work** (`OlaVet.Infrastructure`) query and save with EF Core.
+   Work that spans several saves goes through `IUnitOfWork.ExecuteInTransactionAsync`, which runs it
+   inside EF Core's retrying execution strategy. Read-only aggregates, such as the dashboard counts,
+   live in query classes (`OlaVet.Application/Queries` declares them, `OlaVet.Infrastructure/Queries`
+   implements them as SQL `COUNT`/`SUM`).
 
-Controllers following this pattern never touch the `DbContext` or return entities. Pets, pet owners,
-vets, labs, stores and orders use it today; appointments and the dashboard move over in phase 3c-3.
+Every controller follows this pattern: none touches the `DbContext` or returns an entity.
+
+**Time.** Instants are stored and sent in UTC (`...Z`). Vet hours and "today" are wall-clock times in
+the clinic's time zone (`Clinic:TimeZone`, default `Asia/Karachi`). `ClinicTime` converts between the
+two, so a `?date=2026-01-05` query means the clinic's 5 January. A vet appointment must start one of the
+vet's slots (`GET /api/appointments/vet/available-slots`), and the database refuses to double-book one.
 
 Build settings shared by every project live in [Directory.Build.props](Directory.Build.props).
 Every NuGet version is declared once in [Directory.Packages.props](Directory.Packages.props)
