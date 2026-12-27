@@ -1,0 +1,130 @@
+# Authentication
+
+OlaVet uses short-lived **access tokens** (JWT) together with long-lived, rotating **refresh tokens**
+kept in an HttpOnly cookie. This page explains how it works and why each piece is there.
+
+## The flow
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (Angular)
+    participant A as API /api/auth
+
+    B->>A: POST /login {email, password}
+    A-->>B: 200 {accessToken, roles, ...} + Set-Cookie olavet_refresh (HttpOnly)
+    Note over B: access token kept in memory only
+
+    B->>A: GET /api/pets with Authorization: Bearer <access token>
+    A-->>B: 200
+
+    Note over B: 15 minutes later the access token has expired
+    B->>A: GET /api/pets with Bearer <expired>
+    A-->>B: 401 + Token-Expired: true
+    B->>A: POST /refresh-token (cookie sent automatically)
+    A-->>B: 200 {new accessToken} + Set-Cookie (new, rotated refresh token)
+    B->>A: retry GET /api/pets
+    A-->>B: 200
+
+    Note over B: page reload: memory is empty
+    B->>A: POST /refresh-token (on startup)
+    A-->>B: 200, signed in again
+
+    B->>A: POST /logout
+    A-->>B: 204 + cookie deleted, refresh token revoked
+```
+
+## Design decisions
+
+### Two tokens with different jobs
+
+| | Access token | Refresh token |
+|---|---|---|
+| What it is | A signed JWT: user id, roles, permissions, profile ids | 256 random bits, meaningless on its own |
+| Lifetime | 15 minutes (`JwtSettings:AccessTokenExpiryMinutes`) | 7 days, renewed on every use (`RefreshTokenExpiryDays`) |
+| Where the client keeps it | JavaScript memory | An `HttpOnly` cookie, which scripts can't read |
+| Sent with | Every API call (`Authorization: Bearer`) | Only requests to `/api/auth` (the cookie's `Path`) |
+| Checked by | The signature alone, with no database lookup | A database lookup, so it can be revoked |
+
+A stolen access token stops working within minutes. A refresh token is far harder to steal, because
+page scripts never see it, and it can be revoked the moment anything looks wrong.
+
+### Not in localStorage
+
+Anything in `localStorage` can be read by any script running on the page, including one injected
+through an XSS bug, and it survives until it is explicitly removed. Keeping the access token in memory
+means it disappears when the tab closes. A page reload calls `POST /api/auth/refresh-token` to get a new
+one (`AuthService.restoreSession`, run by `provideAppInitializer`).
+
+### Refresh tokens are stored hashed
+
+The database stores the SHA-256 of each refresh token (`refresh_tokens.token_hash`), never the token
+itself. Someone who can read the database therefore can't use the tokens in it, the same idea as
+password hashing.
+
+SHA-256 is used rather than BCrypt. BCrypt's slowness is there to protect guessable passwords, but a
+256-bit random token can't be guessed, and every refresh needs a fast, indexed lookup.
+
+### Rotation and reuse detection
+
+Every refresh revokes the presented token and issues a new one. If a revoked token is presented again,
+someone has a copy of it. Every session of that user is then revoked, which also locks out whoever stole
+it. A reuse within `RefreshTokenReuseGraceSeconds` (30 seconds) is treated as two tabs refreshing at the
+same moment: that request fails, but nothing is revoked.
+
+The Angular `AuthService.refresh()` shares a single in-flight request between callers, so a burst of
+401s within one tab produces exactly one refresh.
+
+### Same-origin through a proxy, so the cookie is first-party
+
+The browser only ever calls `/api/...` on **the frontend's own origin**:
+
+| Environment | How `/api` reaches the API |
+|---|---|
+| Development | The Angular dev server proxies it to `http://localhost:5027` ([proxy.conf.json](../olavet-frontend/proxy.conf.json)) |
+| Production | A Vercel rewrite proxies it to the API on Render (added when deploying) |
+
+If the frontend called `https://<api>.onrender.com` directly, the refresh cookie would be a third-party
+cookie. Safari and Firefox block those by default, and Chrome is restricting them. Through the proxy
+the cookie is first-party, so it can use the strictest setting.
+
+### Cookie attributes
+
+| Attribute | Value | Why |
+|---|---|---|
+| `HttpOnly` | yes | Invisible to JavaScript |
+| `Secure` | yes, whenever the original request was HTTPS | Never sent over plain HTTP. In production it's always HTTPS; forwarded headers tell the API so |
+| `SameSite` | `Strict` | Never sent on requests that start on another site, which stops CSRF |
+| `Path` | `/api/auth` | Not sent with ordinary API calls |
+| `Expires` | The refresh token's expiry | The cookie disappears when the session would anyway |
+
+### Roles and registration
+
+- **Self-registration always creates a PetOwner.** Any role the client sends is ignored.
+- **Vet, LabTechnician and StoreManager accounts** are created by an admin with
+  `POST /api/auth/create-staff-account`, linked to an existing vet, lab or store (`EntityId`).
+  Staff roles can read other people's data, so nobody can grant themselves one.
+
+### Other protections
+
+- **Passwords:** BCrypt (cost 12). The policy is at least 8 characters, with upper case, lower case, a
+  digit and a symbol, and at most 72 (BCrypt only reads 72 bytes). It's defined once, in `AuthRules`.
+- **Lockout:** 5 wrong passwords lock the account for 15 minutes. The rate limit allows 10 login or
+  registration attempts per IP address every 5 minutes.
+- **No user enumeration:** an unknown email and a wrong password get the same message, and the same
+  response time, because an unknown email still runs a BCrypt comparison against a dummy hash.
+- **Logout** needs only the cookie. A user whose access token has already expired can still sign out.
+- **Changing the password** revokes every session.
+- **Audit IPs** come from the connection after the forwarded-headers middleware, never from a raw
+  `X-Forwarded-For` header, which any client could forge.
+
+## Endpoints
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /api/auth/register` | none (rate-limited) | Create a pet-owner account; signs in |
+| `POST /api/auth/login` | none (rate-limited) | Sign in |
+| `POST /api/auth/refresh-token` | refresh cookie | New access token; rotates the cookie |
+| `POST /api/auth/logout` | refresh cookie | Revoke this session; delete the cookie |
+| `POST /api/auth/change-password` | bearer | Change password; revokes all sessions |
+| `GET /api/auth/me` | bearer | Current user, roles and permissions |
+| `POST /api/auth/create-staff-account` | bearer, Admin | Create a Vet, LabTechnician or StoreManager account |

@@ -32,6 +32,7 @@ OlaVet.Tests/           xUnit tests.
 OlaVet.DataSeeder/      Console tool: creates the first admin and optional demo data.
 olavet-frontend/        Angular single-page app.
 docs/data-model.md      Schema overview and data-model decisions.
+docs/auth.md            How sign-in, tokens and sessions work, and why.
 docs/design/            Original requirements, ER sketches and diagrams.
 ```
 
@@ -118,10 +119,15 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4200. The dev build calls the API at `http://localhost:5027/api`.
+Open http://localhost:4200. The app calls `/api/...` on its own origin, and the dev server proxies those
+calls to the API on `http://localhost:5027` ([proxy.conf.json](olavet-frontend/proxy.conf.json)), so
+start the API first. Same-origin calls are what let the refresh-token cookie be first-party; see
+[docs/auth.md](docs/auth.md).
 
 ## API conventions
 
+- **Authentication:** a 15-minute bearer access token, plus a rotating refresh token in an
+  HttpOnly cookie. See [docs/auth.md](docs/auth.md).
 - **Errors** use [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457)
   (`application/problem+json`): `status`, `title`, `detail` and a `traceId` that matches the
   server logs. Validation failures add `errors`, keyed by field name. Unexpected errors return a
@@ -156,6 +162,9 @@ for a section separator:
 |---|---|
 | Database connection | `ConnectionStrings__DefaultConnection` |
 | JWT signing key (32 characters or more) | `JwtSettings__SecretKey` |
+| Access token lifetime, minutes (default 15) | `JwtSettings__AccessTokenExpiryMinutes` |
+| Refresh token lifetime, days (default 7) | `JwtSettings__RefreshTokenExpiryDays` |
+| Rate limits (defaults 100 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
 | Seeder: admin account | `Seed__AdminEmail`, `Seed__AdminPassword` |
 | Seeder: demo account password | `Seed__DemoUserPassword` |
 | Allowed CORS origins (the frontend URL; Development already allows `http://localhost:4200`) | `CorsSettings__AllowedOrigins__0`, `__1`, … |
@@ -178,7 +187,7 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 |---|---|---|
 | 1 | Repository hygiene: `.gitignore`, secrets out of config, shared build props, central package management, CI, docs | done |
 | 2 | Data model reconciled with the design docs; PostgreSQL; a single EF Core migration and code-based seeding; SQL scripts retired | done |
-| 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | in progress (3a) |
+| 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | 3a done, 3b in progress |
 | 4 | Missing features: appointment and order status flows, reviews, wallet payments, medical records, vet availability, lab test results | planned |
 | 5 | Frontend: environment config, Vercel setup, auth refresh fixes, typed forms, signals, ESLint and Prettier, tests | planned |
 | 6 | Integration tests, Docker image, deployment to Vercel, Render and Neon, continuous deployment | planned |
