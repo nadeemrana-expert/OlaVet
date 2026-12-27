@@ -10,17 +10,20 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
 using OlaVet.Application.DTOs.Appointment;
+using OlaVet.Application.DTOs.Lab;
+using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.API.Controllers;
 
 [ApiController]
 [Route("api/appointments")]
 [Authorize]
-public class AppointmentsController(IVetAppointmentService vetAppointments, ILabAppointmentService labAppointments)
-    : ControllerBase
+public class AppointmentsController(
+    IVetAppointmentService vetAppointments, ILabAppointmentService labAppointments, IReviewService reviews) : ControllerBase
 {
     // =============================================
     // VET APPOINTMENTS
@@ -98,6 +101,31 @@ public class AppointmentsController(IVetAppointmentService vetAppointments, ILab
     public async Task<IActionResult> ChangeVetAppointmentStatus(int id, UpdateAppointmentStatusDto dto, CancellationToken ct) =>
         this.ToActionResult(await vetAppointments.ChangeStatusAsync(id, dto, ct));
 
+    // ---------------------------------------------------------------- Vet appointment review (the owner, once it's completed)
+
+    [HttpPost("vet/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsCreate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateVetAppointmentReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.CreateAsync(ReviewTarget.Vet, id, dto, ct), r => StatusCode(StatusCodes.Status201Created, r));
+
+    [HttpPut("vet/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateVetAppointmentReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.UpdateAsync(ReviewTarget.Vet, id, dto, ct));
+
+    /// <summary>The owner, or an admin moderating.</summary>
+    [HttpDelete("vet/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate, Permissions.ReviewsDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteVetAppointmentReview(int id, CancellationToken ct) =>
+        this.ToActionResult(await reviews.DeleteAsync(ReviewTarget.Vet, id, ct));
+
     // =============================================
     // LAB APPOINTMENTS
     // =============================================
@@ -146,4 +174,39 @@ public class AppointmentsController(IVetAppointmentService vetAppointments, ILab
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ChangeLabAppointmentStatus(int id, UpdateAppointmentStatusDto dto, CancellationToken ct) =>
         this.ToActionResult(await labAppointments.ChangeStatusAsync(id, dto, ct));
+
+    /// <summary>The lab records one test's result (its technicians, or an admin), once the appointment is confirmed.</summary>
+    [HttpPut("lab/{id:int}/tests/{testId:int}/result")]
+    [HasPermission(Permissions.AppointmentsUpdate)]
+    [ProducesResponseType<LabAppointmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RecordLabResult(int id, int testId, RecordLabResultDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labAppointments.RecordResultAsync(id, testId, dto, ct));
+
+    // ---------------------------------------------------------------- Lab appointment review (the owner, once it's completed)
+
+    [HttpPost("lab/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsCreate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateLabAppointmentReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.CreateAsync(ReviewTarget.Lab, id, dto, ct), r => StatusCode(StatusCodes.Status201Created, r));
+
+    [HttpPut("lab/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateLabAppointmentReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.UpdateAsync(ReviewTarget.Lab, id, dto, ct));
+
+    /// <summary>The owner, or an admin moderating.</summary>
+    [HttpDelete("lab/{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate, Permissions.ReviewsDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteLabAppointmentReview(int id, CancellationToken ct) =>
+        this.ToActionResult(await reviews.DeleteAsync(ReviewTarget.Lab, id, ct));
 }

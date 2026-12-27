@@ -6,6 +6,7 @@ using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Vet;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Implementations;
+using OlaVet.Application.Validators;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Enums;
 using OlaVet.Infrastructure.Data;
@@ -170,5 +171,84 @@ public sealed class ProviderServiceTests : IDisposable
         var stores = (await Stores(DateTimeOffset.Parse(instant)).GetOpenNowAsync()).Data!;
 
         stores.Any().Should().Be(open);
+    }
+
+    // ------------------------------------------------------------------ vet hours and the lab-test catalogue
+
+    private static AvailabilityWindowDto Window(DayOfWeek day, int from, int to, int minutes = 30) =>
+        new() { DayOfWeek = day, StartTime = new TimeOnly(from, 0), EndTime = new TimeOnly(to, 0), SlotDurationMinutes = minutes };
+
+    [Fact]
+    public async Task AVet_ReplacesTheirOwnHours_InPlace()
+    {
+        var vet = AddVet("Dr. A");
+        vet.Availabilities.Add(new VetAvailability { DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(12, 0) });
+        vet.Availabilities.Add(new VetAvailability { DayOfWeek = DayOfWeek.Friday, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(12, 0) });
+        await _db.SaveChangesAsync();
+        var mondayId = vet.Availabilities.Single(a => a.DayOfWeek == DayOfWeek.Monday).AvailabilityId;
+
+        var hours = (await Vets(FakeCurrentUser.Vet(vet.VetId)).ReplaceAvailabilityAsync(vet.VetId, new ReplaceAvailabilityDto
+        {
+            Windows = [Window(DayOfWeek.Monday, 9, 17, 20), Window(DayOfWeek.Wednesday, 14, 18)],
+        })).Data!;
+
+        hours.Select(h => (h.DayOfWeek, h.StartTime, h.EndTime, h.SlotDurationMinutes))
+            .Should().Equal(("Monday", "09:00", "17:00", 20), ("Wednesday", "14:00", "18:00", 30));
+        (await _db.VetAvailabilities.Where(a => a.VetId == vet.VetId).Select(a => a.AvailabilityId).ToListAsync())
+            .Should().Contain(mondayId, "Monday's row was updated, not replaced").And.HaveCount(2, "Friday is gone");
+    }
+
+    [Fact]
+    public async Task OnlyTheVetOrAnAdmin_ChangesTheHours()
+    {
+        var a = AddVet("Dr. A");
+        var b = AddVet("Dr. B");
+        var monday = new ReplaceAvailabilityDto { Windows = [Window(DayOfWeek.Monday, 9, 12)] };
+
+        (await Vets(FakeCurrentUser.Vet(b.VetId)).ReplaceAvailabilityAsync(a.VetId, monday)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Vets(FakeCurrentUser.Owner(1)).ReplaceAvailabilityAsync(a.VetId, monday)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Vets(FakeCurrentUser.Admin()).ReplaceAvailabilityAsync(a.VetId, monday)).Data.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(9, 12, 13, 15, true)]   // separate windows
+    [InlineData(9, 12, 12, 15, true)]   // back to back
+    [InlineData(9, 12, 11, 15, false)]  // overlapping
+    [InlineData(9, 12, 9, 12, false)]   // the same window twice
+    public void Hours_MayNotOverlapOnADay(int from1, int to1, int from2, int to2, bool valid)
+    {
+        var dto = new ReplaceAvailabilityDto { Windows = [Window(DayOfWeek.Monday, from1, to1), Window(DayOfWeek.Monday, from2, to2)] };
+
+        new ReplaceAvailabilityValidator().Validate(dto).IsValid.Should().Be(valid);
+    }
+
+    [Fact]
+    public void AWindow_MustFitASlot_AndEndAfterItStarts()
+    {
+        var validator = new ReplaceAvailabilityValidator();
+
+        validator.Validate(new ReplaceAvailabilityDto { Windows = [Window(DayOfWeek.Monday, 12, 9)] }).IsValid.Should().BeFalse();
+        validator.Validate(new ReplaceAvailabilityDto { Windows = [Window(DayOfWeek.Monday, 9, 10, 90)] }).IsValid.Should().BeFalse();
+        validator.Validate(new ReplaceAvailabilityDto { Windows = [Window(DayOfWeek.Monday, 9, 10, 5)] }).IsValid.Should().BeFalse();
+        validator.Validate(new ReplaceAvailabilityDto { Windows = [] }).IsValid.Should().BeTrue("a vet may take a break from bookings");
+    }
+
+    [Fact]
+    public async Task TheTestCatalogue_ShowsEachLabsDiscountedPrice()
+    {
+        var lab = new Lab { LabName = "City Lab", ContactNumber = "1", Discount = 20 };
+        _db.Labs.Add(lab);
+        _db.LabTests.AddRange(
+            new LabTest { LabTestName = "Urinalysis", TestFee = 800 },
+            new LabTest { LabTestName = "CBC", TestFee = 1000 },
+            new LabTest { LabTestName = "Retired", TestFee = 1, IsActive = false });
+        await _db.SaveChangesAsync();
+
+        var atList = (await Labs(FakeCurrentUser.Owner(1)).GetTestsAsync(labId: null)).Data!;
+        atList.Select(t => (t.LabTestName, t.Price)).Should().Equal(("CBC", 1000m), ("Urinalysis", 800m));
+
+        var atLab = (await Labs(FakeCurrentUser.Owner(1)).GetTestsAsync(lab.LabId)).Data!;
+        atLab.Select(t => (t.ListPrice, t.Price)).Should().Equal((1000m, 800m), (800m, 640m));
+        (await Labs(FakeCurrentUser.Owner(1)).GetTestsAsync(999)).ErrorType.Should().Be(ErrorType.NotFound);
     }
 }

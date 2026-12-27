@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.Tests.Api;
 
@@ -86,5 +87,38 @@ public class AppointmentEndpointsTests : IClassFixture<AuthApiFactory>
         stats.GetProperty("role").GetString().Should().Be("PetOwner");
         stats.GetProperty("pets").GetInt32().Should().Be(0);
         stats.TryGetProperty("$type", out _).Should().BeFalse("no type discriminator is sent");
+    }
+
+    [Fact]
+    public async Task AnOwner_ReviewsACompletedAppointment_AndTheVetsReviewsShowIt()
+    {
+        var (client, ownerId) = await _factory.SignUpOwnerAsync();
+        var vet = new Vet { VetName = $"Dr {Guid.NewGuid():N}", ContactNumber = "1" };
+        var appointment = new VetAppointment
+        {
+            Vet = vet, PetOwnerId = ownerId, Status = AppointmentStatus.Completed,
+            Pet = new Pet { Name = "Rex", Species = "Dog", PetOwnerId = ownerId }, AppointmentDateTime = DateTime.UtcNow.AddDays(-1),
+        };
+        _factory.Seed(db => db.VetAppointments.Add(appointment));
+
+        var created = await client.PostAsJsonAsync($"/api/appointments/vet/{appointment.VetAppointmentId}/review", new { rating = 5, comments = "Great" });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await client.PostAsJsonAsync($"/api/appointments/vet/{appointment.VetAppointmentId}/review", new { rating = 9 }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "ratings are 1-5");
+
+        var reviews = await client.GetFromJsonAsync<JsonElement>($"/api/vets/{vet.VetId}/reviews");
+        reviews[0].GetProperty("comments").GetString().Should().Be("Great");
+        reviews[0].GetProperty("ownerName").GetString().Should().Be("Pat Owner");
+    }
+
+    [Fact]
+    public void AvailabilityTimes_BindFromHoursAndMinutes()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+
+        var window = JsonSerializer.Deserialize<OlaVet.Application.DTOs.Vet.AvailabilityWindowDto>(
+            """{"dayOfWeek":"Monday","startTime":"09:00","endTime":"17:30","slotDurationMinutes":20}""", options)!;
+
+        window.Should().BeEquivalentTo(new { DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(17, 30) });
     }
 }

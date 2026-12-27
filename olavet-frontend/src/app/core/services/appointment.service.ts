@@ -11,6 +11,9 @@ import {
   TimeSlot,
   PagedResult,
   UpdateAppointmentStatusRequest,
+  RecordLabResultRequest,
+  Review,
+  SaveReviewRequest,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -89,5 +92,21 @@ export class AppointmentService {
 
   changeLabAppointmentStatus(id: number, request: UpdateAppointmentStatusRequest): Observable<LabAppointment> {
     return this.http.patch<LabAppointment>(`${this.apiUrl}/lab/${id}/status`, request);
+  }
+
+  recordLabResult(id: number, labAppointmentTestId: number, request: RecordLabResultRequest): Observable<LabAppointment> {
+    return this.http.put<LabAppointment>(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result`, request);
+  }
+
+  // ── Reviews (the owner, once the appointment is completed) ─────────
+
+  /** Creates the review, or replaces it when the appointment already has one. */
+  saveReview(kind: 'vet' | 'lab', id: number, request: SaveReviewRequest, exists: boolean): Observable<Review> {
+    const url = `${this.apiUrl}/${kind}/${id}/review`;
+    return exists ? this.http.put<Review>(url, request) : this.http.post<Review>(url, request);
+  }
+
+  deleteReview(kind: 'vet' | 'lab', id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${kind}/${id}/review`);
   }
 }

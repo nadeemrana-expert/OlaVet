@@ -3,6 +3,7 @@
 // =============================================
 
 using OlaVet.Application.DTOs.Payment;
+using OlaVet.Application.DTOs.Review;
 using OlaVet.Domain.Enums;
 
 namespace OlaVet.Application.DTOs.Order;
@@ -39,6 +40,9 @@ public record MedicineOrderDto : MedicineOrderSummaryDto
 
     /// <summary>The wallet payment taken when the order was placed; null for orders from before payments existed.</summary>
     public PaymentInfoDto? Payment { get; init; }
+
+    /// <summary>The owner's review, once the order is delivered and reviewed.</summary>
+    public ReviewDto? Review { get; init; }
 }
 
 public record OrderItemDto

@@ -50,20 +50,23 @@ public static class ProviderMappings
                 .OrderBy(s => s.ServiceType)
                 .Select(s => new VetServiceDto { ServiceType = s.ServiceType, ServiceDescription = s.ServiceDescription, ServiceFee = s.ServiceFee })
                 .ToList(),
-            Availability = vet.Availabilities
-                .Where(a => a.IsAvailable)
-                .OrderBy(a => ((int)a.DayOfWeek + 6) % 7) // Monday first
-                .ThenBy(a => a.StartTime)
-                .Select(a => new AvailabilityDto
-                {
-                    DayOfWeek = a.DayOfWeek.ToString(),
-                    StartTime = a.StartTime.ToString(TimeFormat),
-                    EndTime = a.EndTime.ToString(TimeFormat),
-                    SlotDurationMinutes = a.SlotDurationMinutes,
-                })
-                .ToList(),
+            Availability = vet.Availabilities.ToDtos(),
         };
     }
+
+    /// <summary>A vet's working windows, Monday first.</summary>
+    public static IReadOnlyList<AvailabilityDto> ToDtos(this IEnumerable<VetAvailability> availability) => availability
+        .Where(a => a.IsAvailable)
+        .OrderBy(a => ((int)a.DayOfWeek + 6) % 7)
+        .ThenBy(a => a.StartTime)
+        .Select(a => new AvailabilityDto
+        {
+            DayOfWeek = a.DayOfWeek.ToString(),
+            StartTime = a.StartTime.ToString(TimeFormat),
+            EndTime = a.EndTime.ToString(TimeFormat),
+            SlotDurationMinutes = a.SlotDurationMinutes,
+        })
+        .ToList();
 
     public static void Apply(this Vet vet, UpdateVetDto dto)
     {

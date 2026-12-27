@@ -8,16 +8,18 @@ using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
 using OlaVet.Application.DTOs.Order;
+using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.API.Controllers;
 
 [ApiController]
 [Route("api/orders")]
 [Authorize]
-public class OrdersController(IOrderService orders) : ControllerBase
+public class OrdersController(IOrderService orders, IReviewService reviews) : ControllerBase
 {
     /// <summary>Your orders (pet owner), your store's orders (store manager) or all orders (admin), newest first.</summary>
     [HttpGet]
@@ -68,4 +70,29 @@ public class OrdersController(IOrderService orders) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ChangeStatus(int id, UpdateOrderStatusDto dto, CancellationToken ct) =>
         this.ToActionResult(await orders.ChangeStatusAsync(id, dto, ct));
+
+    // ---------------------------------------------------------------- Order review (the owner, once it's delivered)
+
+    [HttpPost("{id:int}/review")]
+    [HasPermission(Permissions.ReviewsCreate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateOrderReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.CreateAsync(ReviewTarget.Store, id, dto, ct), r => StatusCode(StatusCodes.Status201Created, r));
+
+    [HttpPut("{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate)]
+    [ProducesResponseType<ReviewDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateOrderReview(int id, SaveReviewDto dto, CancellationToken ct) =>
+        this.ToActionResult(await reviews.UpdateAsync(ReviewTarget.Store, id, dto, ct));
+
+    /// <summary>The owner, or an admin moderating.</summary>
+    [HttpDelete("{id:int}/review")]
+    [HasPermission(Permissions.ReviewsUpdate, Permissions.ReviewsDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteOrderReview(int id, CancellationToken ct) =>
+        this.ToActionResult(await reviews.DeleteAsync(ReviewTarget.Store, id, ct));
 }

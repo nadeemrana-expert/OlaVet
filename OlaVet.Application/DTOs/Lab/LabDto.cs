@@ -44,3 +44,21 @@ public record LabAppointmentListItemDto
     public string? PetName { get; init; }
     public string? OwnerName { get; init; }
 }
+
+/// <summary>A test from the catalogue. <see cref="Price"/> is what the given lab charges (its discount applied).</summary>
+public record LabTestDto
+{
+    public int LabTestId { get; init; }
+    public string LabTestName { get; init; } = string.Empty;
+    public string? LabTestType { get; init; }
+    public string? LabTestDescription { get; init; }
+    public decimal ListPrice { get; init; }
+    public decimal Price { get; init; }
+    public int? TurnaroundTimeHours { get; init; }
+}
+
+/// <summary>PUT /appointments/lab/{id}/tests/{testId}/result</summary>
+public record RecordLabResultDto
+{
+    public string TestResult { get; init; } = string.Empty;
+}

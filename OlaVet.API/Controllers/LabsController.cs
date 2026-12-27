@@ -56,6 +56,19 @@ public class LabsController(ILabService labs) : ControllerBase
     public async Task<IActionResult> GetBySpecialization(string specialization, CancellationToken ct) =>
         this.ToActionResult(await labs.GetBySpecializationAsync(specialization, ct));
 
+    /// <summary>The test catalogue at list prices.</summary>
+    [HttpGet("tests")]
+    [ProducesResponseType<IReadOnlyList<LabTestDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTests(CancellationToken ct) =>
+        this.ToActionResult(await labs.GetTestsAsync(labId: null, ct));
+
+    /// <summary>The test catalogue at this lab's prices (its discount applied).</summary>
+    [HttpGet("{id:int}/tests")]
+    [ProducesResponseType<IReadOnlyList<LabTestDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLabTests(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetTestsAsync(id, ct));
+
     [HttpGet("{id:int}/reviews")]
     [ProducesResponseType<IReadOnlyList<ReviewDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReviews(int id, CancellationToken ct) =>

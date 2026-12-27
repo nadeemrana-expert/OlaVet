@@ -19,4 +19,10 @@ public interface ILabService
     Task<Result<IReadOnlyList<LabDto>>> GetBySpecializationAsync(string specialization, CancellationToken ct = default);
     Task<Result<IReadOnlyList<ReviewDto>>> GetReviewsAsync(int id, CancellationToken ct = default);
     Task<Result<RatingDistributionDto>> GetRatingDistributionAsync(int id, CancellationToken ct = default);
+
+    /// <summary>
+    /// The active tests that can be booked, by name. With <paramref name="labId"/>, <c>Price</c> is that lab's
+    /// price (its discount applied); without it, the list price.
+    /// </summary>
+    Task<Result<IReadOnlyList<LabTestDto>>> GetTestsAsync(int? labId, CancellationToken ct = default);
 }

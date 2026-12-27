@@ -6,6 +6,7 @@
 
 using FluentValidation;
 using OlaVet.Application.DTOs.Appointment;
+using OlaVet.Application.DTOs.Lab;
 
 namespace OlaVet.Application.Validators;
 
@@ -72,5 +73,15 @@ public class UpdateAppointmentStatusValidator : AbstractValidator<UpdateAppointm
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
+    }
+}
+
+public class RecordLabResultValidator : AbstractValidator<RecordLabResultDto>
+{
+    public RecordLabResultValidator()
+    {
+        RuleFor(x => x.TestResult)
+            .NotEmpty().WithMessage("The result is required")
+            .MaximumLength(2000).WithMessage("The result cannot exceed 2000 characters");
     }
 }

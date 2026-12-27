@@ -23,5 +23,11 @@ public interface IVetService
     Task<Result<RatingDistributionDto>> GetRatingDistributionAsync(int id, CancellationToken ct = default);
     Task<Result<VetDto>> CreateAsync(CreateVetDto dto, CancellationToken ct = default);
     Task<Result<VetDto>> UpdateAsync(int id, UpdateVetDto dto, CancellationToken ct = default);
+
+    /// <summary>
+    /// Replaces the vet's weekly schedule (the vet themselves or an admin). Existing bookings are kept even if
+    /// they now fall outside the hours; new bookings must fit the new slots.
+    /// </summary>
+    Task<Result<IReadOnlyList<AvailabilityDto>>> ReplaceAvailabilityAsync(int id, ReplaceAvailabilityDto dto, CancellationToken ct = default);
     Task<Result> DeleteAsync(int id, CancellationToken ct = default);
 }

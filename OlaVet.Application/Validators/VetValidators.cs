@@ -74,3 +74,33 @@ public class UpdateVetValidator : AbstractValidator<UpdateVetDto>
             .WithMessage("Invalid email format");
     }
 }
+
+public class ReplaceAvailabilityValidator : AbstractValidator<ReplaceAvailabilityDto>
+{
+    public ReplaceAvailabilityValidator()
+    {
+        RuleFor(x => x.Windows)
+            .Must(w => w.Count <= 28).WithMessage("No more than 28 windows a week");
+
+        RuleForEach(x => x.Windows).ChildRules(window =>
+        {
+            window.RuleFor(w => w.DayOfWeek).IsInEnum().WithMessage("Unknown day of the week");
+            window.RuleFor(w => w.SlotDurationMinutes)
+                .InclusiveBetween(10, 240).WithMessage("Slots are 10 to 240 minutes long");
+            window.RuleFor(w => w)
+                .Must(w => w.StartTime < w.EndTime).WithMessage("A window must end after it starts")
+                .Must(w => (w.EndTime - w.StartTime).TotalMinutes >= w.SlotDurationMinutes)
+                .WithMessage("A window must fit at least one slot");
+        });
+
+        RuleFor(x => x.Windows)
+            .Must(NotOverlap).WithMessage("Windows on the same day overlap");
+    }
+
+    private static bool NotOverlap(List<AvailabilityWindowDto> windows) =>
+        windows.GroupBy(w => w.DayOfWeek).All(day =>
+        {
+            var ordered = day.OrderBy(w => w.StartTime).ToList();
+            return ordered.Zip(ordered.Skip(1)).All(pair => pair.First.EndTime <= pair.Second.StartTime);
+        });
+}

@@ -26,6 +26,7 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .Include(o => o.PetOwner)
             .Include(o => o.Store)
             .Include(o => o.StorePayment)
+            .Include(o => o.StoreReview)
             .FirstOrDefaultAsync(o => o.MedicineOrderId == orderId);
     }
 

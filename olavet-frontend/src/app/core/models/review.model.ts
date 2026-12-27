@@ -15,28 +15,13 @@ export interface Review {
   entityName?: string;
 }
 
-export interface CreateVetReviewRequest {
-  vetId: number;
-  petOwnerId: number;
-  vetAppointmentId: number;
+/**
+ * POST or PUT on /appointments/vet/{id}/review, /appointments/lab/{id}/review or /orders/{id}/review:
+ * the pet owner's rating of a completed appointment or a delivered order.
+ */
+export interface SaveReviewRequest {
   rating: number;
-  comment?: string;
-}
-
-export interface CreateLabReviewRequest {
-  labId: number;
-  petOwnerId: number;
-  labAppointmentId: number;
-  rating: number;
-  comment?: string;
-}
-
-export interface CreateStoreReviewRequest {
-  storeId: number;
-  petOwnerId: number;
-  medicineOrderId: number;
-  rating: number;
-  comment?: string;
+  comments?: string;
 }
 
 export interface RatingDistribution {

@@ -27,6 +27,7 @@ public static class AppointmentMappings
         CreatedDate = a.CreatedDate,
         CompletedDate = a.CompletedDate,
         Payment = a.VetPayment?.ToDto(),
+        Review = a.VetReview?.ToDto(),
     };
 
     public static LabAppointmentSummaryDto ToSummaryDto(this LabAppointment a) => new()
@@ -75,6 +76,7 @@ public static class AppointmentMappings
             CreatedDate = a.CreatedDate,
             CompletedDate = a.CompletedDate,
             Payment = a.LabPayment?.ToDto(),
+            Review = a.LabReview?.ToDto(),
         };
     }
 }

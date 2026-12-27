@@ -121,6 +121,54 @@ public class VetService(
         return (await WithRatings([vet]))[0];
     }
 
+    public async Task<Result<IReadOnlyList<AvailabilityDto>>> ReplaceAvailabilityAsync(int id, ReplaceAvailabilityDto dto,
+        CancellationToken ct = default)
+    {
+        if (!currentUser.IsAdmin() && !(currentUser.IsInRole(RoleNames.Vet) && currentUser.VetId == id))
+        {
+            return Result<IReadOnlyList<AvailabilityDto>>.Forbidden("You can only change your own hours.");
+        }
+
+        var vet = await unitOfWork.Vets.GetWithDetailsAsync(id);
+        if (vet is not { IsActive: true })
+        {
+            return NotFound<IReadOnlyList<AvailabilityDto>>(id);
+        }
+
+        // Update windows in place where (day, start) matches, so the unique index on (vet, day, start) never
+        // sees a delete and an insert of the same key in one save; remove the rest, add the new ones.
+        var wanted = dto.Windows.ToDictionary(w => (w.DayOfWeek, w.StartTime));
+        foreach (var existing in vet.Availabilities.ToList())
+        {
+            if (wanted.Remove((existing.DayOfWeek, existing.StartTime), out var window))
+            {
+                existing.EndTime = window.EndTime;
+                existing.SlotDurationMinutes = window.SlotDurationMinutes;
+                existing.IsAvailable = true;
+            }
+            else
+            {
+                vet.Availabilities.Remove(existing); // an orphaned window is deleted
+            }
+        }
+
+        foreach (var window in wanted.Values)
+        {
+            vet.Availabilities.Add(new VetAvailability
+            {
+                DayOfWeek = window.DayOfWeek,
+                StartTime = window.StartTime,
+                EndTime = window.EndTime,
+                SlotDurationMinutes = window.SlotDurationMinutes,
+                IsAvailable = true,
+            });
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Vet {VetId} now has {Count} availability window(s)", id, dto.Windows.Count);
+        return Result<IReadOnlyList<AvailabilityDto>>.Success(vet.Availabilities.ToDtos());
+    }
+
     public async Task<Result> DeleteAsync(int id, CancellationToken ct = default)
     {
         var vet = await unitOfWork.Vets.GetByIdAsync(id, ct);

@@ -84,3 +84,22 @@ public record UpdateVetDto
     public int? YearsOfExperience { get; init; }
     public string? LicenseNumber { get; init; }
 }
+
+/// <summary>
+/// PUT /vets/{id}/availability: the vet's whole weekly schedule, replacing the current one. Times are the
+/// clinic's local wall-clock times.
+/// </summary>
+public record ReplaceAvailabilityDto
+{
+    public List<AvailabilityWindowDto> Windows { get; init; } = [];
+}
+
+public record AvailabilityWindowDto
+{
+    public DayOfWeek DayOfWeek { get; init; }
+
+    /// <summary>"09:00"</summary>
+    public TimeOnly StartTime { get; init; }
+    public TimeOnly EndTime { get; init; }
+    public int SlotDurationMinutes { get; init; } = 30;
+}

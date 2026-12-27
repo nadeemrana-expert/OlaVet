@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Appointment;
+using OlaVet.Application.DTOs.Lab;
 using OlaVet.Application.Mappings;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
@@ -192,6 +193,12 @@ public class LabAppointmentService(
             return appointment.ToDto();
         }
 
+        // Completed means the results are in: every booked test needs one first.
+        if (dto.Status == AppointmentStatus.Completed && appointment.LabAppointmentTests.Any(t => t.TestResult is null))
+        {
+            return Result<LabAppointmentDto>.Failure("Record every test's result before completing the appointment.", ErrorType.Validation);
+        }
+
         if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
         {
             return Result<LabAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
@@ -213,6 +220,45 @@ public class LabAppointmentService(
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Lab appointment {AppointmentId} changed from {From} to {To} by user {UserId}",
             appointment.LabAppointmentId, from, dto.Status, currentUser.UserId);
+        return appointment.ToDto();
+    }
+
+    public async Task<Result<LabAppointmentDto>> RecordResultAsync(int id, int labAppointmentTestId, RecordLabResultDto dto,
+        CancellationToken ct = default)
+    {
+        var appointment = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
+        if (appointment is null || !await CanSeeAsync(appointment, ct))
+        {
+            return Result<LabAppointmentDto>.NotFound($"Lab appointment with ID {id} not found");
+        }
+
+        if (!currentUser.IsAdmin() && !(currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == appointment.LabId))
+        {
+            return Result<LabAppointmentDto>.Forbidden("Only the lab can record results.");
+        }
+
+        if (appointment.LabAppointmentTests.FirstOrDefault(t => t.LabAppointmentTestId == labAppointmentTestId) is not { } test)
+        {
+            return Result<LabAppointmentDto>.NotFound($"Test {labAppointmentTestId} isn't part of lab appointment {id}");
+        }
+
+        // Results come in once the lab has accepted the booking; a completed appointment can still be corrected.
+        if (appointment.Status is not (AppointmentStatus.Confirmed or AppointmentStatus.Completed))
+        {
+            return Result<LabAppointmentDto>.Conflict($"Results can't be recorded for a {appointment.Status} appointment.");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (appointment.AppointmentDateTime > now)
+        {
+            return Result<LabAppointmentDto>.Failure("The appointment hasn't taken place yet, so there's no result to record.", ErrorType.Validation);
+        }
+
+        test.TestResult = dto.TestResult.Trim();
+        test.ResultDate = now;
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Result recorded for test {TestId} of lab appointment {AppointmentId} by user {UserId}",
+            labAppointmentTestId, id, currentUser.UserId);
         return appointment.ToDto();
     }
 
