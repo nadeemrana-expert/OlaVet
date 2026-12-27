@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { PetOwner, UpdatePetOwnerRequest } from '../../../core/models';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -19,7 +20,7 @@ import { NotificationService } from '../../../core/services/notification.service
           <div class="form-group"><label>Email *</label><input formControlName="email" type="email" /></div>
           <div class="form-group"><label>Phone *</label><input formControlName="contactNumber" /></div>
         </div>
-        <div class="form-group"><label>Address</label><input formControlName="address" /></div>
+        <div class="form-group"><label>Address</label><input formControlName="homeAddress" /></div>
         <div class="form-actions">
           <a routerLink="/pet-owners" class="btn btn-cancel">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="loading">{{ isEdit ? 'Update' : 'Create' }}</button>
@@ -51,6 +52,12 @@ export class PetOwnerFormComponent implements OnInit {
   form!: FormGroup;
   isEdit = false;
   ownerId: number | null = null;
+  private loaded: PetOwner | null = null;
+
+  /** The update fields this form doesn't edit, taken from the owner as loaded. */
+  private pick(owner: PetOwner | null): Pick<UpdatePetOwnerRequest, 'dateOfBirth' | 'gender'> {
+    return { dateOfBirth: owner?.dateOfBirth, gender: owner?.gender };
+  }
   loading = false;
 
   ngOnInit(): void {
@@ -58,16 +65,20 @@ export class PetOwnerFormComponent implements OnInit {
       ownerName: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
       contactNumber: ['', Validators.required],
-      address: [''],
+      homeAddress: [''],
     });
     const id = this.route.snapshot.paramMap.get('id');
-    if (id) { this.isEdit = true; this.ownerId = Number(id); this.ownerService.getById(this.ownerId).subscribe((o) => this.form.patchValue(o)); }
+    if (id) { this.isEdit = true; this.ownerId = Number(id); this.ownerService.getById(this.ownerId).subscribe((o) => { this.loaded = o; this.form.patchValue(o); }); }
   }
 
   submit(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.loading = true;
-    const op = this.isEdit ? this.ownerService.update(this.ownerId!, this.form.value) : this.ownerService.create(this.form.value);
+    // PUT replaces the whole record, so fields this form doesn't show (date of birth, gender) are sent back
+    // unchanged from the loaded owner instead of being cleared.
+    const op = this.isEdit
+      ? this.ownerService.update(this.ownerId!, { ...this.pick(this.loaded), ...this.form.value })
+      : this.ownerService.create({ ...this.form.value, initialWalletBalance: 0 });
     op.subscribe({
       next: () => { this.notify.success(this.isEdit ? 'Owner updated!' : 'Owner created!'); this.router.navigate(['/pet-owners']); },
       error: () => (this.loading = false),

@@ -30,8 +30,8 @@ export class PetDetailComponent implements OnInit {
       this.pet = pet;
       this.loading = false;
     });
-    this.petService.getMedicalHistory(id).subscribe((details: any) => {
-      this.medicalHistory = details.medicalRecords ?? details.medicalHistory ?? [];
+    this.petService.getMedicalHistory(id).subscribe((history) => {
+      this.medicalHistory = history.medicalRecords;
     });
   }
 }

@@ -68,9 +68,9 @@ export class MedicalRecordsComponent {
     if (!petId) return;
     this.loading = true;
     this.petService.getMedicalHistory(petId).subscribe({
-      next: (data: any) => {
+      next: (data) => {
         this.pet = { name: data.name, species: data.species, breed: data.breed };
-        this.records = data.medicalRecords || [];
+        this.records = data.medicalRecords;
         this.loading = false;
       },
       error: () => (this.loading = false),

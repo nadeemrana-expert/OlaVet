@@ -1,5 +1,5 @@
 // =============================================
-// Pet models — maps to OlaVet.Application.DTOs.Pet
+// Pet models — mirror OlaVet.Application.DTOs.Pet (the API's JSON contract)
 // =============================================
 
 export interface Pet {
@@ -8,43 +8,45 @@ export interface Pet {
   name: string;
   species: string;
   breed?: string;
+  /** ISO date (yyyy-MM-dd). */
+  dateOfBirth?: string;
+  /** Derived by the API from dateOfBirth. */
   age?: number;
   petWeight?: number;
   color?: string;
   gender?: string;
-  dateOfBirth?: string;
   isActive: boolean;
   createdDate: string;
 }
 
-export interface PetWithOwner extends Pet {
+export interface PetOwnerContact {
+  petOwnerId: number;
   ownerName: string;
-  ownerContactNumber: string;
+  email: string;
+  contactNumber: string;
 }
 
-export interface PetDetails extends PetWithOwner {
-  medicalHistory: MedicalRecord[];
-  recentAppointments: AppointmentSummary[];
-  totalAppointments: number;
+/** GET /pets/{id}/with-owner */
+export interface PetWithOwner extends Pet {
+  owner?: PetOwnerContact;
 }
 
-export interface MedicalRecord {
-  medicalRecordId: number;
+export interface MedicalRecordEntry {
+  recordId: number;
   recordDate: string;
   recordType: string;
   diagnosis?: string;
-  treatment?: string;
-  notes?: string;
+  treatmentDescription?: string;
   vetName?: string;
 }
 
-export interface AppointmentSummary {
-  appointmentId: number;
-  appointmentDate: string;
-  appointmentType: string;
-  status: string;
-  vetName?: string;
-  fee?: number;
+/** GET /pets/{id}/medical-history */
+export interface PetMedicalHistory {
+  petId: number;
+  name: string;
+  species: string;
+  breed?: string;
+  medicalRecords: MedicalRecordEntry[];
 }
 
 export interface CreatePetRequest {
@@ -52,28 +54,20 @@ export interface CreatePetRequest {
   name: string;
   species: string;
   breed?: string;
+  /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
+  dateOfBirth?: string;
   petWeight?: number;
   color?: string;
   gender?: string;
-  /** ISO date (yyyy-MM-dd). The API derives `age` from it. */
-  dateOfBirth?: string;
 }
 
+/** PUT replaces the pet's details: send every field. */
 export interface UpdatePetRequest {
   name: string;
   species: string;
   breed?: string;
   dateOfBirth?: string;
-  weight?: number;
+  petWeight?: number;
   color?: string;
   gender?: string;
-}
-
-export interface SearchPetsParams {
-  searchTerm?: string;
-  species?: string;
-  breed?: string;
-  ownerId?: number;
-  page?: number;
-  pageSize?: number;
 }

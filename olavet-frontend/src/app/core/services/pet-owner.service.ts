@@ -4,10 +4,11 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   PetOwner,
-  PetOwnerDetails,
+  PetOwnerWithPets,
   CreatePetOwnerRequest,
   UpdatePetOwnerRequest,
   AddFundsRequest,
+  WalletBalance,
   OwnerPaymentSummary,
   PagedResult,
 } from '../models';
@@ -27,8 +28,8 @@ export class PetOwnerService {
     return this.http.get<PetOwner>(`${this.apiUrl}/${id}`);
   }
 
-  getWithPets(id: number): Observable<PetOwnerDetails> {
-    return this.http.get<PetOwnerDetails>(`${this.apiUrl}/${id}/with-pets`);
+  getWithPets(id: number): Observable<PetOwnerWithPets> {
+    return this.http.get<PetOwnerWithPets>(`${this.apiUrl}/${id}/with-pets`);
   }
 
   search(term: string): Observable<PetOwner[]> {
@@ -44,8 +45,8 @@ export class PetOwnerService {
     return this.http.put<PetOwner>(`${this.apiUrl}/${id}`, owner);
   }
 
-  addFunds(id: number, request: AddFundsRequest): Observable<{ wallet: number; message: string }> {
-    return this.http.post<{ wallet: number; message: string }>(`${this.apiUrl}/${id}/add-funds`, request);
+  addFunds(id: number, request: AddFundsRequest): Observable<WalletBalance> {
+    return this.http.post<WalletBalance>(`${this.apiUrl}/${id}/add-funds`, request);
   }
 
   delete(id: number): Observable<void> {
