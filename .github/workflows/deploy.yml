@@ -1,0 +1,106 @@
+name: Deploy
+
+# Production deployment, after CI has passed on main (or by hand). In order:
+#   1. apply the EF Core migrations to the production database (Neon);
+#   2. deploy that commit of the API to Render and wait until it is the version answering;
+#   3. deploy the frontend to Vercel;
+#   4. smoke-test the site and the API through Vercel's /api rewrite.
+# Migrations go first and must be backward compatible: for a moment the old API runs against the new schema.
+# See docs/deployment.md for the one-time setup (secrets, variables, the Render and Vercel projects).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One deployment at a time, in order; a newer one waits rather than cancelling one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to production
+    # Only after a successful CI run of a push to main (not of a pull request), or when started by hand.
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    # Secrets reach the scripts as environment variables, never pasted into the script text.
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      API_URL: ${{ vars.API_URL }}
+      APP_URL: ${{ vars.APP_URL }}
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+    steps:
+      - name: Check the configuration
+        run: |
+          missing=0
+          for name in API_URL APP_URL DATABASE_URL RENDER_DEPLOY_HOOK_URL VERCEL_DEPLOY_HOOK_URL; do
+            [ -n "${!name}" ] || { echo "::error::$name is not configured for the production environment (docs/deployment.md)"; missing=1; }
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Apply database migrations
+        run: |
+          dotnet tool restore
+          dotnet restore OlaVet.API/OlaVet.API.csproj
+          dotnet ef database update \
+            --project OlaVet.Infrastructure --startup-project OlaVet.API --configuration Release \
+            --connection "$DATABASE_URL"
+        env:
+          # The API's startup code reads it while EF builds the design-time service container.
+          ConnectionStrings__DefaultConnection: ${{ secrets.PRODUCTION_DATABASE_URL }}
+
+      - name: Deploy the API (Render)
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$SHA" > /dev/null
+
+      # The free plan builds slowly and the instance may be asleep: allow up to 20 minutes.
+      - name: Wait for the new API version
+        run: |
+          for i in $(seq 1 80); do
+            running=$(curl -fsS --max-time 30 "$API_URL/version" | jq -r .commit || true)
+            if [ "$running" = "$SHA" ]; then
+              echo "API is running $SHA"
+              curl -fsS --max-time 60 "$API_URL/health/ready"
+              exit 0
+            fi
+            echo "Running ${running:-nothing yet}; waiting for $SHA"
+            sleep 15
+          done
+          echo "::error::The API did not start running $SHA within 20 minutes. Check the deploy in the Render dashboard."
+          exit 1
+
+      - name: Deploy the frontend (Vercel)
+        run: curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+
+      - name: Smoke test through Vercel
+        run: |
+          # The site answers, and /api reaches the API through the rewrite (401: it wants a token).
+          for i in $(seq 1 40); do
+            curl -fsS --max-time 30 "$APP_URL/" | grep -q "<app-root" && break
+            sleep 15
+          done
+          curl -fsS --max-time 30 "$APP_URL/" | grep -q "<app-root"
+          status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$APP_URL/api/pets")
+          echo "GET $APP_URL/api/pets -> $status"
+          test "$status" = "401"

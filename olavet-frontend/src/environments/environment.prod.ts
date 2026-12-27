@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  // Same-origin: the hosting platform (Vercel rewrites) proxies /api to the API. See docs/auth.md.
+  // Same-origin: Vercel rewrites /api to the API on Render (olavet-frontend/vercel.json). See docs/deployment.md.
   apiUrl: '/api',
 };
