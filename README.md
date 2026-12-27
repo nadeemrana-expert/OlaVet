@@ -49,8 +49,8 @@ A request flows like this:
    entities to DTOs with explicit `ToDto()` methods (`OlaVet.Application/Mappings`).
 3. **Repositories and the unit of work** (`OlaVet.Infrastructure`) query and save with EF Core.
 
-Controllers following this pattern never touch the `DbContext` or return entities. Pets and pet owners
-use it today; the other controllers move over in the rest of roadmap phase 3c.
+Controllers following this pattern never touch the `DbContext` or return entities. Pets, pet owners,
+vets, labs, stores and orders use it today; appointments and the dashboard move over in phase 3c-3.
 
 Build settings shared by every project live in [Directory.Build.props](Directory.Build.props).
 Every NuGet version is declared once in [Directory.Packages.props](Directory.Packages.props)
@@ -178,6 +178,7 @@ for a section separator:
 | Access token lifetime, minutes (default 15) | `JwtSettings__AccessTokenExpiryMinutes` |
 | Refresh token lifetime, days (default 7) | `JwtSettings__RefreshTokenExpiryDays` |
 | Rate limits (defaults 100 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
+| Clinic time zone: an IANA id, used for opening hours and vet availability (default `Asia/Karachi`) | `Clinic__TimeZone` |
 | Seeder: admin account | `Seed__AdminEmail`, `Seed__AdminPassword` |
 | Seeder: demo account password | `Seed__DemoUserPassword` |
 | Allowed CORS origins (the frontend URL; Development already allows `http://localhost:4200`) | `CorsSettings__AllowedOrigins__0`, `__1`, … |
