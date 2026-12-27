@@ -81,58 +81,34 @@ public class UnitOfWorkTests : IDisposable
         (await _unitOfWork.PetOwners.GetByIdAsync(owner.PetOwnerId)).Should().NotBeNull();
     }
 
-    [Fact(Skip = "In-memory database does not support transactions")]
-    public async Task BeginTransactionAsync_ShouldStartTransaction()
-    {
-        // Note: This test requires SQL Server or another provider that supports transactions
-        // The in-memory database provider does not support transactions
-        await _unitOfWork.BeginTransactionAsync();
-        await _unitOfWork.RollbackTransactionAsync();
-    }
+    // The in-memory provider has no transactions, so these cover the non-relational path
+    // (run the work, then save). Commit/rollback against PostgreSQL belongs to the integration tests.
 
-    [Fact(Skip = "In-memory database does not support transactions")]
-    public async Task CommitTransactionAsync_ShouldCommitChanges()
+    [Fact]
+    public async Task ExecuteInTransactionAsync_RunsTheWorkAndSaves()
     {
-        // Note: This test requires SQL Server or another provider that supports transactions
-        await _unitOfWork.BeginTransactionAsync();
-        
         var owner = new PetOwner
         {
             OwnerName = "Transaction Owner",
             Email = "transaction@test.com",
             ContactNumber = "+92-300-9999999"
         };
-        
-        await _unitOfWork.PetOwners.AddAsync(owner);
-        await _unitOfWork.CommitTransactionAsync();
 
-        var result = await _unitOfWork.PetOwners.GetByIdAsync(owner.PetOwnerId);
-        result.Should().NotBeNull();
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await _unitOfWork.PetOwners.AddAsync(owner);
+            await _unitOfWork.SaveChangesAsync(ct);
+        });
+
+        (await _unitOfWork.PetOwners.GetByIdAsync(owner.PetOwnerId)).Should().NotBeNull();
     }
 
-    [Fact(Skip = "In-memory database does not support transactions")]
-    public async Task RollbackTransactionAsync_ShouldRevertChanges()
+    [Fact]
+    public async Task ExecuteInTransactionAsync_LetsTheWorksExceptionThrough()
     {
-        // Note: This test requires SQL Server or another provider that supports transactions
-        await _unitOfWork.BeginTransactionAsync();
-        
-        var owner = new PetOwner
-        {
-            OwnerName = "Rollback Owner",
-            Email = "rollback@test.com",
-            ContactNumber = "+92-300-8888888"
-        };
-        
-        await _unitOfWork.PetOwners.AddAsync(owner);
-        await _unitOfWork.SaveChangesAsync();
-        var ownerId = owner.PetOwnerId;
+        var act = () => _unitOfWork.ExecuteInTransactionAsync(_ => throw new InvalidOperationException("boom"));
 
-        // Act
-        await _unitOfWork.RollbackTransactionAsync();
-
-        // Assert - Entity should not exist after rollback
-        // Note: In-memory database doesn't fully support transactions like SQL Server
-        // This test verifies the rollback method executes without error
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("boom");
     }
 
     [Fact]

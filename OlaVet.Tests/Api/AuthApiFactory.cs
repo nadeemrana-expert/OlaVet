@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -42,5 +45,33 @@ public sealed class AuthApiFactory : ApiFactory
         using var scope = Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<OlaVetDbContext>().Database.EnsureCreated();
         return this;
+    }
+
+    /// <summary>Registers a new pet owner and returns a client carrying their access token, plus their owner id.</summary>
+    public async Task<(HttpClient Client, int PetOwnerId)> SignUpOwnerAsync()
+    {
+        var client = CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+        const string password = "Str0ng!Passw0rd";
+        var auth = await (await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = $"owner-{Guid.NewGuid():N}@example.test", password, confirmPassword = password,
+            firstName = "Pat", lastName = "Owner", gdprConsent = true,
+        })).Content.ReadFromJsonAsync<JsonElement>();
+
+        var accessToken = auth.GetProperty("accessToken").GetString()!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        // The owner id is a claim in the token (not something the client chooses).
+        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(accessToken);
+        return (client, int.Parse(token.GetClaim("petOwnerId").Value));
+    }
+
+    /// <summary>Runs <paramref name="seed"/> against the test database and saves.</summary>
+    public void Seed(Action<OlaVetDbContext> seed)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<OlaVetDbContext>();
+        seed(db);
+        db.SaveChanges();
     }
 }

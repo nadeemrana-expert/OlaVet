@@ -5,6 +5,7 @@
 // =============================================
 
 using Microsoft.EntityFrameworkCore;
+using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
@@ -22,12 +23,45 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     {
         return await _dbSet
             .Include(a => a.Pet)
-                .ThenInclude(p => p.PetOwner)
+            .Include(a => a.PetOwner)
             .Include(a => a.Vet)
             .Include(a => a.VetPayment)
             .Include(a => a.VetReview)
             .FirstOrDefaultAsync(a => a.VetAppointmentId == appointmentId);
     }
+
+    public async Task<PagedResult<VetAppointment>> GetPagedAsync(VetAppointmentFilter filter, int page, int pageSize,
+        bool newestFirst, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = Filter(filter);
+        var total = await query.CountAsync(cancellationToken);
+        var ordered = newestFirst
+            ? query.OrderByDescending(a => a.AppointmentDateTime).ThenByDescending(a => a.VetAppointmentId)
+            : query.OrderBy(a => a.AppointmentDateTime).ThenBy(a => a.VetAppointmentId);
+        var items = await WithDetails(ordered)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<VetAppointment>(items, total, page, pageSize);
+    }
+
+    public async Task<IReadOnlyList<VetAppointment>> ListAsync(VetAppointmentFilter filter, CancellationToken cancellationToken = default)
+    {
+        var ordered = Filter(filter).OrderBy(a => a.AppointmentDateTime).ThenBy(a => a.VetAppointmentId);
+        return await WithDetails(ordered).ToListAsync(cancellationToken);
+    }
+
+    public Task<bool> HasTreatedPetAsync(int vetId, int petId, CancellationToken cancellationToken = default) =>
+        _dbSet.AnyAsync(a => a.VetId == vetId && a.PetId == petId, cancellationToken);
+
+    private IQueryable<VetAppointment> Filter(VetAppointmentFilter f) => _dbSet.AsNoTracking().Apply(f);
+
+    private static IQueryable<VetAppointment> WithDetails(IQueryable<VetAppointment> query) =>
+        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Vet);
 
     public async Task<IEnumerable<VetAppointment>> GetByVetAndDateAsync(int vetId, DateTime date)
     {
@@ -89,50 +123,6 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
                           (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed));
 
         return !hasConflict;
-    }
-
-    public async Task<IEnumerable<DateTime>> GetAvailableTimeSlotsAsync(int vetId, DateTime date)
-    {
-        // Get vet's availability for this day
-        var dayOfWeek = date.DayOfWeek;
-
-        var availability = await _context.VetAvailabilities
-            .FirstOrDefaultAsync(a => a.VetId == vetId &&
-                                    a.DayOfWeek == dayOfWeek &&
-                                    a.IsAvailable);
-
-        if (availability == null)
-            return Enumerable.Empty<DateTime>();
-
-        // Get existing appointments for this day
-        var startOfDay = date.Date;
-        var endOfDay = startOfDay.AddDays(1);
-
-        var existingAppointments = await _dbSet
-            .Where(a => a.VetId == vetId &&
-                       a.AppointmentDateTime >= startOfDay &&
-                       a.AppointmentDateTime < endOfDay &&
-                       (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
-            .Select(a => a.AppointmentDateTime)
-            .ToListAsync();
-
-        // Generate time slots
-        var slots = new List<DateTime>();
-        var currentTime = startOfDay.Add(availability.StartTime.ToTimeSpan());
-        var endTime = startOfDay.Add(availability.EndTime.ToTimeSpan());
-
-        while (currentTime < endTime)
-        {
-            // Check if slot is not already booked
-            if (!existingAppointments.Contains(currentTime))
-            {
-                slots.Add(currentTime);
-            }
-
-            currentTime = currentTime.AddMinutes(availability.SlotDurationMinutes);
-        }
-
-        return slots;
     }
 
     public async Task<IEnumerable<VetAppointment>> GetRequiringFollowUpAsync()

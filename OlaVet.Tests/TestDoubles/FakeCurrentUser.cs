@@ -22,6 +22,9 @@ public sealed class FakeCurrentUser : ICurrentUser
     public static FakeCurrentUser LabTechnician(int? labId) => WithRole(new FakeCurrentUser { LabId = labId }, RoleNames.LabTechnician);
     public static FakeCurrentUser StoreManager(int? storeId) => WithRole(new FakeCurrentUser { StoreId = storeId }, RoleNames.StoreManager);
 
+    /// <summary>A user in a role whose account isn't linked to a profile (no owner/vet/lab/store id).</summary>
+    public static FakeCurrentUser Unlinked(string role) => WithRole(new FakeCurrentUser(), role);
+
     private static FakeCurrentUser WithRole(FakeCurrentUser user, string role)
     {
         user._roles.Add(role);

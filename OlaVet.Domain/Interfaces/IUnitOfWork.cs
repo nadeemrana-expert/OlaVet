@@ -3,6 +3,8 @@
 // Unit of Work pattern - manages transactions
 // =============================================
 
+using OlaVet.Domain.Entities;
+
 namespace OlaVet.Domain.Interfaces;
 
 /// <summary>
@@ -29,6 +31,7 @@ public interface IUnitOfWork : IDisposable
     IReviewRepository Reviews { get; }
     IUserRepository Users { get; }
     IRoleRepository Roles { get; }
+    IRepository<LabTest> LabTests { get; }
     
     // =============================================
     // TRANSACTION METHODS
@@ -40,18 +43,11 @@ public interface IUnitOfWork : IDisposable
     /// </summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     
+
     /// <summary>
-    /// Begin a new transaction
+    /// Runs <paramref name="work"/> (which may call SaveChangesAsync several times) in one database transaction.
+    /// It goes through EF Core's execution strategy, so on a transient failure the whole unit is retried, not
+    /// half of it. A single SaveChangesAsync is already atomic; use this only for multi-step work.
     /// </summary>
-    Task BeginTransactionAsync(CancellationToken cancellationToken = default);
-    
-    /// <summary>
-    /// Commit current transaction
-    /// </summary>
-    Task CommitTransactionAsync(CancellationToken cancellationToken = default);
-    
-    /// <summary>
-    /// Rollback current transaction
-    /// </summary>
-    Task RollbackTransactionAsync(CancellationToken cancellationToken = default);
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default);
 }

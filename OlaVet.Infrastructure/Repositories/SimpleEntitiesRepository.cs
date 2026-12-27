@@ -4,6 +4,7 @@
 // =============================================
 
 using Microsoft.EntityFrameworkCore;
+using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
@@ -84,6 +85,36 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
                 .ThenInclude(t => t.LabTest)
             .FirstOrDefaultAsync(a => a.LabAppointmentId == appointmentId);
     }
+
+    public async Task<PagedResult<LabAppointment>> GetPagedAsync(LabAppointmentFilter filter, int page, int pageSize,
+        bool newestFirst, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = Filter(filter);
+        var total = await query.CountAsync(cancellationToken);
+        var ordered = newestFirst
+            ? query.OrderByDescending(a => a.AppointmentDateTime).ThenByDescending(a => a.LabAppointmentId)
+            : query.OrderBy(a => a.AppointmentDateTime).ThenBy(a => a.LabAppointmentId);
+        var items = await WithSummary(ordered)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<LabAppointment>(items, total, page, pageSize);
+    }
+
+    public async Task<IReadOnlyList<LabAppointment>> ListAsync(LabAppointmentFilter filter, CancellationToken cancellationToken = default)
+    {
+        var ordered = Filter(filter).OrderBy(a => a.AppointmentDateTime).ThenBy(a => a.LabAppointmentId);
+        return await WithSummary(ordered).ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<LabAppointment> Filter(LabAppointmentFilter f) => _dbSet.AsNoTracking().Apply(f, _context);
+
+    private static IQueryable<LabAppointment> WithSummary(IQueryable<LabAppointment> query) =>
+        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Lab);
 
     public async Task<IEnumerable<LabAppointment>> GetByLabAndDateAsync(int labId, DateTime date)
     {

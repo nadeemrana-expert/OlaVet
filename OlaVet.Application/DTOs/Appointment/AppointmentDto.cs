@@ -1,125 +1,116 @@
 // =============================================
 // File: OlaVet.Application/DTOs/Appointment/AppointmentDto.cs
-// DTOs for Appointment operations
+// DTOs for vet and lab appointments. Instants are UTC (serialized with a trailing "Z").
 // =============================================
 
 using OlaVet.Domain.Enums;
+
 namespace OlaVet.Application.DTOs.Appointment;
 
-/// <summary>
-/// Vet appointment response DTO
-/// </summary>
+/// <summary>A vet appointment, flat so lists and the detail page read the same fields.</summary>
 public record VetAppointmentDto
 {
     public int VetAppointmentId { get; init; }
-    public int PetId { get; init; }
-    public string PetName { get; init; } = string.Empty;
-    public int VetId { get; init; }
-    public string VetName { get; init; } = string.Empty;
-    public DateTime AppointmentDate { get; init; }
+    public DateTime AppointmentDateTime { get; init; }
     public string AppointmentType { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
-    public decimal Fee { get; init; }
+    public string? Reason { get; init; }
     public string? Notes { get; init; }
-    public DateTime CreatedDate { get; init; }
-}
 
-/// <summary>
-/// Lab appointment response DTO
-/// </summary>
-public record LabAppointmentDto
-{
-    public int LabAppointmentId { get; init; }
     public int PetId { get; init; }
     public string PetName { get; init; } = string.Empty;
+    public int PetOwnerId { get; init; }
+    public string OwnerName { get; init; } = string.Empty;
+    public int VetId { get; init; }
+    public string VetName { get; init; } = string.Empty;
+
+    /// <summary>The vet's consultation fee.</summary>
+    public decimal Fee { get; init; }
+
+    public DateTime CreatedDate { get; init; }
+    public DateTime? CompletedDate { get; init; }
+}
+
+/// <summary>A lab appointment as listed (without its tests).</summary>
+public record LabAppointmentSummaryDto
+{
+    public int LabAppointmentId { get; init; }
+    public DateTime AppointmentDateTime { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string? Notes { get; init; }
+
+    public int PetId { get; init; }
+    public string PetName { get; init; } = string.Empty;
+    public int PetOwnerId { get; init; }
+    public string OwnerName { get; init; } = string.Empty;
     public int LabId { get; init; }
     public string LabName { get; init; } = string.Empty;
-    public DateTime AppointmentDate { get; init; }
-    public string Status { get; init; } = string.Empty;
-    public decimal TotalAmount { get; init; }
-    public string? Notes { get; init; }
-    public List<LabTestDto> Tests { get; init; } = new();
 }
 
-/// <summary>
-/// Lab test info
-/// </summary>
-public record LabTestDto
+/// <summary>A lab appointment with its tests.</summary>
+public record LabAppointmentDto : LabAppointmentSummaryDto
 {
+    public IReadOnlyList<LabAppointmentTestDto> Tests { get; init; } = [];
+    public decimal TotalFee { get; init; }
+    public DateTime CreatedDate { get; init; }
+    public DateTime? CompletedDate { get; init; }
+}
+
+public record LabAppointmentTestDto
+{
+    public int LabAppointmentTestId { get; init; }
     public int LabTestId { get; init; }
     public string TestName { get; init; } = string.Empty;
-    public decimal TestPrice { get; init; }
-    public string? Result { get; init; }
+
+    /// <summary>The fee when booked, after the lab's discount.</summary>
+    public decimal Fee { get; init; }
+
+    public string? TestResult { get; init; }
+    public DateTime? ResultDate { get; init; }
 }
 
-/// <summary>
-/// Request for creating vet appointment
-/// </summary>
-public record CreateVetAppointmentDto
-{
-    public int PetId { get; init; }
-    public int VetId { get; init; }
-    public DateTime AppointmentDate { get; init; }
-    public AppointmentType AppointmentType { get; init; } = AppointmentType.Clinic;
-    public string? Notes { get; init; }
-}
-
-/// <summary>
-/// Request for creating lab appointment
-/// </summary>
-public record CreateLabAppointmentDto
-{
-    public int PetId { get; init; }
-    public int LabId { get; init; }
-    public DateTime AppointmentDate { get; init; }
-    public List<int> TestIds { get; init; } = new();
-    public string? Notes { get; init; }
-}
-
-/// <summary>
-/// Request for updating appointment status
-/// </summary>
-public record UpdateAppointmentStatusDto
-{
-    public AppointmentStatus Status { get; init; }
-    public string? Notes { get; init; }
-}
-
-/// <summary>
-/// Available time slot
-/// </summary>
+/// <summary>One bookable slot of a vet's day.</summary>
 public record TimeSlotDto
 {
     public DateTime StartTime { get; init; }
     public DateTime EndTime { get; init; }
+
+    /// <summary>False when the slot is already booked or has passed.</summary>
     public bool IsAvailable { get; init; }
 }
 
-/// <summary>
-/// Request for searching appointments
-/// </summary>
-public record SearchAppointmentsDto
+/// <summary>POST /appointments/vet</summary>
+public record CreateVetAppointmentDto
 {
-    public int? PetId { get; init; }
-    public int? VetId { get; init; }
-    public int? LabId { get; init; }
-    public int? OwnerId { get; init; }
-    public DateTime? FromDate { get; init; }
-    public DateTime? ToDate { get; init; }
-    public AppointmentStatus? Status { get; init; }
-    public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 10;
+    public int PetId { get; init; }
+    public int PetOwnerId { get; init; }
+    public int VetId { get; init; }
+    public AppointmentType AppointmentType { get; init; } = AppointmentType.Clinic;
+
+    /// <summary>An ISO-8601 instant with an offset (e.g. "2026-01-05T05:00:00Z"); must start one of the vet's slots.</summary>
+    public DateTimeOffset AppointmentDateTime { get; init; }
+
+    public string? Reason { get; init; }
+    public string? Notes { get; init; }
 }
 
-/// <summary>
-/// Appointment summary
-/// </summary>
-public record AppointmentSummaryDto
+/// <summary>POST /appointments/lab</summary>
+public record CreateLabAppointmentDto
 {
-    public int AppointmentId { get; init; }
-    public DateTime AppointmentDate { get; init; }
-    public string AppointmentType { get; init; } = string.Empty;
-    public string Status { get; init; } = string.Empty;
-    public string? VetName { get; init; }
-    public decimal? Fee { get; init; }
+    public int PetId { get; init; }
+    public int PetOwnerId { get; init; }
+    public int LabId { get; init; }
+
+    /// <summary>An ISO-8601 instant with an offset.</summary>
+    public DateTimeOffset AppointmentDateTime { get; init; }
+
+    public string? Notes { get; init; }
+    public List<int> TestIds { get; init; } = [];
+}
+
+/// <summary>Changing an appointment's status (the status endpoints arrive with the appointment workflow).</summary>
+public record UpdateAppointmentStatusDto
+{
+    public AppointmentStatus Status { get; init; }
+    public string? Notes { get; init; }
 }
