@@ -8,6 +8,8 @@ import {
   VetDetails,
   CreateVetRequest,
   UpdateVetRequest,
+  ReplaceAvailabilityRequest,
+  Availability,
   PagedResult,
 } from '../models';
 import { Review, RatingDistribution } from '../models';
@@ -68,6 +70,11 @@ export class VetService {
 
   update(id: number, vet: UpdateVetRequest): Observable<Vet> {
     return this.http.put<Vet>(`${this.apiUrl}/${id}`, vet);
+  }
+
+  /** Replaces the vet's weekly hours; returns the new timetable. */
+  replaceAvailability(id: number, request: ReplaceAvailabilityRequest): Observable<Availability[]> {
+    return this.http.put<Availability[]>(`${this.apiUrl}/${id}/availability`, request);
   }
 
   delete(id: number): Observable<void> {

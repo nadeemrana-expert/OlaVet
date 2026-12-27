@@ -13,7 +13,8 @@ export interface PetOwner {
   /** Derived by the API from dateOfBirth. */
   age?: number;
   gender?: string;
-  wallet: number;
+  /** Null in the owner list and search unless you are an admin. */
+  wallet?: number | null;
   isActive: boolean;
   createdDate: string;
 }

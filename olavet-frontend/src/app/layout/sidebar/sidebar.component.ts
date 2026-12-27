@@ -41,7 +41,7 @@ export class SidebarComponent {
       label: 'Veterinarians',
       icon: '👨‍⚕️',
       route: '/vets',
-      roles: [RoleNames.Admin, RoleNames.PetOwner],
+      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.Vet],
     },
     {
       label: 'Pet Owners',
@@ -59,6 +59,12 @@ export class SidebarComponent {
       label: 'Pharmacy',
       icon: '💊',
       route: '/stores',
+      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager],
+    },
+    {
+      label: 'Orders',
+      icon: '🧾',
+      route: '/orders',
       roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager],
     },
     {
