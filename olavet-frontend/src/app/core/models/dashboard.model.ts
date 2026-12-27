@@ -1,5 +1,6 @@
 // =============================================
-// Dashboard models — maps to DashboardController responses
+// Dashboard models — mirror OlaVet.Application.DTOs.Dashboard.
+// "Today", "this week" (last 7 days) and "this month" (last 30 days) are the clinic's local days.
 // =============================================
 
 export interface DashboardStats {
@@ -28,22 +29,19 @@ export interface DashboardStats {
   pendingOrders?: number;
 }
 
+export interface AppointmentCounts {
+  today: number;
+  thisWeek: number;
+  thisMonth: number;
+  completed: number;
+  /** Pending or confirmed. */
+  scheduled: number;
+  cancelled: number;
+}
+
 export interface AppointmentStats {
-  vetAppointments: {
-    today: number;
-    thisWeek: number;
-    thisMonth: number;
-    completed: number;
-    scheduled: number;
-    cancelled: number;
-  };
-  labAppointments: {
-    today: number;
-    thisWeek: number;
-    thisMonth: number;
-    completed: number;
-    scheduled: number;
-  };
+  vetAppointments: AppointmentCounts;
+  labAppointments: AppointmentCounts;
 }
 
 export interface TopPerformers {
@@ -57,13 +55,22 @@ export interface SpeciesDistribution {
   count: number;
 }
 
-export interface RevenueTrend {
-  vetRevenue: { date: string; amount: number }[];
-  labRevenue: { date: string; amount: number }[];
-  storeRevenue: { date: string; amount: number }[];
+/** Revenue of one local day (yyyy-MM-dd); the trend has every day of the range, oldest first. */
+export interface RevenueDay {
+  date: string;
+  vetRevenue: number;
+  labRevenue: number;
+  storeRevenue: number;
+  totalRevenue: number;
 }
 
 export interface PaymentStats {
+  /** Local dates, yyyy-MM-dd, both inclusive. */
   period: { startDate: string; endDate: string };
-  statistics: Record<string, unknown>;
+  totalRevenue: number;
+  vetRevenue: number;
+  labRevenue: number;
+  storeRevenue: number;
+  totalTransactions: number;
+  averageTransactionAmount: number;
 }

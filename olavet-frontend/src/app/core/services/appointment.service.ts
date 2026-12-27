@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   VetAppointment,
   LabAppointment,
+  LabAppointmentSummary,
   CreateVetAppointmentRequest,
   CreateLabAppointmentRequest,
   TimeSlot,
@@ -32,6 +33,7 @@ export class AppointmentService {
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/owner/${ownerId}`);
   }
 
+  /** @param date the clinic's local date, yyyy-MM-dd */
   getVetSchedule(vetId: number, date: string): Observable<VetAppointment[]> {
     const params = new HttpParams().set('vetId', vetId).set('date', date);
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/schedule`, { params });
@@ -46,6 +48,7 @@ export class AppointmentService {
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/pet/${petId}/history`);
   }
 
+  /** @param date the clinic's local date, yyyy-MM-dd */
   getAvailableSlots(vetId: number, date: string): Observable<TimeSlot[]> {
     const params = new HttpParams().set('vetId', vetId).set('date', date);
     return this.http.get<TimeSlot[]>(`${this.apiUrl}/vet/available-slots`, { params });
@@ -57,22 +60,22 @@ export class AppointmentService {
 
   // ── Lab Appointments ─────────────────────────
 
-  getLabAppointments(page = 1, pageSize = 10): Observable<PagedResult<LabAppointment>> {
+  getLabAppointments(page = 1, pageSize = 10): Observable<PagedResult<LabAppointmentSummary>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<LabAppointment>>(`${this.apiUrl}/lab`, { params });
+    return this.http.get<PagedResult<LabAppointmentSummary>>(`${this.apiUrl}/lab`, { params });
   }
 
   getLabAppointment(id: number): Observable<LabAppointment> {
     return this.http.get<LabAppointment>(`${this.apiUrl}/lab/${id}`);
   }
 
-  getLabAppointmentsByOwner(ownerId: number): Observable<LabAppointment[]> {
-    return this.http.get<LabAppointment[]>(`${this.apiUrl}/lab/owner/${ownerId}`);
+  getLabAppointmentsByOwner(ownerId: number): Observable<LabAppointmentSummary[]> {
+    return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/owner/${ownerId}`);
   }
 
-  getUpcomingLabAppointments(days = 7): Observable<LabAppointment[]> {
+  getUpcomingLabAppointments(days = 7): Observable<LabAppointmentSummary[]> {
     const params = new HttpParams().set('days', days);
-    return this.http.get<LabAppointment[]>(`${this.apiUrl}/lab/upcoming`, { params });
+    return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/upcoming`, { params });
   }
 
   createLabAppointment(request: CreateLabAppointmentRequest): Observable<LabAppointment> {

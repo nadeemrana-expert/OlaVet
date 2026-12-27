@@ -57,22 +57,5 @@ public class PetEndpointsTests : IClassFixture<AuthApiFactory>
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    /// <summary>Registers a new pet owner and returns a client carrying their access token, plus their owner id.</summary>
-    private async Task<(HttpClient Client, int PetOwnerId)> SignUp()
-    {
-        var client = _factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
-        const string password = "Str0ng!Passw0rd";
-        var auth = await (await client.PostAsJsonAsync("/api/auth/register", new
-        {
-            email = $"owner-{Guid.NewGuid():N}@example.test", password, confirmPassword = password,
-            firstName = "Pat", lastName = "Owner", gdprConsent = true,
-        })).Content.ReadFromJsonAsync<JsonElement>();
-
-        var accessToken = auth.GetProperty("accessToken").GetString()!;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        // The owner id is a claim in the token (not something the client chooses).
-        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(accessToken);
-        return (client, int.Parse(token.GetClaim("petOwnerId").Value));
-    }
+    private Task<(HttpClient Client, int PetOwnerId)> SignUp() => _factory.SignUpOwnerAsync();
 }

@@ -5,7 +5,6 @@
 
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
-using OlaVet.Application.Mappings;
 using OlaVet.Application.Services.Implementations;
 using OlaVet.Application.Services.Interfaces;
 
@@ -21,9 +20,6 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Register AutoMapper - scan for all profiles in this assembly
-        services.AddAutoMapper(cfg => cfg.AddProfile<MappingProfile>());
-        
         // Register FluentValidation validators
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         
@@ -31,10 +27,12 @@ public static class DependencyInjection
         services.AddScoped<IPetOwnerService, PetOwnerService>();
         services.AddScoped<IVetService, VetService>();
         services.AddScoped<IPetService, PetService>();
-        services.AddScoped<IAppointmentService, AppointmentService>();
+        services.AddScoped<IVetAppointmentService, VetAppointmentService>();
+        services.AddScoped<ILabAppointmentService, LabAppointmentService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IStoreService, StoreService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         
         // Register Auth Services
         services.AddScoped<IAuthService, AuthService>();

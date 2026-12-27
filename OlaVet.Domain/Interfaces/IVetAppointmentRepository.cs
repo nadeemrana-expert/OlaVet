@@ -5,6 +5,7 @@
 
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Interfaces;
 
 public interface IVetAppointmentRepository : IRepository<VetAppointment>
@@ -13,6 +14,16 @@ public interface IVetAppointmentRepository : IRepository<VetAppointment>
     /// Get appointment with all related data (pet, owner, vet)
     /// </summary>
     Task<VetAppointment?> GetWithDetailsAsync(int appointmentId);
+
+    /// <summary>A page of appointments matching the filter, with pet, owner and vet.</summary>
+    Task<PagedResult<VetAppointment>> GetPagedAsync(VetAppointmentFilter filter, int page, int pageSize, bool newestFirst,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>All appointments matching the filter (soonest first), with pet, owner and vet.</summary>
+    Task<IReadOnlyList<VetAppointment>> ListAsync(VetAppointmentFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the vet has had any appointment with this pet (i.e. it's their patient).</summary>
+    Task<bool> HasTreatedPetAsync(int vetId, int petId, CancellationToken cancellationToken = default);
     
     /// <summary>
     /// Get appointments for a specific vet on a date
@@ -39,10 +50,6 @@ public interface IVetAppointmentRepository : IRepository<VetAppointment>
     /// </summary>
     Task<bool> IsTimeSlotAvailableAsync(int vetId, DateTime dateTime);
     
-    /// <summary>
-    /// Get available time slots for vet on date
-    /// </summary>
-    Task<IEnumerable<DateTime>> GetAvailableTimeSlotsAsync(int vetId, DateTime date);
     
     /// <summary>
     /// Get appointments requiring follow-up

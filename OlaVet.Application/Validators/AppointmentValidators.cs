@@ -1,6 +1,7 @@
 // =============================================
 // File: OlaVet.Application/Validators/AppointmentValidators.cs
-// FluentValidation validators for Appointment DTOs
+// FluentValidation validators for Appointment DTOs. Shape only: "is it in the future, inside the vet's hours,
+// is the pet yours" need the clock and the database, so the services check those.
 // =============================================
 
 using FluentValidation;
@@ -15,15 +16,20 @@ public class CreateVetAppointmentValidator : AbstractValidator<CreateVetAppointm
         RuleFor(x => x.PetId)
             .GreaterThan(0).WithMessage("Pet is required");
 
+        RuleFor(x => x.PetOwnerId)
+            .GreaterThan(0).WithMessage("Owner is required");
+
         RuleFor(x => x.VetId)
             .GreaterThan(0).WithMessage("Vet is required");
 
-        RuleFor(x => x.AppointmentDate)
-            .GreaterThan(DateTime.UtcNow.AddMinutes(-5))
-            .WithMessage("Appointment date must be in the future");
+        RuleFor(x => x.AppointmentDateTime)
+            .NotEqual(default(DateTimeOffset)).WithMessage("Appointment time is required");
 
         RuleFor(x => x.AppointmentType)
             .IsInEnum().WithMessage("Appointment type must be Clinic or Video");
+
+        RuleFor(x => x.Reason)
+            .MaximumLength(500).WithMessage("Reason cannot exceed 500 characters");
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
@@ -37,17 +43,20 @@ public class CreateLabAppointmentValidator : AbstractValidator<CreateLabAppointm
         RuleFor(x => x.PetId)
             .GreaterThan(0).WithMessage("Pet is required");
 
+        RuleFor(x => x.PetOwnerId)
+            .GreaterThan(0).WithMessage("Owner is required");
+
         RuleFor(x => x.LabId)
             .GreaterThan(0).WithMessage("Lab is required");
 
-        RuleFor(x => x.AppointmentDate)
-            .GreaterThan(DateTime.UtcNow.AddMinutes(-5))
-            .WithMessage("Appointment date must be in the future");
+        RuleFor(x => x.AppointmentDateTime)
+            .NotEqual(default(DateTimeOffset)).WithMessage("Appointment time is required");
 
         RuleFor(x => x.TestIds)
             .NotEmpty().WithMessage("At least one test is required")
-            .Must(ids => ids.All(id => id > 0))
-            .WithMessage("Invalid test ID");
+            .Must(ids => ids.Count <= 20).WithMessage("No more than 20 tests per appointment")
+            .Must(ids => ids.All(id => id > 0)).WithMessage("Invalid test ID")
+            .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("A test is listed twice");
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
@@ -63,21 +72,5 @@ public class UpdateAppointmentStatusValidator : AbstractValidator<UpdateAppointm
 
         RuleFor(x => x.Notes)
             .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
-    }
-}
-
-public class SearchAppointmentsValidator : AbstractValidator<SearchAppointmentsDto>
-{
-    public SearchAppointmentsValidator()
-    {
-        RuleFor(x => x.Page)
-            .GreaterThan(0).WithMessage("Page must be greater than 0");
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100).WithMessage("Page size must be between 1 and 100");
-
-        RuleFor(x => x)
-            .Must(x => !x.FromDate.HasValue || !x.ToDate.HasValue || x.FromDate <= x.ToDate)
-            .WithMessage("From date must be before or equal to To date");
     }
 }

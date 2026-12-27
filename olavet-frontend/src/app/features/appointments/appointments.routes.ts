@@ -16,7 +16,16 @@ export const appointmentsRoutes: Routes = [
       ),
   },
   {
+    path: 'lab/:id',
+    data: { kind: 'lab' },
+    loadComponent: () =>
+      import('./appointment-detail/appointment-detail.component').then(
+        (m) => m.AppointmentDetailComponent
+      ),
+  },
+  {
     path: ':id',
+    data: { kind: 'vet' },
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
         (m) => m.AppointmentDetailComponent

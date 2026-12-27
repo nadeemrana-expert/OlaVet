@@ -3,7 +3,8 @@
 // Unit of Work - coordinates all repositories and transactions
 // =============================================
 
-using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
@@ -15,7 +16,6 @@ namespace OlaVet.Infrastructure.Repositories;
 public class UnitOfWork : IUnitOfWork
 {
     private readonly OlaVetDbContext _context;
-    private IDbContextTransaction? _transaction;
     
     // =============================================
     // LAZY INITIALIZATION OF REPOSITORIES
@@ -36,6 +36,7 @@ public class UnitOfWork : IUnitOfWork
     private IReviewRepository? _reviews;
     private IUserRepository? _users;
     private IRoleRepository? _roles;
+    private IRepository<LabTest>? _labTests;
     
     public UnitOfWork(OlaVetDbContext context)
     {
@@ -88,102 +89,53 @@ public class UnitOfWork : IUnitOfWork
     
     public IRoleRepository Roles => 
         _roles ??= new RoleRepository(_context);
+
+    public IRepository<LabTest> LabTests =>
+        _labTests ??= new Repository<LabTest>(_context);
     
     // =============================================
     // TRANSACTION METHODS
     // =============================================
     
     /// <summary>
-    /// Save all changes to database
-    /// This is the ONLY place where SaveChanges should be called
+    /// Save all changes to the database. Exceptions are not wrapped: the API maps
+    /// DbUpdateException (unique / foreign-key violations) and concurrency conflicts to 409.
     /// </summary>
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await _context.SaveChangesAsync(cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            // Log exception here (add logging in production)
-            throw new Exception("Error saving changes to database", ex);
-        }
-    }
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        _context.SaveChangesAsync(cancellationToken);
     
     /// <summary>
-    /// Begin a new transaction
+    /// Runs multi-step work in one database transaction. The work goes through EF Core's execution
+    /// strategy, so the whole unit (not single statements) is retried on a transient failure; the
+    /// work must therefore be safe to run again (re-read what it needs inside the delegate).
+    /// Providers without transactions (the in-memory test database) just run the work.
     /// </summary>
-    public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
+    public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default)
     {
-        if (_transaction != null)
+        ArgumentNullException.ThrowIfNull(work);
+
+        if (!_context.Database.IsRelational())
         {
-            throw new InvalidOperationException("Transaction already started");
+            await work(cancellationToken);
+            return;
         }
-        
-        _transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async ct =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+            await work(ct);
+            await _context.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }, cancellationToken);
     }
-    
-    /// <summary>
-    /// Commit current transaction
-    /// </summary>
-    public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
-    {
-        if (_transaction == null)
-        {
-            throw new InvalidOperationException("No transaction to commit");
-        }
-        
-        try
-        {
-            await _context.SaveChangesAsync(cancellationToken);
-            await _transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await RollbackTransactionAsync(cancellationToken);
-            throw;
-        }
-        finally
-        {
-            if (_transaction != null)
-            {
-                await _transaction.DisposeAsync();
-                _transaction = null;
-            }
-        }
-    }
-    
-    /// <summary>
-    /// Rollback current transaction
-    /// </summary>
-    public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
-    {
-        if (_transaction == null)
-        {
-            throw new InvalidOperationException("No transaction to rollback");
-        }
-        
-        try
-        {
-            await _transaction.RollbackAsync(cancellationToken);
-        }
-        finally
-        {
-            if (_transaction != null)
-            {
-                await _transaction.DisposeAsync();
-                _transaction = null;
-            }
-        }
-    }
-    
+
     // =============================================
     // DISPOSE PATTERN
     // =============================================
     
     public void Dispose()
     {
-        _transaction?.Dispose();
         _context.Dispose();
     }
 }

@@ -4,48 +4,58 @@ export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancell
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
 
 // =============================================
-// Appointment models — maps to OlaVet.Application.DTOs.Appointment
+// Appointment models — mirror OlaVet.Application.DTOs.Appointment.
+// Instants (appointmentDateTime, createdDate, ...) are ISO-8601 UTC strings ending in "Z".
 // =============================================
 
 export interface VetAppointment {
   vetAppointmentId: number;
+  appointmentDateTime: string;
+  appointmentType: AppointmentType;
+  status: AppointmentStatus;
+  reason?: string | null;
+  notes?: string | null;
   petId: number;
   petName: string;
+  petOwnerId: number;
+  ownerName: string;
   vetId: number;
   vetName: string;
-  appointmentDateTime: string;
-  appointmentType: string;
-  status: string;
-  reason?: string;
-  notes?: string;
+  /** The vet's consultation fee. */
   fee: number;
   createdDate: string;
-  pet?: { petId: number; name: string; species: string };
-  owner?: { petOwnerId: number; ownerName: string };
-  vet?: { vetId: number; vetName: string; fee: number };
+  completedDate?: string | null;
 }
 
-export interface LabAppointment {
+/** A lab appointment as listed (without its tests). */
+export interface LabAppointmentSummary {
   labAppointmentId: number;
+  appointmentDateTime: string;
+  status: AppointmentStatus;
+  notes?: string | null;
   petId: number;
   petName: string;
+  petOwnerId: number;
+  ownerName: string;
   labId: number;
   labName: string;
-  appointmentDateTime: string;
-  status: string;
-  totalAmount: number;
-  notes?: string;
-  tests: LabTest[];
-  pet?: { petId: number; name: string };
-  owner?: { petOwnerId: number; ownerName: string };
-  lab?: { labId: number; labName: string };
 }
 
-export interface LabTest {
+export interface LabAppointment extends LabAppointmentSummary {
+  tests: LabAppointmentTest[];
+  totalFee: number;
+  createdDate: string;
+  completedDate?: string | null;
+}
+
+export interface LabAppointmentTest {
+  labAppointmentTestId: number;
   labTestId: number;
   testName: string;
-  testPrice: number;
-  result?: string;
+  /** The fee when booked, after the lab's discount. */
+  fee: number;
+  testResult?: string | null;
+  resultDate?: string | null;
 }
 
 export interface CreateVetAppointmentRequest {
@@ -53,7 +63,7 @@ export interface CreateVetAppointmentRequest {
   petOwnerId: number;
   vetId: number;
   appointmentType: AppointmentType;
-  /** ISO-8601 instant with offset, e.g. 2026-01-05T05:00:00.000Z */
+  /** ISO-8601 instant with offset, e.g. 2026-01-05T05:00:00.000Z; must start one of the vet's slots. */
   appointmentDateTime: string;
   reason?: string;
   notes?: string;
@@ -65,28 +75,12 @@ export interface CreateLabAppointmentRequest {
   labId: number;
   appointmentDateTime: string;
   notes?: string;
-  testIds?: number[];
+  testIds: number[];
 }
 
-export interface UpdateAppointmentStatusRequest {
-  statusId: number;
-  notes?: string;
-}
-
+/** One slot of a vet's day (UTC instants). */
 export interface TimeSlot {
   startTime: string;
   endTime: string;
   isAvailable: boolean;
-}
-
-export interface SearchAppointmentsParams {
-  petId?: number;
-  vetId?: number;
-  labId?: number;
-  ownerId?: number;
-  fromDate?: string;
-  toDate?: string;
-  statusId?: number;
-  page?: number;
-  pageSize?: number;
 }

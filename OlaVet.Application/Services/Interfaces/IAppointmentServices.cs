@@ -1,0 +1,56 @@
+using OlaVet.Application.Common;
+using OlaVet.Application.DTOs.Appointment;
+using OlaVet.Domain.Common;
+
+namespace OlaVet.Application.Services.Interfaces;
+
+/// <summary>
+/// Vet appointments. Pet owners see their own, vets the ones booked with them, admins all of them;
+/// other roles see none. Dates without a time ("schedule for 5 January") are the clinic's local dates.
+/// </summary>
+public interface IVetAppointmentService
+{
+    /// <summary>Newest first.</summary>
+    Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<VetAppointmentDto>> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<VetAppointmentDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
+
+    /// <summary>A vet's appointments on a local date (the vet themselves or an admin).</summary>
+    Task<Result<IReadOnlyList<VetAppointmentDto>>> GetScheduleAsync(int vetId, DateOnly date, CancellationToken ct = default);
+
+    /// <summary>Pending and confirmed appointments in the next <paramref name="days"/> days, soonest first.</summary>
+    Task<Result<IReadOnlyList<VetAppointmentDto>>> GetUpcomingAsync(int days, CancellationToken ct = default);
+
+    /// <summary>Every vet appointment of a pet, newest first (its owner, a vet who treats it, or an admin).</summary>
+    Task<Result<IReadOnlyList<VetAppointmentDto>>> GetPetHistoryAsync(int petId, CancellationToken ct = default);
+
+    /// <summary>The vet's slots on a local date, each marked free or not. Shows no patient data.</summary>
+    Task<Result<IReadOnlyList<TimeSlotDto>>> GetAvailableSlotsAsync(int vetId, DateOnly date, CancellationToken ct = default);
+
+    /// <summary>
+    /// Books a pending appointment: the pet must be the owner's, the vet active, and the time a free,
+    /// future slot of the vet's hours.
+    /// </summary>
+    Task<Result<VetAppointmentDto>> CreateAsync(CreateVetAppointmentDto dto, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Lab appointments. Pet owners see their own, lab technicians their lab's, vets those of pets they treat,
+/// admins all of them.
+/// </summary>
+public interface ILabAppointmentService
+{
+    /// <summary>Newest first.</summary>
+    Task<Result<PagedResult<LabAppointmentSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<LabAppointmentDto>> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<LabAppointmentSummaryDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
+
+    /// <summary>Pending and confirmed appointments in the next <paramref name="days"/> days, soonest first.</summary>
+    Task<Result<IReadOnlyList<LabAppointmentSummaryDto>>> GetUpcomingAsync(int days, CancellationToken ct = default);
+
+    /// <summary>
+    /// Books a pending appointment with its tests; each test's fee is the list price less the lab's discount,
+    /// fixed at booking time.
+    /// </summary>
+    Task<Result<LabAppointmentDto>> CreateAsync(CreateLabAppointmentDto dto, CancellationToken ct = default);
+}

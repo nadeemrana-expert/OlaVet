@@ -6,9 +6,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OlaVet.Application.Queries;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
+using OlaVet.Infrastructure.Queries;
 using OlaVet.Infrastructure.Repositories;
 using OlaVet.Infrastructure.Security;
 
@@ -74,6 +76,9 @@ public static class DependencyInjection
         // Individual repositories (if needed outside UoW)
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
+
+        // Read-only queries
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
 
         // Security services
         services.AddSingleton<IPasswordHasher, PasswordHasher>();

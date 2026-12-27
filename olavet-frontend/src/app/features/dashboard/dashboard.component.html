@@ -129,21 +129,25 @@
         <div class="payment-grid">
           <div class="payment-item">
             <span class="payment-label">Total Revenue</span>
-            <span class="payment-value">\${{ $any(paymentStats).totalRevenue | number:'1.2-2' }}</span>
+            <span class="payment-value">{{ paymentStats.totalRevenue | currency }}</span>
           </div>
           <div class="payment-item">
-            <span class="payment-label">Pending</span>
-            <span class="payment-value warning">\${{ $any(paymentStats).pendingPayments | number:'1.2-2' }}</span>
+            <span class="payment-label">Vet Visits</span>
+            <span class="payment-value">{{ paymentStats.vetRevenue | currency }}</span>
           </div>
           <div class="payment-item">
-            <span class="payment-label">Completed</span>
-            <span class="payment-value success">\${{ $any(paymentStats).completedPayments | number:'1.2-2' }}</span>
+            <span class="payment-label">Lab Tests</span>
+            <span class="payment-value">{{ paymentStats.labRevenue | currency }}</span>
           </div>
           <div class="payment-item">
-            <span class="payment-label">Refunded</span>
-            <span class="payment-value danger">\${{ $any(paymentStats).refundedPayments | number:'1.2-2' }}</span>
+            <span class="payment-label">Pharmacy</span>
+            <span class="payment-value">{{ paymentStats.storeRevenue | currency }}</span>
           </div>
         </div>
+        <p class="payment-note">
+          {{ paymentStats.totalTransactions }} payments, {{ paymentStats.period.startDate | date:'mediumDate' }} –
+          {{ paymentStats.period.endDate | date:'mediumDate' }}
+        </p>
       </div>
     }
 
@@ -173,7 +177,7 @@
         <a routerLink="/reviews" class="view-all">View All →</a>
       </div>
       <div class="reviews-list">
-        @for (review of recentReviews; track review.reviewId) {
+        @for (review of recentReviews; track review.reviewType + '-' + review.reviewId) {
           <div class="review-row">
             <div class="review-rating">
               @for (star of [1,2,3,4,5]; track star) {

@@ -5,6 +5,7 @@
 
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Interfaces;
 
 /// <summary>
@@ -16,6 +17,13 @@ public interface ILabAppointmentRepository : IRepository<LabAppointment>
     /// Get lab appointment with all details
     /// </summary>
     Task<LabAppointment?> GetWithDetailsAsync(int appointmentId);
+
+    /// <summary>A page of appointments matching the filter, with pet, owner and lab.</summary>
+    Task<PagedResult<LabAppointment>> GetPagedAsync(LabAppointmentFilter filter, int page, int pageSize, bool newestFirst,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>All appointments matching the filter (soonest first), with pet, owner and lab.</summary>
+    Task<IReadOnlyList<LabAppointment>> ListAsync(LabAppointmentFilter filter, CancellationToken cancellationToken = default);
     
     /// <summary>
     /// Get lab appointments for a specific lab on a date
