@@ -105,11 +105,11 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
 
     public async Task<IReadOnlyList<PaymentEntry>> GetPaymentsAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
     {
-        var vet = await context.VetPayments.Where(p => p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
+        var vet = await context.VetPayments.Where(p => p.RefundedAt == null && p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
             .Select(p => new PaymentEntry(PaymentKind.Vet, p.PaymentDateTime, p.Amount)).ToListAsync(ct);
-        var lab = await context.LabPayments.Where(p => p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
+        var lab = await context.LabPayments.Where(p => p.RefundedAt == null && p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
             .Select(p => new PaymentEntry(PaymentKind.Lab, p.PaymentDateTime, p.Amount)).ToListAsync(ct);
-        var store = await context.StorePayments.Where(p => p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
+        var store = await context.StorePayments.Where(p => p.RefundedAt == null && p.PaymentDateTime >= fromUtc && p.PaymentDateTime < toUtc)
             .Select(p => new PaymentEntry(PaymentKind.Store, p.PaymentDateTime, p.Amount)).ToListAsync(ct);
         return [.. vet, .. lab, .. store];
     }

@@ -37,6 +37,7 @@ public class UnitOfWork : IUnitOfWork
     private IUserRepository? _users;
     private IRoleRepository? _roles;
     private IRepository<LabTest>? _labTests;
+    private IRepository<WalletTransaction>? _walletTransactions;
     
     public UnitOfWork(OlaVetDbContext context)
     {
@@ -92,6 +93,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IRepository<LabTest> LabTests =>
         _labTests ??= new Repository<LabTest>(_context);
+
+    public IRepository<WalletTransaction> WalletTransactions =>
+        _walletTransactions ??= new Repository<WalletTransaction>(_context);
     
     // =============================================
     // TRANSACTION METHODS

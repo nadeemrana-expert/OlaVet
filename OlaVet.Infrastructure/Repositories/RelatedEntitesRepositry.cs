@@ -278,7 +278,7 @@ public class PaymentRepository : IPaymentRepository
     
     public async Task<decimal> GetVetRevenueAsync(int vetId, DateTime startDate, DateTime endDate)
     {
-        return await _context.VetPayments
+        return await _context.VetPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.VetId == vetId && 
                        p.PaymentDateTime >= startDate && 
                        p.PaymentDateTime <= endDate)
@@ -315,7 +315,7 @@ public class PaymentRepository : IPaymentRepository
     
     public async Task<decimal> GetLabRevenueAsync(int labId, DateTime startDate, DateTime endDate)
     {
-        return await _context.LabPayments
+        return await _context.LabPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.LabId == labId && 
                        p.PaymentDateTime >= startDate && 
                        p.PaymentDateTime <= endDate)
@@ -352,7 +352,7 @@ public class PaymentRepository : IPaymentRepository
     
     public async Task<decimal> GetStoreRevenueAsync(int storeId, DateTime startDate, DateTime endDate)
     {
-        return await _context.StorePayments
+        return await _context.StorePayments.Where(p => p.RefundedAt == null)
             .Where(p => p.StoreId == storeId && 
                        p.PaymentDateTime >= startDate && 
                        p.PaymentDateTime <= endDate)
@@ -362,19 +362,19 @@ public class PaymentRepository : IPaymentRepository
     public async Task<OwnerPaymentSummary> GetOwnerPaymentSummaryAsync(int ownerId)
     {
         // Use server-side aggregation instead of loading all records to memory
-        var vetSummary = await _context.VetPayments
+        var vetSummary = await _context.VetPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PetOwnerId == ownerId)
             .GroupBy(p => 1)
             .Select(g => new { Total = g.Sum(p => p.Amount), Count = g.Count() })
             .FirstOrDefaultAsync();
             
-        var labSummary = await _context.LabPayments
+        var labSummary = await _context.LabPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PetOwnerId == ownerId)
             .GroupBy(p => 1)
             .Select(g => new { Total = g.Sum(p => p.Amount), Count = g.Count() })
             .FirstOrDefaultAsync();
             
-        var storeSummary = await _context.StorePayments
+        var storeSummary = await _context.StorePayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PetOwnerId == ownerId)
             .GroupBy(p => 1)
             .Select(g => new { Total = g.Sum(p => p.Amount), Count = g.Count() })
@@ -394,27 +394,27 @@ public class PaymentRepository : IPaymentRepository
     
     public async Task<PaymentStatistics> GetPaymentStatisticsAsync(DateTime startDate, DateTime endDate)
     {
-        var vetRevenue = await _context.VetPayments
+        var vetRevenue = await _context.VetPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
-        var labRevenue = await _context.LabPayments
+        var labRevenue = await _context.LabPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
-        var storeRevenue = await _context.StorePayments
+        var storeRevenue = await _context.StorePayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
-        var vetCount = await _context.VetPayments
+        var vetCount = await _context.VetPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             
-        var labCount = await _context.LabPayments
+        var labCount = await _context.LabPayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             
-        var storeCount = await _context.StorePayments
+        var storeCount = await _context.StorePayments.Where(p => p.RefundedAt == null)
             .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             

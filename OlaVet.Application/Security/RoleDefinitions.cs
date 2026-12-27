@@ -104,7 +104,7 @@ public static class RoleDefinitions
         [
             Permissions.LabsRead, Permissions.LabsCreate, Permissions.LabsUpdate,
             Permissions.PetsRead,
-            Permissions.AppointmentsRead,
+            Permissions.AppointmentsRead, Permissions.AppointmentsUpdate, // confirm and complete their lab's appointments
             Permissions.ReviewsRead,
         ],
 

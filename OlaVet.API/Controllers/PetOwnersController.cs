@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
+using OlaVet.Application.DTOs.Payment;
 using OlaVet.Application.DTOs.PetOwner;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
@@ -86,4 +87,12 @@ public class PetOwnersController(IPetOwnerService owners) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPaymentSummary(int id, CancellationToken ct) =>
         this.ToActionResult(await owners.GetPaymentSummaryAsync(id, ct));
+
+    /// <summary>The wallet ledger (top-ups, payments, refunds), newest first. The owner or an admin.</summary>
+    [HttpGet("{id:int}/wallet-transactions")]
+    [HasPermission(Permissions.PetOwnersRead)]
+    [ProducesResponseType<PagedResult<WalletTransactionDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetWalletTransactions(int id, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        this.ToActionResult(await owners.GetWalletTransactionsAsync(id, page, pageSize, ct));
 }

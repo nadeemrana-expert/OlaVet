@@ -134,6 +134,7 @@ public sealed class DashboardServiceTests : IDisposable
         _db.LabPayments.Add(new LabPayment { Amount = 900, PaymentDateTime = new DateTime(2026, 1, 3, 12, 0, 0, DateTimeKind.Utc) });
         _db.StorePayments.Add(new StorePayment { Amount = 250, PaymentDateTime = new DateTime(2026, 1, 5, 4, 0, 0, DateTimeKind.Utc) });
         _db.VetPayments.Add(new VetPayment { Amount = 99, PaymentDateTime = new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc) }); // too old
+        _db.LabPayments.Add(new LabPayment { Amount = 77, PaymentDateTime = new DateTime(2026, 1, 5, 4, 0, 0, DateTimeKind.Utc), RefundedAt = DateTime.UtcNow }); // refunded
         await _db.SaveChangesAsync();
 
         var trend = (await As(FakeCurrentUser.Admin()).GetRevenueTrendAsync(days: 3)).Data!;
@@ -150,6 +151,7 @@ public sealed class DashboardServiceTests : IDisposable
     {
         _db.VetPayments.Add(new VetPayment { Amount = 1500, PaymentDateTime = new DateTime(2026, 1, 4, 20, 0, 0, DateTimeKind.Utc) }); // the 5th locally
         _db.VetPayments.Add(new VetPayment { Amount = 500, PaymentDateTime = new DateTime(2026, 1, 4, 18, 0, 0, DateTimeKind.Utc) });  // the 4th locally
+        _db.StorePayments.Add(new StorePayment { Amount = 250, PaymentDateTime = new DateTime(2026, 1, 5, 4, 0, 0, DateTimeKind.Utc), RefundedAt = DateTime.UtcNow }); // refunded: not revenue
         await _db.SaveChangesAsync();
 
         var stats = (await As(FakeCurrentUser.Admin()).GetPaymentStatsAsync(new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 5))).Data!;

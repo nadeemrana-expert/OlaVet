@@ -10,7 +10,7 @@ namespace OlaVet.Domain.Entities;
 /// <summary>
 /// Payment for a lab appointment
 /// </summary>
-public class LabPayment
+public class LabPayment : IWalletPayment
 {
     public int LabPaymentId { get; set; }
 
@@ -24,6 +24,9 @@ public class LabPayment
     public DateTime PaymentDateTime { get; set; } = DateTime.UtcNow;
     public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Wallet;
     public string? TransactionId { get; set; }
+
+    /// <summary>When the payment went back to the owner's wallet (a cancellation); null while it stands.</summary>
+    public DateTime? RefundedAt { get; set; }
 
     // Navigation properties
     public virtual LabAppointment LabAppointment { get; set; } = null!;

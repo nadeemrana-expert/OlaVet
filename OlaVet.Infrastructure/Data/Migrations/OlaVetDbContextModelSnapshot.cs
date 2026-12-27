@@ -477,6 +477,10 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pet_owner_id");
 
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
+
                     b.Property<string>("TransactionId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -2045,6 +2049,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         new
                         {
                             RoleId = 4,
+                            PermissionId = 16
+                        },
+                        new
+                        {
+                            RoleId = 4,
                             PermissionId = 22
                         },
                         new
@@ -2216,6 +2225,10 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.Property<int>("PetOwnerId")
                         .HasColumnType("integer")
                         .HasColumnName("pet_owner_id");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
 
                     b.Property<int>("StoreId")
                         .HasColumnType("integer")
@@ -2589,6 +2602,10 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.Property<int>("PetOwnerId")
                         .HasColumnType("integer")
                         .HasColumnName("pet_owner_id");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at");
 
                     b.Property<string>("TransactionId")
                         .HasMaxLength(100)

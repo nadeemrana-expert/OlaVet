@@ -3,6 +3,7 @@
 // =============================================
 
 using OlaVet.Application.Common;
+using OlaVet.Application.DTOs.Payment;
 using OlaVet.Application.DTOs.PetOwner;
 using OlaVet.Domain.Common;
 
@@ -23,4 +24,7 @@ public interface IPetOwnerService
     Task<Result<WalletBalanceDto>> AddFundsAsync(int id, AddFundsDto dto, CancellationToken ct = default);
 
     Task<Result<OwnerPaymentSummaryDto>> GetPaymentSummaryAsync(int id, CancellationToken ct = default);
+
+    /// <summary>The owner's wallet ledger, newest first. Only the owner and admins.</summary>
+    Task<Result<PagedResult<WalletTransactionDto>>> GetWalletTransactionsAsync(int id, int page, int pageSize, CancellationToken ct = default);
 }
