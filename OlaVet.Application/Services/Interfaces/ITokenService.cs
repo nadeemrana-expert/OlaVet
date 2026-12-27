@@ -7,23 +7,16 @@ using OlaVet.Domain.Entities;
 
 namespace OlaVet.Application.Services.Interfaces;
 
-/// <summary>
-/// Service for JWT token generation and validation
-/// </summary>
+public sealed record AccessToken(string Token, DateTime ExpiresAt);
+
 public interface ITokenService
 {
-    /// <summary>
-    /// Generate a JWT access token for a user
-    /// </summary>
-    string GenerateAccessToken(ApplicationUser user, IEnumerable<string> roles, IEnumerable<string> permissions);
-    
-    /// <summary>
-    /// Generate a secure refresh token
-    /// </summary>
+    /// <summary>A signed, short-lived JWT carrying the user's id, roles, permissions and profile ids.</summary>
+    AccessToken GenerateAccessToken(ApplicationUser user, IEnumerable<string> roles, IEnumerable<string> permissions);
+
+    /// <summary>A new opaque refresh token: 256 random bits, URL-safe base64.</summary>
     string GenerateRefreshToken();
-    
-    /// <summary>
-    /// Get the user ID from an expired access token (for refresh flow)
-    /// </summary>
-    int? GetUserIdFromExpiredToken(string token);
+
+    /// <summary>The value stored in the database for a refresh token (SHA-256, hex).</summary>
+    string HashRefreshToken(string refreshToken);
 }

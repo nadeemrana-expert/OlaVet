@@ -9,8 +9,14 @@ namespace OlaVet.API.Extensions;
 
 public static class ClaimsPrincipalExtensions
 {
-    public static int GetUserId(this ClaimsPrincipal user)
-        => int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+    /// <summary>
+    /// The signed-in user's id (the token's "sub", mapped to NameIdentifier by JwtBearer). Only call this on
+    /// authenticated requests; a missing claim is a bug, so it throws rather than returning a fake id.
+    /// </summary>
+    public static int GetUserId(this ClaimsPrincipal user) =>
+        int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? id
+            : throw new InvalidOperationException("The current principal has no user id claim.");
 
     public static int? GetPetOwnerId(this ClaimsPrincipal user)
     {
@@ -21,6 +27,18 @@ public static class ClaimsPrincipalExtensions
     public static int? GetVetId(this ClaimsPrincipal user)
     {
         var val = user.FindFirstValue("vetId");
+        return val != null && int.TryParse(val, out var id) ? id : null;
+    }
+
+    public static int? GetLabId(this ClaimsPrincipal user)
+    {
+        var val = user.FindFirstValue("labId");
+        return val != null && int.TryParse(val, out var id) ? id : null;
+    }
+
+    public static int? GetStoreId(this ClaimsPrincipal user)
+    {
+        var val = user.FindFirstValue("storeId");
         return val != null && int.TryParse(val, out var id) ? id : null;
     }
 

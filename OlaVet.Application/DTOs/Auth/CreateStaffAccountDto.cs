@@ -6,9 +6,8 @@
 namespace OlaVet.Application.DTOs.Auth;
 
 /// <summary>
-/// Admin-only DTO for creating LabTechnician or StoreManager accounts.
-/// These roles cannot self-register — they must be created by an admin
-/// and linked to their domain entity (Lab or Store).
+/// Admin-only: creates a staff account (Vet, LabTechnician or StoreManager) linked to its profile.
+/// Only pet owners can self-register; staff roles carry wider data access, so an admin creates them.
 /// </summary>
 public class CreateStaffAccountDto
 {
@@ -17,15 +16,13 @@ public class CreateStaffAccountDto
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
-    
-    /// <summary>
-    /// Role: "LabTechnician" or "StoreManager"
-    /// </summary>
+
+    /// <summary>"Vet", "LabTechnician" or "StoreManager".</summary>
     public string Role { get; set; } = string.Empty;
-    
+
     /// <summary>
-    /// The ID of the Lab or Store entity to link this user to.
-    /// Required for LabTechnician (LabId) and StoreManager (StoreId).
+    /// The profile the account belongs to: VetId for a Vet, LabId for a LabTechnician, StoreId for a
+    /// StoreManager. Create the vet/lab/store first, then the account.
     /// </summary>
     public int? EntityId { get; set; }
 }

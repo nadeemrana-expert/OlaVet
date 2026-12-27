@@ -136,8 +136,10 @@ public static class ApiServiceCollectionExtensions
     /// (the real client IP, thanks to the forwarded-headers middleware). A single shared bucket would let one
     /// client exhaust the limit for everyone.
     /// </summary>
-    public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
+        var limits = configuration.GetSection(RateLimitSettings.SectionName).Get<RateLimitSettings>() ?? new RateLimitSettings();
+
         static string ClientIp(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
         // "sub" from the token arrives as ClaimTypes.NameIdentifier (JwtBearer's inbound claim mapping).
@@ -151,27 +153,27 @@ public static class ApiServiceCollectionExtensions
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // Every request: 100 per minute per client.
+            // Every request: 100 per minute per client (by default).
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 100,
+                    PermitLimit = limits.GlobalPermitLimit,
                     Window = TimeSpan.FromMinutes(1),
                 }));
 
-            // Login/register/token endpoints: 10 per 5 minutes per IP, to slow down password guessing.
+            // Login/registration: 10 per 5 minutes per IP (by default), to slow down password guessing.
             options.AddPolicy(RateLimitPolicies.Auth, context =>
                 RateLimitPartition.GetFixedWindowLimiter($"ip:{ClientIp(context)}", _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromMinutes(5),
+                    PermitLimit = limits.AuthPermitLimit,
+                    Window = TimeSpan.FromMinutes(limits.AuthWindowMinutes),
                 }));
 
             // Uploads: 20 per 10 minutes per client.
             options.AddPolicy(RateLimitPolicies.FileUpload, context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 20,
+                    PermitLimit = limits.FileUploadPermitLimit,
                     Window = TimeSpan.FromMinutes(10),
                 }));
 

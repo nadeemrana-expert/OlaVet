@@ -8,44 +8,23 @@ using OlaVet.Application.DTOs.Auth;
 
 namespace OlaVet.Application.Services.Interfaces;
 
-/// <summary>
-/// Service for authentication operations (login, register, token management)
-/// </summary>
 public interface IAuthService
 {
-    /// <summary>
-    /// Register a new user
-    /// </summary>
-    Task<Result<AuthResponseDto>> RegisterAsync(RegisterDto dto, string? ipAddress = null);
-    
-    /// <summary>
-    /// Login with email and password
-    /// </summary>
-    Task<Result<AuthResponseDto>> LoginAsync(LoginDto dto, string? ipAddress = null);
-    
-    /// <summary>
-    /// Refresh an access token using a refresh token (with rotation)
-    /// </summary>
-    Task<Result<AuthResponseDto>> RefreshTokenAsync(RefreshTokenDto dto, string? ipAddress = null);
-    
-    /// <summary>
-    /// Revoke a refresh token (logout)
-    /// </summary>
-    Task<Result<bool>> RevokeTokenAsync(string refreshToken, string? ipAddress = null);
-    
-    /// <summary>
-    /// Change password for authenticated user
-    /// </summary>
+    /// <summary>Self-registration. Always creates a PetOwner; staff accounts are created by an admin.</summary>
+    Task<Result<AuthSession>> RegisterAsync(RegisterDto dto, string? ipAddress = null);
+
+    Task<Result<AuthSession>> LoginAsync(LoginDto dto, string? ipAddress = null);
+
+    /// <summary>Exchanges a refresh token for a new access token and a new (rotated) refresh token.</summary>
+    Task<Result<AuthSession>> RefreshAsync(string refreshToken, string? ipAddress = null);
+
+    /// <summary>Logout: revokes the session's refresh token. Succeeds even if the token is unknown or expired.</summary>
+    Task RevokeAsync(string? refreshToken, string? ipAddress = null);
+
     Task<Result<bool>> ChangePasswordAsync(int userId, ChangePasswordDto dto);
-    
-    /// <summary>
-    /// Get current user info
-    /// </summary>
+
     Task<Result<AuthResponseDto>> GetCurrentUserAsync(int userId);
-    
-    /// <summary>
-    /// Admin-only: Create a staff account (LabTechnician, StoreManager)
-    /// Links to an existing domain entity
-    /// </summary>
+
+    /// <summary>Admin only: creates a Vet, LabTechnician or StoreManager account linked to its profile.</summary>
     Task<Result<AuthResponseDto>> CreateStaffAccountAsync(CreateStaffAccountDto dto);
 }

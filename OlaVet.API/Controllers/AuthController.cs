@@ -1,280 +1,169 @@
 // =============================================
 // File: OlaVet.API/Controllers/AuthController.cs
-// Authentication & Authorization API endpoints
+// Registration, login, token refresh, logout and account endpoints.
 // =============================================
 
-using OlaVet.API.Configuration;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using OlaVet.API.Configuration;
+using OlaVet.API.Extensions;
 using OlaVet.Application.DTOs.Auth;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 
 namespace OlaVet.API.Controllers;
 
 /// <summary>
-/// Authentication controller - handles registration, login, token refresh, and logout
-/// Rate limited to prevent brute force attacks
+/// The access token is returned in the JSON body; the client keeps it in memory and sends it as
+/// <c>Authorization: Bearer</c>. The refresh token is never in a body: it lives in an HttpOnly cookie that
+/// only the browser can send, and only to <c>/api/auth</c>.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[EnableRateLimiting(RateLimitPolicies.Auth)]
-public class AuthController : ControllerBase
+public class AuthController(IAuthService authService) : ControllerBase
 {
-    private readonly IAuthService _authService;
-    private readonly ILogger<AuthController> _logger;
+    public const string RefreshCookieName = "olavet_refresh";
+    private const string RefreshCookiePath = "/api/auth";
 
-    public AuthController(IAuthService authService, ILogger<AuthController> logger)
-    {
-        _authService = authService;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Register a new user (PetOwner or Vet)
-    /// POST: api/auth/register
-    /// </summary>
     [HttpPost("register")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Register([FromBody] RegisterDto dto)
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Register(RegisterDto dto)
     {
-        var ipAddress = GetIpAddress();
-        var result = await _authService.RegisterAsync(dto, ipAddress);
-
+        var result = await authService.RegisterAsync(dto, ClientIp);
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error });
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Registration failed", detail: result.Error);
         }
 
-        // Set refresh token in HTTP-only cookie (more secure than sending in body)
-        SetRefreshTokenCookie(result.Data!.RefreshToken);
-
-        return Ok(result.Data);
+        return SignedIn(result.Data!);
     }
 
-    /// <summary>
-    /// Login with email and password
-    /// POST: api/auth/login
-    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Login([FromBody] LoginDto dto)
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Login(LoginDto dto)
     {
-        var ipAddress = GetIpAddress();
-        var result = await _authService.LoginAsync(dto, ipAddress);
-
+        var result = await authService.LoginAsync(dto, ClientIp);
         if (!result.IsSuccess)
         {
-            return Unauthorized(new { error = result.Error });
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign-in failed", detail: result.Error);
         }
 
-        SetRefreshTokenCookie(result.Data!.RefreshToken);
-
-        return Ok(result.Data);
+        return SignedIn(result.Data!);
     }
 
     /// <summary>
-    /// Refresh access token using refresh token (with rotation)
-    /// POST: api/auth/refresh-token
+    /// Exchanges the refresh-token cookie for a new access token, and rotates the cookie. Also used on page load
+    /// to restore a session, so it is anonymous: the cookie is the credential.
     /// </summary>
     [HttpPost("refresh-token")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenDto dto)
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshToken()
     {
-        // Try to get refresh token from cookie if not in body
-        if (string.IsNullOrEmpty(dto.RefreshToken))
-        {
-            dto.RefreshToken = Request.Cookies["refreshToken"] ?? string.Empty;
-        }
-
-        var ipAddress = GetIpAddress();
-        var result = await _authService.RefreshTokenAsync(dto, ipAddress);
-
+        var result = await authService.RefreshAsync(Request.Cookies[RefreshCookieName] ?? string.Empty, ClientIp);
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error });
+            ClearRefreshCookie();
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Not signed in", detail: result.Error);
         }
 
-        SetRefreshTokenCookie(result.Data!.RefreshToken);
-
-        return Ok(result.Data);
+        return SignedIn(result.Data!);
     }
 
     /// <summary>
-    /// Revoke refresh token (logout)
-    /// POST: api/auth/revoke-token
+    /// Ends this browser's session. Anonymous on purpose: a user whose access token has already expired must
+    /// still be able to sign out and have their refresh token revoked.
     /// </summary>
-    [HttpPost("revoke-token")]
-    [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RevokeToken([FromBody] string? refreshToken)
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout()
     {
-        // Get token from cookie if not in body
-        var token = refreshToken ?? Request.Cookies["refreshToken"];
-        
-        if (string.IsNullOrEmpty(token))
-        {
-            return BadRequest(new { error = "Refresh token is required" });
-        }
-
-        var ipAddress = GetIpAddress();
-        var result = await _authService.RevokeTokenAsync(token, ipAddress);
-
-        if (!result.IsSuccess)
-        {
-            return BadRequest(new { error = result.Error });
-        }
-
-        // Clear the refresh token cookie
-        Response.Cookies.Delete("refreshToken");
-
-        return Ok(new { message = "Token revoked successfully" });
+        await authService.RevokeAsync(Request.Cookies[RefreshCookieName], ClientIp);
+        ClearRefreshCookie();
+        return NoContent();
     }
 
-    /// <summary>
-    /// Change password for authenticated user
-    /// POST: api/auth/change-password
-    /// </summary>
+    /// <summary>Changes the password and signs out every session, including this one.</summary>
     [HttpPost("change-password")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordDto dto)
     {
-        var userId = GetCurrentUserId();
-        if (userId == null)
-        {
-            return Unauthorized();
-        }
-
-        var result = await _authService.ChangePasswordAsync(userId.Value, dto);
-
+        var result = await authService.ChangePasswordAsync(User.GetUserId(), dto);
         if (!result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error });
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Password not changed", detail: result.Error);
         }
 
-        // Clear refresh token cookie (force re-login)
-        Response.Cookies.Delete("refreshToken");
-
-        return Ok(new { message = "Password changed successfully. Please login again." });
+        ClearRefreshCookie();
+        return NoContent();
     }
 
-    /// <summary>
-    /// Get current authenticated user profile
-    /// GET: api/auth/me
-    /// </summary>
     [HttpGet("me")]
     [Authorize]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCurrentUser()
     {
-        var userId = GetCurrentUserId();
-        if (userId == null)
-        {
-            return Unauthorized();
-        }
-
-        var result = await _authService.GetCurrentUserAsync(userId.Value);
-
-        if (!result.IsSuccess)
-        {
-            return NotFound(new { error = result.Error });
-        }
-
-        return Ok(result.Data);
+        var result = await authService.GetCurrentUserAsync(User.GetUserId());
+        return result.IsSuccess
+            ? Ok(result.Data)
+            : Problem(statusCode: StatusCodes.Status404NotFound, title: "Not found", detail: result.Error);
     }
 
-    // =============================================
-    // ADMIN-ONLY ENDPOINTS
-    // =============================================
-
-    /// <summary>
-    /// Admin-only: Create a staff account (LabTechnician or StoreManager)
-    /// POST: api/auth/create-staff-account
-    /// </summary>
+    /// <summary>Admin only: creates a Vet, LabTechnician or StoreManager account linked to an existing profile.</summary>
     [HttpPost("create-staff-account")]
-    [Authorize(Roles = "Admin")]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> CreateStaffAccount([FromBody] CreateStaffAccountDto dto)
+    [Authorize(Roles = RoleNames.Admin)]
+    [ProducesResponseType<AuthResponseDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateStaffAccount(CreateStaffAccountDto dto)
     {
-        var result = await _authService.CreateStaffAccountAsync(dto);
-
-        if (!result.IsSuccess)
-        {
-            return BadRequest(new { error = result.Error });
-        }
-
-        return Ok(result.Data);
+        var result = await authService.CreateStaffAccountAsync(dto);
+        return result.IsSuccess
+            ? Ok(result.Data)
+            : Problem(statusCode: StatusCodes.Status400BadRequest, title: "Account not created", detail: result.Error);
     }
 
-    // =============================================
-    // PRIVATE HELPERS
-    // =============================================
+    // ------------------------------------------------------------------ helpers
+
+    // The real client IP: UseForwardedHeaders has already applied a trusted X-Forwarded-For. Reading the header
+    // directly would let any client write whatever IP it likes into the audit trail.
+    private string? ClientIp => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    private OkObjectResult SignedIn(AuthSession session)
+    {
+        Response.Cookies.Append(RefreshCookieName, session.RefreshToken, RefreshCookieOptions(session.RefreshTokenExpiresAt));
+        return Ok(session.Response);
+    }
+
+    private void ClearRefreshCookie() =>
+        // Deleting a cookie only works with the same path/flags it was set with.
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions(expires: null));
 
     /// <summary>
-    /// Get the current user's ID from JWT claims
+    /// HttpOnly: invisible to JavaScript. Secure: HTTPS only (whenever the original request was HTTPS).
+    /// SameSite=Strict: never sent on requests started by other sites, which blocks CSRF. This works because
+    /// the frontend calls the API on its own origin through a proxy (see docs/auth.md), so the cookie is
+    /// first-party. Path: only sent to the auth endpoints, not with every API call.
     /// </summary>
-    private int? GetCurrentUserId()
+    private CookieOptions RefreshCookieOptions(DateTime? expires) => new()
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier) 
-                          ?? User.FindFirst("sub");
-        
-        if (userIdClaim != null && int.TryParse(userIdClaim.Value, out var userId))
-        {
-            return userId;
-        }
-        
-        return null;
-    }
-
-    /// <summary>
-    /// Get client IP address (handles proxies)
-    /// </summary>
-    private string? GetIpAddress()
-    {
-        // Check for X-Forwarded-For header (when behind a proxy/load balancer)
-        if (Request.Headers.ContainsKey("X-Forwarded-For"))
-        {
-            return Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        }
-        
-        return HttpContext.Connection.RemoteIpAddress?.MapToIPv4().ToString();
-    }
-
-    /// <summary>
-    /// Set refresh token as HTTP-only secure cookie
-    /// HTTP-only: Can't be accessed by JavaScript (prevents XSS theft)
-    /// Secure: Only sent over HTTPS
-    /// SameSite: Prevents CSRF attacks
-    /// </summary>
-    private void SetRefreshTokenCookie(string refreshToken)
-    {
-        var isDevelopment = HttpContext.RequestServices
-            .GetRequiredService<IHostEnvironment>().IsDevelopment();
-
-        var cookieOptions = new CookieOptions
-        {
-            HttpOnly = true,                          // Not accessible via JavaScript
-            Secure = !isDevelopment,                   // HTTPS only in production; HTTP OK in dev
-            SameSite = isDevelopment                   // Lax in dev for cross-port, Strict in prod
-                ? SameSiteMode.Lax 
-                : SameSiteMode.Strict,
-            Expires = DateTime.UtcNow.AddDays(7)
-        };
-
-        Response.Cookies.Append("refreshToken", refreshToken, cookieOptions);
-    }
+        HttpOnly = true,
+        Secure = Request.IsHttps,
+        SameSite = SameSiteMode.Strict,
+        Path = RefreshCookiePath,
+        Expires = expires,
+        IsEssential = true,
+    };
 }

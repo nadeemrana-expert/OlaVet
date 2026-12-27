@@ -70,14 +70,26 @@ public class UserRepository : IUserRepository
             .AnyAsync(u => u.Email.ToLower() == email.ToLower());
     }
     
-    public async Task<ApplicationUser?> GetByRefreshTokenAsync(string refreshToken)
+    public async Task<ApplicationUser?> GetByRefreshTokenHashAsync(string tokenHash)
     {
-        return await _context.Users
-            .Include(u => u.UserRoles)
-                .ThenInclude(ur => ur.Role)
-                    .ThenInclude(r => r.RolePermissions)
-                        .ThenInclude(rp => rp.Permission)
-            .Include(u => u.RefreshTokens)
-            .FirstOrDefaultAsync(u => u.RefreshTokens.Any(rt => rt.Token == refreshToken));
+        // The unique index on refresh_tokens.token_hash makes this lookup cheap. Deactivated users can't refresh.
+        return await WithRolesAndTokens()
+            .FirstOrDefaultAsync(u => u.IsActive && u.RefreshTokens.Any(rt => rt.TokenHash == tokenHash));
     }
+
+    public async Task<ApplicationUser?> GetByIdWithRefreshTokensAsync(int userId)
+    {
+        return await WithRolesAndTokens()
+            .FirstOrDefaultAsync(u => u.UserId == userId && u.IsActive);
+    }
+
+    public Task<bool> IsVetLinkedAsync(int vetId) =>
+        _context.Users.AnyAsync(u => u.VetId == vetId);
+
+    private IQueryable<ApplicationUser> WithRolesAndTokens() => _context.Users
+        .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+                .ThenInclude(r => r.RolePermissions)
+                    .ThenInclude(rp => rp.Permission)
+        .Include(u => u.RefreshTokens);
 }
