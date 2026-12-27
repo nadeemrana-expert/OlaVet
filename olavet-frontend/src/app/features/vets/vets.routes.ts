@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from '../../core/guards/auth.guard';
-import { RoleNames } from '../../core/constants/permissions';
+import { permissionGuard, roleGuard } from '../../core/guards/auth.guard';
+import { Permissions, RoleNames } from '../../core/constants/permissions';
 
 export const vetsRoutes: Routes = [
   {
@@ -16,6 +16,12 @@ export const vetsRoutes: Routes = [
     path: ':id',
     loadComponent: () =>
       import('./vet-detail/vet-detail.component').then((m) => m.VetDetailComponent),
+  },
+  {
+    // The vet themselves or an admin (the API checks which vet; the page says so to anyone else).
+    path: ':id/hours',
+    loadComponent: () => import('./vet-hours/vet-hours.component').then((m) => m.VetHoursComponent),
+    canActivate: [permissionGuard(Permissions.VetsUpdate)],
   },
   {
     path: ':id/edit',
