@@ -18,6 +18,7 @@ using OlaVet.API.Configuration;
 using OlaVet.API.ErrorHandling;
 using OlaVet.API.Filters;
 using OlaVet.API.OpenApi;
+using OlaVet.API.Security;
 using OlaVet.Application.Security;
 using OlaVet.Infrastructure.Data;
 
@@ -43,9 +44,13 @@ public static class ApiServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Controllers, JSON conventions and request validation.</summary>
+    /// <summary>Controllers, JSON conventions, request validation and the current-user accessor.</summary>
     public static IServiceCollection AddApiControllers(this IServiceCollection services)
     {
+        // Services see the signed-in user through ICurrentUser, not HttpContext.
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+
         services.AddControllers(options => options.Filters.Add<FluentValidationFilter>())
             .AddJsonOptions(options =>
             {
