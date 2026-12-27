@@ -2,6 +2,7 @@
 export type AppointmentType = 'Clinic' | 'Video';
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
 import { Review } from './review.model';
+import { StoredFileInfo } from './medical-record.model';
 
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
 
@@ -81,6 +82,8 @@ export interface LabAppointmentTest {
   fee: number;
   testResult?: string | null;
   resultDate?: string | null;
+  /** The lab's report file, if it uploaded one. */
+  resultFile?: StoredFileInfo | null;
 }
 
 export interface CreateVetAppointmentRequest {

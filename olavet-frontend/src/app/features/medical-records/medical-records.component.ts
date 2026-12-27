@@ -1,23 +1,27 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { PetService } from '../../core/services/pet.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { MedicalRecordService } from '../../core/services/medical-record.service';
+import { MedicalRecord } from '../../core/models';
 import { SearchBoxComponent } from '../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 
 @Component({
   selector: 'app-medical-records',
   standalone: true,
-  imports: [CommonModule, SearchBoxComponent, LoadingSpinnerComponent],
+  imports: [CommonModule, RouterLink, SearchBoxComponent, LoadingSpinnerComponent],
   template: `
     <div class="page-header"><h1>Medical Records</h1><p class="subtitle">Search pets and view their medical history</p></div>
     <div class="toolbar"><app-search-box placeholder="Enter Pet ID to view records…" (searchChange)="loadRecords($event)" /></div>
     @if (loading) { <app-loading-spinner /> }
-    @else if (pet) {
+    @else if (message) { <p class="no-data">{{ message }}</p> }
+    @else if (petId) {
       <div class="pet-banner">
         <span class="pet-icon">🐾</span>
         <div>
-          <h2>{{ pet.name }}</h2>
-          <span>{{ pet.species }} — {{ pet.breed }}</span>
+          <h2>{{ records[0]?.petName || 'Pet #' + petId }}</h2>
+          <a [routerLink]="['/pets', petId]">Open the pet's page to add or edit records →</a>
         </div>
       </div>
       <div class="records-timeline">
@@ -29,9 +33,12 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
                 <span class="record-type">{{ r.recordType }}</span>
                 <span class="record-date">{{ r.recordDate | date:'mediumDate' }}</span>
               </div>
-              <p><strong>Diagnosis:</strong> {{ r.diagnosis }}</p>
-              <p><strong>Treatment:</strong> {{ r.treatmentDescription }}</p>
-              @if (r.vetName) { <span class="vet">👨‍⚕️ {{ r.vetName }}</span> }
+              @if (r.diagnosis) { <p><strong>Diagnosis:</strong> {{ r.diagnosis }}</p> }
+              @if (r.treatmentDescription) { <p><strong>Treatment:</strong> {{ r.treatmentDescription }}</p> }
+              <span class="vet">{{ r.vetName ? '👨‍⚕️ ' + r.vetName : 'Added by the owner' }}</span>
+              @if (r.attachment) {
+                <button type="button" class="file" (click)="download(r)">📎 {{ r.attachment.fileName }}</button>
+              }
             </div>
           </div>
         } @empty { <p class="no-data">No medical records found.</p> }
@@ -54,26 +61,38 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
     .record-date { font-size:0.8rem; color:#999; }
     p { margin:0.25rem 0; font-size:0.9rem; color:#555; }
     .vet { font-size:0.8rem; color:#888; }
+    .file { display:block; margin-top:0.4rem; background:none; border:none; padding:0; color:#667eea; cursor:pointer; font-size:0.85rem; }
     .no-data { text-align:center; color:#aaa; padding:2rem; }
   `],
 })
 export class MedicalRecordsComponent {
-  private petService = inject(PetService);
-  pet: any = null;
-  records: any[] = [];
+  private recordService = inject(MedicalRecordService);
+  petId: number | null = null;
+  records: MedicalRecord[] = [];
+  message = '';
   loading = false;
 
   loadRecords(petIdStr: string): void {
     const petId = Number(petIdStr);
     if (!petId) return;
     this.loading = true;
-    this.petService.getMedicalHistory(petId).subscribe({
-      next: (data) => {
-        this.pet = { name: data.name, species: data.species, breed: data.breed };
-        this.records = data.medicalRecords;
+    this.message = '';
+    this.recordService.getByPet(petId).subscribe({
+      next: (records) => {
+        this.petId = petId;
+        this.records = records;
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: (e: HttpErrorResponse) => {
+        this.petId = null;
+        this.records = [];
+        this.message = e.status === 404 ? 'No pet with that ID whose records you can see.' : 'The records could not be loaded.';
+        this.loading = false;
+      },
     });
+  }
+
+  download(record: MedicalRecord): void {
+    this.recordService.downloadAttachment(record.recordId).subscribe();
   }
 }

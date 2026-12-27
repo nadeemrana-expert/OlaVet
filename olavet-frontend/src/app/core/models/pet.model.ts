@@ -31,24 +31,6 @@ export interface PetWithOwner extends Pet {
   owner?: PetOwnerContact;
 }
 
-export interface MedicalRecordEntry {
-  recordId: number;
-  recordDate: string;
-  recordType: string;
-  diagnosis?: string;
-  treatmentDescription?: string;
-  vetName?: string;
-}
-
-/** GET /pets/{id}/medical-history */
-export interface PetMedicalHistory {
-  petId: number;
-  name: string;
-  species: string;
-  breed?: string;
-  medicalRecords: MedicalRecordEntry[];
-}
-
 export interface CreatePetRequest {
   petOwnerId: number;
   name: string;

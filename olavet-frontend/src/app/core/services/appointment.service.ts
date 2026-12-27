@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { fileForm, saveDownload } from './file-download';
 import {
   VetAppointment,
   LabAppointment,
@@ -96,6 +97,17 @@ export class AppointmentService {
 
   recordLabResult(id: number, labAppointmentTestId: number, request: RecordLabResultRequest): Observable<LabAppointment> {
     return this.http.put<LabAppointment>(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result`, request);
+  }
+
+  /** The lab uploads a test's report (PDF or image), replacing any earlier one. */
+  uploadLabResultFile(id: number, labAppointmentTestId: number, file: File): Observable<LabAppointment> {
+    return this.http.put<LabAppointment>(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`, fileForm(file));
+  }
+
+  downloadLabResultFile(id: number, labAppointmentTestId: number): Observable<void> {
+    return this.http
+      .get(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`, { observe: 'response', responseType: 'blob' })
+      .pipe(map((response) => saveDownload(response, `lab-result-${labAppointmentTestId}`)));
   }
 
   // ── Reviews (the owner, once the appointment is completed) ─────────

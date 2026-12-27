@@ -68,3 +68,19 @@
 .diagnosis, .treatment { margin: 0.25rem 0; font-size: 0.9rem; color: #555; }
 .vet-badge { font-size: 0.8rem; color: #888; }
 .no-data { text-align: center; color: #aaa; padding: 2rem; }
+
+.record-form {
+  display: grid; gap: 0.75rem; background: #fff; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  h3 { margin: 0; }
+  label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: #555; }
+  input:not([type='file']), select, textarea { padding: 0.5rem 0.65rem; border: 1px solid #ddd; border-radius: 8px; font: inherit; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  button { justify-self: start; }
+}
+.record-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+.link-button {
+  background: none; border: none; padding: 0; color: #667eea; cursor: pointer; font: inherit; font-size: 0.85rem;
+  &.danger { color: #e53e3e; }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
