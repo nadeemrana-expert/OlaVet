@@ -1,18 +1,17 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { HeaderComponent } from '../header/header.component';
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
-  imports: [CommonModule, RouterOutlet, SidebarComponent, HeaderComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterOutlet, SidebarComponent, HeaderComponent],
   template: `
-    <div class="app-shell" [class.sidebar-collapsed]="sidebarCollapsed">
-      <app-sidebar [collapsed]="sidebarCollapsed" (toggle)="sidebarCollapsed = !sidebarCollapsed" />
+    <div class="app-shell" [class.sidebar-collapsed]="collapsed()">
+      <app-sidebar [collapsed]="collapsed()" (collapseToggle)="toggle()" />
       <div class="main-area">
-        <app-header (toggleSidebar)="sidebarCollapsed = !sidebarCollapsed" />
+        <app-header (toggleSidebar)="toggle()" />
         <main class="content">
           <router-outlet />
         </main>
@@ -51,5 +50,9 @@ import { HeaderComponent } from '../header/header.component';
   ],
 })
 export class ShellComponent {
-  sidebarCollapsed = false;
+  protected readonly collapsed = signal(false);
+
+  protected toggle(): void {
+    this.collapsed.update((c) => !c);
+  }
 }

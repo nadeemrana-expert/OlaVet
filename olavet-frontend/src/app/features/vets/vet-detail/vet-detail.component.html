@@ -1,6 +1,6 @@
-@if (loading) {
+@if (loading()) {
   <app-loading-spinner message="Loading vet profile…" />
-} @else if (vet) {
+} @else if (vet(); as vet) {
   <a routerLink="/vets" class="back-link">← Back to Veterinarians</a>
   <div class="profile-header">
     <div class="avatar">👨‍⚕️</div>
@@ -13,24 +13,36 @@
         <span>💰 {{ vet.fee | currency }}</span>
       </div>
     </div>
-    <a [routerLink]="['edit']" class="btn btn-outline">Edit Profile</a>
+    @if (canEdit()) {
+      <a [routerLink]="['edit']" class="btn btn-outline">Edit Profile</a>
+    }
   </div>
 
   <div class="tabs">
-    <button [class.active]="activeTab === 'info'" (click)="activeTab = 'info'">Profile</button>
-    <button [class.active]="activeTab === 'reviews'" (click)="activeTab = 'reviews'">
+    <button type="button" [class.active]="activeTab() === 'info'" (click)="activeTab.set('info')">
+      Profile
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'reviews'"
+      (click)="activeTab.set('reviews')"
+    >
       Reviews
     </button>
-    <button [class.active]="activeTab === 'schedule'" (click)="activeTab = 'schedule'">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'schedule'"
+      (click)="activeTab.set('schedule')"
+    >
       Schedule
     </button>
   </div>
 
-  @if (activeTab === 'info') {
+  @if (activeTab() === 'info') {
     <div class="info-grid">
       <div class="card">
         <h3>Qualifications</h3>
-        @if (vet.qualifications?.length) {
+        @if (vet.qualifications.length) {
           @for (q of vet.qualifications; track q) {
             <div class="qual-item">
               <strong>{{ q.qualificationName }}</strong>
@@ -48,7 +60,7 @@
       </div>
       <div class="card">
         <h3>Services Offered</h3>
-        @if (vet.services?.length) {
+        @if (vet.services.length) {
           <div class="service-tags">
             @for (s of vet.services; track s) {
               <span class="tag">{{ s.serviceType }}</span>
@@ -58,16 +70,16 @@
           <p class="no-data">No services listed.</p>
         }
       </div>
-      @if (ratingDistribution) {
+      @if (ratingDistribution(); as distribution) {
         <div class="card">
           <h3>Rating Distribution</h3>
-          @for (item of [5, 4, 3, 2, 1]; track item) {
+          @for (item of stars; track item) {
             <div class="rating-bar">
               <span class="label">{{ item }}★</span>
               <div class="bar">
                 <div
                   class="fill"
-                  [style.width.%]="(starCount(item) / (ratingDistribution.totalReviews || 1)) * 100"
+                  [style.width.%]="(starCount(item) / (distribution.totalReviews || 1)) * 100"
                 ></div>
               </div>
               <span class="count">{{ starCount(item) }}</span>
@@ -78,9 +90,9 @@
     </div>
   }
 
-  @if (activeTab === 'reviews') {
+  @if (activeTab() === 'reviews') {
     <div class="reviews-list">
-      @for (review of reviews; track review.reviewId) {
+      @for (review of reviews(); track review.reviewId) {
         <div class="review-card">
           <div class="review-header">
             <span class="stars">{{ renderStars(review.rating) }}</span>
@@ -95,10 +107,10 @@
     </div>
   }
 
-  @if (activeTab === 'schedule') {
+  @if (activeTab() === 'schedule') {
     <div class="card">
       <h3>Availability</h3>
-      @if (vet.availability?.length) {
+      @if (vet.availability.length) {
         <div class="schedule-grid">
           @for (slot of vet.availability; track slot) {
             <div class="schedule-item">

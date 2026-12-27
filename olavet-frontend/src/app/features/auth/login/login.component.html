@@ -34,13 +34,19 @@
         <div class="password-wrapper">
           <input
             id="password"
-            [type]="showPassword ? 'text' : 'password'"
+            [type]="showPassword() ? 'text' : 'password'"
             formControlName="password"
             placeholder="••••••••"
             [class.invalid]="f['password'].touched && f['password'].invalid"
           />
-          <button type="button" class="toggle-password" (click)="togglePassword()">
-            {{ showPassword ? '🙈' : '👁️' }}
+          <button
+            type="button"
+            class="toggle-password"
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+          >
+            {{ showPassword() ? '🙈' : '👁️' }}
           </button>
         </div>
         @if (f['password'].touched && f['password'].errors) {
@@ -56,8 +62,8 @@
       </div>
 
       <!-- Submit -->
-      <button type="submit" class="btn btn-primary" [disabled]="loading">
-        @if (loading) {
+      <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+        @if (submitting()) {
           <span class="spinner"></span> Signing in...
         } @else {
           Sign In

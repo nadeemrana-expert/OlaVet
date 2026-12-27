@@ -1,22 +1,33 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+/** A modal yes/no question. Escape or a click on the backdrop cancels. */
 @Component({
   selector: 'app-confirm-dialog',
-  standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'isOpen() && cancelled.emit()' },
   template: `
-    @if (isOpen) {
-      <div class="backdrop" (click)="onCancel()">
-        <div class="dialog" (click)="$event.stopPropagation()">
-          <h3>{{ title }}</h3>
-          <p>{{ message }}</p>
-          <div class="dialog-actions">
-            <button class="btn-cancel" (click)="onCancel()">Cancel</button>
-            <button class="btn-confirm" [class]="'btn-' + type" (click)="onConfirm()">
-              {{ confirmText }}
-            </button>
-          </div>
+    @if (isOpen()) {
+      <!-- A click outside cancels; keyboard users have Escape and the Cancel button, so it isn't a tab stop. -->
+      <button
+        type="button"
+        class="backdrop"
+        tabindex="-1"
+        aria-label="Cancel"
+        (click)="cancelled.emit()"
+      ></button>
+      <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="title()">
+        <h3>{{ title() }}</h3>
+        <p>{{ message() }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
+          <button
+            type="button"
+            class="btn-confirm"
+            [class]="'btn-' + type()"
+            (click)="confirmed.emit()"
+          >
+            {{ confirmText() }}
+          </button>
         </div>
       </div>
     }
@@ -28,11 +39,16 @@ import { CommonModule } from '@angular/common';
         inset: 0;
         background: rgba(0, 0, 0, 0.5);
         z-index: 10000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        border: 0;
+        padding: 0;
+        cursor: default;
       }
       .dialog {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 10001;
         background: #fff;
         border-radius: 12px;
         padding: 1.75rem;
@@ -80,18 +96,11 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class ConfirmDialogComponent {
-  @Input() isOpen = false;
-  @Input() title = 'Confirm';
-  @Input() message = 'Are you sure?';
-  @Input() confirmText = 'Confirm';
-  @Input() type: 'danger' | 'warning' | 'primary' = 'danger';
-  @Output() confirmed = new EventEmitter<void>();
-  @Output() cancelled = new EventEmitter<void>();
-
-  onConfirm(): void {
-    this.confirmed.emit();
-  }
-  onCancel(): void {
-    this.cancelled.emit();
-  }
+  readonly isOpen = input(false);
+  readonly title = input('Confirm');
+  readonly message = input('Are you sure?');
+  readonly confirmText = input('Confirm');
+  readonly type = input<'danger' | 'warning' | 'primary'>('danger');
+  readonly confirmed = output<void>();
+  readonly cancelled = output<void>();
 }

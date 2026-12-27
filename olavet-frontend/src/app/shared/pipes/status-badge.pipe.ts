@@ -1,6 +1,6 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-@Pipe({ name: 'statusBadge', standalone: true })
+@Pipe({ name: 'statusBadge' })
 export class StatusBadgePipe implements PipeTransform {
   transform(status: string): string {
     // Appointment and order statuses as sent by the API (see OlaVet.Domain.Enums).
@@ -14,6 +14,7 @@ export class StatusBadgePipe implements PipeTransform {
       Dispatched: 'badge-info',
       Delivered: 'badge-success',
     };
-    return map[status] ?? 'badge-default';
+    // The base `badge` class gives the pill shape; templates bind the result straight to [class].
+    return `badge ${map[status] ?? 'badge-default'}`;
   }
 }

@@ -1,89 +1,79 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import {
-  ReactiveFormsModule,
-  FormBuilder,
-  FormGroup,
-  Validators,
   AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 
+/**
+ * A form-level error when the two passwords differ. It stays on the group: setting it on confirmPassword
+ * with setErrors() would wipe that control's own errors (such as required) and outlive the next keystroke.
+ */
+function passwordsMatch(group: AbstractControl): ValidationErrors | null {
+  const pass = group.get('password')?.value;
+  const confirm = group.get('confirmPassword')?.value;
+  return confirm && pass !== confirm ? { mismatch: true } : null;
+}
+
 @Component({
   selector: 'app-register',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
 })
 export class RegisterComponent {
-  form: FormGroup;
-  loading = false;
-  showPassword = false;
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly notify = inject(NotificationService);
 
-  constructor(
-    private fb: FormBuilder,
-    private auth: AuthService,
-    private router: Router,
-    private notify: NotificationService,
-  ) {
-    this.form = this.fb.group(
-      {
-        firstName: ['', [Validators.required, Validators.minLength(2)]],
-        lastName: ['', [Validators.required, Validators.minLength(2)]],
-        email: ['', [Validators.required, Validators.email]],
-        phoneNumber: [''],
-        password: [
-          '',
-          [
-            Validators.required,
-            Validators.minLength(8),
-            Validators.maxLength(72),
-            Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/),
-          ],
+  protected readonly form = this.fb.group(
+    {
+      firstName: ['', [Validators.required, Validators.minLength(2)]],
+      lastName: ['', [Validators.required, Validators.minLength(2)]],
+      email: ['', [Validators.required, Validators.email]],
+      phoneNumber: [''],
+      password: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(8),
+          Validators.maxLength(72),
+          Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/),
         ],
-        confirmPassword: ['', [Validators.required]],
-        gdprConsent: [false, [Validators.requiredTrue]],
-      },
-      { validators: this.passwordMatchValidator },
-    );
+      ],
+      confirmPassword: ['', [Validators.required]],
+      gdprConsent: [false, [Validators.requiredTrue]],
+    },
+    { validators: passwordsMatch },
+  );
+  protected readonly f = this.form.controls;
+  protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
+
+  protected togglePassword(): void {
+    this.showPassword.update((shown) => !shown);
   }
 
-  get f() {
-    return this.form.controls;
-  }
-
-  togglePassword(): void {
-    this.showPassword = !this.showPassword;
-  }
-
-  onSubmit(): void {
+  protected onSubmit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
-    this.loading = true;
-    this.auth.register(this.form.value).subscribe({
+    this.submitting.set(true);
+    this.auth.register(this.form.getRawValue()).subscribe({
       next: () => {
         this.notify.success('Account created!', 'Welcome to OlaVet.');
         this.router.navigate(['/dashboard']);
       },
-      error: () => {
-        this.loading = false;
-      },
+      error: () => this.submitting.set(false),
     });
-  }
-
-  private passwordMatchValidator(group: AbstractControl) {
-    const pass = group.get('password')?.value;
-    const confirm = group.get('confirmPassword')?.value;
-    if (pass !== confirm) {
-      group.get('confirmPassword')?.setErrors({ mismatch: true });
-      return { mismatch: true };
-    }
-    return null;
   }
 }

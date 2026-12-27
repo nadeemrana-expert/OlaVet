@@ -17,6 +17,10 @@ module.exports = defineConfig([
       prettier,
     ],
     processor: angular.processInlineTemplates,
+    // Type information, for rules such as no-uncalled-signals that need to know what is a signal.
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
     rules: {
       '@angular-eslint/directive-selector': [
         'error',

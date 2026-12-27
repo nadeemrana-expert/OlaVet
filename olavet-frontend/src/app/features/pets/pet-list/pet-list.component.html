@@ -3,24 +3,24 @@
     <h1>Pets</h1>
     <p class="subtitle">Manage all registered pets</p>
   </div>
-  <a routerLink="new" class="btn btn-primary">+ Add Pet</a>
+  @if (canCreate()) {
+    <a routerLink="new" class="btn btn-primary">+ Add Pet</a>
+  }
 </div>
 
 <div class="toolbar">
-  <app-search-box placeholder="Search pets…" (searchChange)="onSearch($event)" />
-  <select class="species-select" (change)="onSpeciesFilter($any($event.target).value)">
+  <app-search-box placeholder="Filter by name or breed…" (searchChange)="searchTerm.set($event)" />
+  <select class="species-select" aria-label="Species" (change)="onSpeciesFilter($event)">
     <option value="">All Species</option>
-    <option value="Dog">Dog</option>
-    <option value="Cat">Cat</option>
-    <option value="Bird">Bird</option>
-    <option value="Rabbit">Rabbit</option>
-    <option value="Other">Other</option>
+    @for (s of species; track s) {
+      <option [value]="s">{{ s }}</option>
+    }
   </select>
 </div>
 
-@if (loading) {
+@if (loading()) {
   <app-loading-spinner message="Loading pets…" />
-} @else if (!result || result.items.length === 0) {
+} @else if (visiblePets().length === 0) {
   <app-empty-state
     icon="🐾"
     title="No pets found"
@@ -28,9 +28,9 @@
   />
 } @else {
   <div class="pet-grid">
-    @for (pet of result.items; track pet.petId) {
+    @for (pet of visiblePets(); track pet.petId) {
       <div class="pet-card">
-        <div class="pet-avatar">
+        <div class="pet-avatar" aria-hidden="true">
           {{ pet.species === 'Dog' ? '🐕' : pet.species === 'Cat' ? '🐈' : '🐾' }}
         </div>
         <div class="pet-info">
@@ -40,23 +40,56 @@
           <span class="species-badge">{{ pet.species }}</span>
           <p class="breed">{{ pet.breed }}</p>
           <div class="pet-meta">
-            <span>Age: {{ pet.age }}</span>
+            @if ((pet.age ?? null) !== null) {
+              <span>Age: {{ pet.age }}</span>
+            }
             <span>{{ pet.gender }}</span>
-            <span>{{ pet.petWeight }} kg</span>
+            @if ((pet.petWeight ?? null) !== null) {
+              <span>{{ pet.petWeight }} kg</span>
+            }
           </div>
         </div>
         <div class="pet-actions">
-          <a [routerLink]="[pet.petId, 'edit']" class="btn-icon" title="Edit">✏️</a>
-          <button class="btn-icon danger" (click)="deletePet(pet.petId)" title="Delete">🗑️</button>
+          @if (canUpdate()) {
+            <a
+              [routerLink]="[pet.petId, 'edit']"
+              class="btn-icon"
+              title="Edit"
+              [attr.aria-label]="'Edit ' + pet.name"
+              >✏️</a
+            >
+          }
+          @if (canDelete()) {
+            <button
+              type="button"
+              class="btn-icon danger"
+              (click)="pendingDelete.set(pet)"
+              title="Delete"
+              [attr.aria-label]="'Delete ' + pet.name"
+            >
+              🗑️
+            </button>
+          }
         </div>
       </div>
     }
   </div>
 
-  <app-pagination
-    [currentPage]="result.page"
-    [totalPages]="result.totalPages"
-    [totalCount]="result.totalCount"
-    (pageChange)="onPageChange($event)"
-  />
+  @if (result(); as page) {
+    <app-pagination
+      [currentPage]="page.page"
+      [totalPages]="page.totalPages"
+      [totalCount]="page.totalCount"
+      (pageChange)="currentPage.set($event)"
+    />
+  }
 }
+
+<app-confirm-dialog
+  [isOpen]="pendingDelete() !== null"
+  title="Remove pet"
+  [message]="'Remove ' + (pendingDelete()?.name ?? 'this pet') + '?'"
+  confirmText="Remove"
+  (confirmed)="confirmDelete()"
+  (cancelled)="pendingDelete.set(null)"
+/>

@@ -1,16 +1,24 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { EMPTY, catchError, map, of, switchMap, tap } from 'rxjs';
 import { MedicalRecordService } from '../../core/services/medical-record.service';
 import { MedicalRecord } from '../../core/models';
 import { SearchBoxComponent } from '../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 
+interface Lookup {
+  petId: number | null;
+  records: MedicalRecord[];
+  message: string;
+}
+
 @Component({
   selector: 'app-medical-records',
-  standalone: true,
-  imports: [CommonModule, RouterLink, SearchBoxComponent, LoadingSpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, RouterLink, SearchBoxComponent, LoadingSpinnerComponent],
   template: `
     <div class="page-header">
       <h1>Medical Records</h1>
@@ -19,25 +27,25 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
     <div class="toolbar">
       <app-search-box
         placeholder="Enter Pet ID to view records…"
-        (searchChange)="loadRecords($event)"
+        (searchChange)="query.set($event)"
       />
     </div>
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner />
-    } @else if (message) {
-      <p class="no-data">{{ message }}</p>
-    } @else if (petId) {
+    } @else if (message()) {
+      <p class="no-data">{{ message() }}</p>
+    } @else if (petId(); as petId) {
       <div class="pet-banner">
-        <span class="pet-icon">🐾</span>
+        <span class="pet-icon" aria-hidden="true">🐾</span>
         <div>
-          <h2>{{ records[0]?.petName || 'Pet #' + petId }}</h2>
+          <h2>{{ records()[0]?.petName || 'Pet #' + petId }}</h2>
           <a [routerLink]="['/pets', petId]">Open the pet's page to add or edit records →</a>
         </div>
       </div>
       <div class="records-timeline">
-        @for (r of records; track r.recordId) {
+        @for (r of records(); track r.recordId) {
           <div class="record-item">
-            <div class="timeline-dot"></div>
+            <div class="timeline-dot" aria-hidden="true"></div>
             <div class="record-content">
               <div class="record-header">
                 <span class="record-type">{{ r.recordType }}</span>
@@ -179,36 +187,51 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
   ],
 })
 export class MedicalRecordsComponent {
-  private recordService = inject(MedicalRecordService);
-  petId: number | null = null;
-  records: MedicalRecord[] = [];
-  message = '';
-  loading = false;
+  private readonly recordService = inject(MedicalRecordService);
 
-  loadRecords(petIdStr: string): void {
-    const petId = Number(petIdStr);
-    if (!petId) return;
-    this.loading = true;
-    this.message = '';
-    this.recordService.getByPet(petId).subscribe({
-      next: (records) => {
-        this.petId = petId;
-        this.records = records;
-        this.loading = false;
-      },
-      error: (e: HttpErrorResponse) => {
-        this.petId = null;
-        this.records = [];
-        this.message =
-          e.status === 404
-            ? 'No pet with that ID whose records you can see.'
-            : 'The records could not be loaded.';
-        this.loading = false;
-      },
-    });
+  /** What was typed in the search box: a pet ID. */
+  protected readonly query = signal('');
+  protected readonly petId = signal<number | null>(null);
+  protected readonly records = signal<MedicalRecord[]>([]);
+  protected readonly message = signal('');
+  protected readonly loading = signal(false);
+
+  constructor() {
+    // switchMap drops the lookup still in flight, so a slow answer for an earlier ID can't overwrite a newer one.
+    toObservable(this.query)
+      .pipe(
+        map((text) => Number(text.trim())),
+        // Not a pet ID (or cleared): keep showing what is there.
+        switchMap((petId) => (Number.isInteger(petId) && petId > 0 ? this.lookup(petId) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ petId, records, message }) => {
+        this.petId.set(petId);
+        this.records.set(records);
+        this.message.set(message);
+        this.loading.set(false);
+      });
   }
 
-  download(record: MedicalRecord): void {
-    this.recordService.downloadAttachment(record.recordId).subscribe();
+  protected download(record: MedicalRecord): void {
+    this.recordService.downloadAttachment(record.recordId).subscribe({ error: () => undefined });
+  }
+
+  private lookup(petId: number) {
+    return of(petId).pipe(
+      tap(() => this.loading.set(true)),
+      switchMap(() => this.recordService.getByPet(petId)),
+      map((records): Lookup => ({ petId, records, message: '' })),
+      catchError((e: HttpErrorResponse) =>
+        of<Lookup>({
+          petId: null,
+          records: [],
+          message:
+            e.status === 404
+              ? 'No pet with that ID whose records you can see.'
+              : 'The records could not be loaded.',
+        }),
+      ),
+    );
   }
 }

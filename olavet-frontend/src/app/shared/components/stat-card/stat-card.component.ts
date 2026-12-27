@@ -1,16 +1,16 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 
 @Component({
   selector: 'app-stat-card',
-  standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DecimalPipe],
   template: `
-    <div class="stat-card" [style.border-left-color]="color">
-      <div class="stat-icon">{{ icon }}</div>
+    <div class="stat-card" [style.border-left-color]="color()">
+      <div class="stat-icon" aria-hidden="true">{{ icon() }}</div>
       <div class="stat-content">
-        <span class="stat-value">{{ value | number }}</span>
-        <span class="stat-label">{{ label }}</span>
+        <span class="stat-value">{{ value() | number }}</span>
+        <span class="stat-label">{{ label() }}</span>
       </div>
     </div>
   `,
@@ -52,8 +52,8 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class StatCardComponent {
-  @Input() icon = '📊';
-  @Input() label = '';
-  @Input() value = 0;
-  @Input() color = '#667eea';
+  readonly icon = input('📊');
+  readonly label = input('');
+  readonly value = input(0);
+  readonly color = input('#667eea');
 }

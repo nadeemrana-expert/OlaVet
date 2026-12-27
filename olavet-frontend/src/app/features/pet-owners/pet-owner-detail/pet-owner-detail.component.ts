@@ -1,23 +1,34 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
-import { WalletTransaction } from '../../../core/models';
+import { AuthService } from '../../../core/services/auth.service';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
+import { PetOwnerWithPets, WalletTransaction } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 
 @Component({
   selector: 'app-pet-owner-detail',
-  standalone: true,
-  imports: [CommonModule, RouterLink, LoadingSpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CurrencyPipe, DatePipe, RouterLink, LoadingSpinnerComponent],
   template: `
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner message="Loading owner…" />
-    } @else if (owner) {
+    } @else if (owner(); as owner) {
       <a routerLink="/pet-owners" class="back-link">← Back</a>
       <div class="detail-card">
         <div class="header">
           <h1>{{ owner.ownerName }}</h1>
-          <a [routerLink]="['edit']" class="btn-outline">Edit</a>
+          @if (canEdit()) {
+            <a [routerLink]="['edit']" class="btn-outline">Edit</a>
+          }
         </div>
         <div class="info-grid">
           <div class="info">
@@ -34,7 +45,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           </div>
         </div>
       </div>
-      @if (owner.pets?.length) {
+      @if (owner.pets.length) {
         <div class="section-card">
           <h3>Pets ({{ owner.pets.length }})</h3>
           <div class="pets-grid">
@@ -46,7 +57,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           </div>
         </div>
       }
-      @if (wallet.length) {
+      @if (wallet().length) {
         <div class="section-card">
           <h3>Wallet history</h3>
           <table class="ledger">
@@ -59,7 +70,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
               </tr>
             </thead>
             <tbody>
-              @for (t of wallet; track t.walletTransactionId) {
+              @for (t of wallet(); track t.walletTransactionId) {
                 <tr>
                   <td>{{ t.createdAt | date: 'medium' }}</td>
                   <td>{{ t.reference || t.type }}</td>
@@ -73,6 +84,9 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           </table>
         </div>
       }
+    } @else {
+      <a routerLink="/pet-owners" class="back-link">← Back</a>
+      <p>This owner could not be found.</p>
     }
   `,
   styles: [
@@ -193,25 +207,31 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   ],
 })
 export class PetOwnerDetailComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private ownerService = inject(PetOwnerService);
-  owner: any = null;
-  wallet: WalletTransaction[] = [];
-  loading = true;
+  private readonly route = inject(ActivatedRoute);
+  private readonly ownerService = inject(PetOwnerService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly owner = signal<PetOwnerWithPets | null>(null);
+  protected readonly wallet = signal<WalletTransaction[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly canEdit = computed(() => this.auth.hasPermission(Permissions.PetOwnersUpdate));
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.ownerService.getWithPets(id).subscribe({
-      next: (o) => {
-        this.owner = o;
-        this.loading = false;
+      next: (owner) => {
+        this.owner.set(owner);
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => this.loading.set(false),
     });
-    // Only the owner and admins may see it; for anyone else the API says 404 and the section stays hidden.
-    this.ownerService.getWalletTransactions(id).subscribe({
-      next: (page) => (this.wallet = page.items),
-      error: () => (this.wallet = []),
-    });
+    // The ledger is the owner's and admins' only (owners don't reach this page). Asking as a vet would get a
+    // 404 and an error toast, so don't.
+    if (this.auth.hasRole(RoleNames.Admin)) {
+      this.ownerService.getWalletTransactions(id).subscribe({
+        next: (page) => this.wallet.set(page.items),
+        error: () => this.wallet.set([]),
+      });
+    }
   }
 }

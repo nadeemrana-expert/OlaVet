@@ -1,71 +1,97 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PetService } from '../../../core/services/pet.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { Pet, UpdatePetRequest } from '../../../core/models';
+import { SPECIES } from '../species';
 
 @Component({
   selector: 'app-pet-form',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './pet-form.component.html',
   styleUrl: './pet-form.component.scss',
 })
 export class PetFormComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private petService = inject(PetService);
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private notify = inject(NotificationService);
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly petService = inject(PetService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly notify = inject(NotificationService);
 
-  form!: FormGroup;
-  isEdit = false;
-  petId: number | null = null;
-  loading = false;
-  readonly today = new Date().toISOString().slice(0, 10); // yyyy-MM-dd, for the date input max
+  protected readonly species = SPECIES;
+  /** yyyy-MM-dd in the browser's time zone, for the date input's max. */
+  protected readonly today = localDate(new Date());
+  protected readonly petId = signal<number | null>(null);
+  protected readonly saving = signal(false);
+
+  protected readonly form = this.fb.group({
+    name: ['', [Validators.required, Validators.maxLength(100)]],
+    species: ['', Validators.required],
+    breed: ['', Validators.maxLength(100)],
+    // Age is derived by the API from the date of birth, so only the date is edited.
+    dateOfBirth: [''],
+    petWeight: this.fb.control<number | null>(null, Validators.min(0)),
+    color: [''],
+    gender: ['', Validators.required],
+    petOwnerId: this.fb.control<number | null>(null, [Validators.required, Validators.min(1)]),
+  });
 
   ngOnInit(): void {
-    this.form = this.fb.group({
-      name: ['', [Validators.required, Validators.maxLength(100)]],
-      species: ['', Validators.required],
-      breed: ['', Validators.maxLength(100)],
-      // Age is derived by the API from the date of birth, so only the date is edited.
-      dateOfBirth: [null as string | null],
-      petWeight: [null, [Validators.min(0)]],
-      color: [''],
-      gender: ['', Validators.required],
-      petOwnerId: [null, Validators.required],
-    });
-
     const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.isEdit = true;
-      this.petId = Number(id);
-      this.petService.getById(this.petId).subscribe((pet) => {
-        this.form.patchValue(pet);
-      });
-    }
+    if (!id) return;
+    this.petId.set(Number(id));
+    // A pet can't move to another owner, so the owner isn't editable.
+    this.form.controls.petOwnerId.disable();
+    this.petService.getById(Number(id)).subscribe((pet) => this.fill(pet));
   }
 
-  submit(): void {
+  protected submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    this.loading = true;
-    const data = this.form.value;
+    const v = this.form.getRawValue();
+    const details: UpdatePetRequest = {
+      name: v.name.trim(),
+      species: v.species,
+      breed: v.breed.trim() || undefined,
+      dateOfBirth: v.dateOfBirth || undefined,
+      petWeight: v.petWeight ?? undefined,
+      color: v.color.trim() || undefined,
+      gender: v.gender,
+    };
+    const id = this.petId();
+    const op =
+      id === null
+        ? this.petService.create({ ...details, petOwnerId: v.petOwnerId ?? 0 })
+        : this.petService.update(id, details);
 
-    const op = this.isEdit
-      ? this.petService.update(this.petId!, data)
-      : this.petService.create(data);
-
+    this.saving.set(true);
     op.subscribe({
       next: () => {
-        this.notify.success(this.isEdit ? 'Pet updated!' : 'Pet created!');
+        this.notify.success(id === null ? 'Pet created!' : 'Pet updated!');
         this.router.navigate(['/pets']);
       },
-      error: () => (this.loading = false),
+      error: () => this.saving.set(false),
     });
   }
+
+  private fill(pet: Pet): void {
+    this.form.setValue({
+      name: pet.name,
+      species: pet.species,
+      breed: pet.breed ?? '',
+      dateOfBirth: pet.dateOfBirth ?? '',
+      petWeight: pet.petWeight ?? null,
+      color: pet.color ?? '',
+      gender: pet.gender ?? '',
+      petOwnerId: pet.petOwnerId,
+    });
+  }
+}
+
+function localDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

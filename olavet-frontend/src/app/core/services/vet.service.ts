@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -14,9 +14,9 @@ import { Review, RatingDistribution } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class VetService {
-  private readonly apiUrl = `${environment.apiUrl}/vets`;
+  private http = inject(HttpClient);
 
-  constructor(private http: HttpClient) {}
+  private readonly apiUrl = `${environment.apiUrl}/vets`;
 
   getAll(page = 1, pageSize = 10): Observable<PagedResult<Vet>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);

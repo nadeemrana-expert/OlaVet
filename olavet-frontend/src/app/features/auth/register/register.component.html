@@ -71,13 +71,19 @@
         <div class="password-wrapper">
           <input
             id="password"
-            [type]="showPassword ? 'text' : 'password'"
+            [type]="showPassword() ? 'text' : 'password'"
             formControlName="password"
             placeholder="Min 8 chars, uppercase, number, symbol"
             [class.invalid]="f['password'].touched && f['password'].invalid"
           />
-          <button type="button" class="toggle-password" (click)="togglePassword()">
-            {{ showPassword ? '🙈' : '👁️' }}
+          <button
+            type="button"
+            class="toggle-password"
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+          >
+            {{ showPassword() ? '🙈' : '👁️' }}
           </button>
         </div>
         @if (f['password'].touched && f['password'].errors) {
@@ -94,15 +100,17 @@
           type="password"
           formControlName="confirmPassword"
           placeholder="Re-enter your password"
-          [class.invalid]="f['confirmPassword'].touched && f['confirmPassword'].invalid"
+          [class.invalid]="
+            f['confirmPassword'].touched &&
+            (f['confirmPassword'].invalid || form.hasError('mismatch'))
+          "
         />
-        @if (f['confirmPassword'].touched && f['confirmPassword'].errors) {
+        @if (f['confirmPassword'].touched) {
           <span class="error-text">
-            @if (f['confirmPassword'].errors['mismatch']) {
-              Passwords do not match
-            }
-            @if (f['confirmPassword'].errors['required']) {
+            @if (f['confirmPassword'].hasError('required')) {
               Please confirm your password
+            } @else if (form.hasError('mismatch')) {
+              Passwords do not match
             }
           </span>
         }
@@ -111,16 +119,15 @@
       <div class="form-group checkbox-group">
         <label>
           <input type="checkbox" formControlName="gdprConsent" />
-          I agree to the <a href="#" target="_blank">Terms of Service</a> and
-          <a href="#" target="_blank">Privacy Policy</a>
+          I agree to the Terms of Service and Privacy Policy
         </label>
         @if (f['gdprConsent'].touched && f['gdprConsent'].errors) {
           <span class="error-text">You must accept the terms to continue</span>
         }
       </div>
 
-      <button type="submit" class="btn btn-primary" [disabled]="loading">
-        @if (loading) {
+      <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+        @if (submitting()) {
           <span class="spinner"></span> Creating account...
         } @else {
           Create Account

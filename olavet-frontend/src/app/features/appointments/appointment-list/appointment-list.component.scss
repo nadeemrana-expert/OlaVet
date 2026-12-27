@@ -98,33 +98,3 @@ tr:hover td {
     color: #fff;
   }
 }
-
-/* Status badge classes from pipe */
-:host ::ng-deep {
-  .badge {
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .badge-success {
-    background: #c6f6d5;
-    color: #276749;
-  }
-  .badge-warning {
-    background: #fefcbf;
-    color: #975a16;
-  }
-  .badge-danger {
-    background: #fed7d7;
-    color: #9b2c2c;
-  }
-  .badge-info {
-    background: #bee3f8;
-    color: #2a4365;
-  }
-  .badge-default {
-    background: #edf2f7;
-    color: #4a5568;
-  }
-}

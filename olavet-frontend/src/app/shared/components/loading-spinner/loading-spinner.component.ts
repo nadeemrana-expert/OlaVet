@@ -1,15 +1,13 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-loading-spinner',
-  standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="spinner-overlay" [class.inline]="inline">
-      <div class="spinner" [style.width.px]="size" [style.height.px]="size"></div>
-      @if (message) {
-        <p class="spinner-message">{{ message }}</p>
+    <div class="spinner-overlay" [class.inline]="inline()" role="status">
+      <div class="spinner" [style.width.px]="size()" [style.height.px]="size()"></div>
+      @if (message()) {
+        <p class="spinner-message">{{ message() }}</p>
       }
     </div>
   `,
@@ -48,7 +46,7 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class LoadingSpinnerComponent {
-  @Input() size = 40;
-  @Input() message = '';
-  @Input() inline = false;
+  readonly size = input(40);
+  readonly message = input('');
+  readonly inline = input(false);
 }

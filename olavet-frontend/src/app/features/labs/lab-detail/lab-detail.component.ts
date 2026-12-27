@@ -1,18 +1,19 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LabService } from '../../../core/services/lab.service';
+import { LabDetails, Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 @Component({
   selector: 'app-lab-detail',
-  standalone: true,
-  imports: [CommonModule, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
   template: `
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner />
-    } @else if (lab) {
+    } @else if (lab(); as lab) {
       <a routerLink="/labs" class="back-link">← Back</a>
       <div class="detail-card">
         <h1>🔬 {{ lab.labName }}</h1>
@@ -23,12 +24,18 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         </div>
       </div>
       <div class="tabs">
-        <button [class.active]="tab === 'appointments'" (click)="tab = 'appointments'">
+        <button
+          type="button"
+          [class.active]="tab() === 'appointments'"
+          (click)="tab.set('appointments')"
+        >
           Appointments
         </button>
-        <button [class.active]="tab === 'reviews'" (click)="tab = 'reviews'">Reviews</button>
+        <button type="button" [class.active]="tab() === 'reviews'" (click)="tab.set('reviews')">
+          Reviews
+        </button>
       </div>
-      @if (tab === 'appointments') {
+      @if (tab() === 'appointments') {
         @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
             <span>{{ a.appointmentDateTime | date: 'medium' }}</span>
@@ -39,8 +46,8 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
           <p class="no-data">No appointments.</p>
         }
       }
-      @if (tab === 'reviews') {
-        @for (r of reviews; track r.reviewId) {
+      @if (tab() === 'reviews') {
+        @for (r of reviews(); track r.reviewId) {
           <div class="item-card">
             <span class="stars">⭐ {{ r.rating }}</span>
             <p>{{ r.comments }}</p>
@@ -130,22 +137,23 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
   ],
 })
 export class LabDetailComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private labService = inject(LabService);
-  lab: any = null;
-  reviews: any[] = [];
-  loading = true;
-  tab: 'appointments' | 'reviews' = 'appointments';
+  private readonly route = inject(ActivatedRoute);
+  private readonly labService = inject(LabService);
+
+  protected readonly lab = signal<LabDetails | null>(null);
+  protected readonly reviews = signal<Review[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly tab = signal<'appointments' | 'reviews'>('appointments');
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.labService.getWithAppointments(id).subscribe({
       next: (l) => {
-        this.lab = l;
-        this.loading = false;
+        this.lab.set(l);
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => this.loading.set(false),
     });
-    this.labService.getReviews(id).subscribe((r) => (this.reviews = r));
+    this.labService.getReviews(id).subscribe((r) => this.reviews.set(r));
   }
 }

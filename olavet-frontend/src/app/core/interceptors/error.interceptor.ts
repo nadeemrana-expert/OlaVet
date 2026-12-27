@@ -1,4 +1,4 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
@@ -35,6 +35,13 @@ function describe(body: unknown): string {
   );
 }
 
+/**
+ * Statuses the caller handles itself, so no toast is shown for them. For example, a vet who hasn't treated a
+ * pet gets 404 for its records, and the page explains that instead:
+ * `http.get(url, { context: new HttpContext().set(HANDLED_ERRORS, [404]) })`.
+ */
+export const HANDLED_ERRORS = new HttpContextToken<readonly number[]>(() => []);
+
 /** Global HTTP error handler — shows toast notifications */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notify = inject(NotificationService);
@@ -42,6 +49,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error) => {
       const status = error.status;
+      if (req.context.get(HANDLED_ERRORS).includes(status)) {
+        return throwError(() => error);
+      }
       const message = describe(error.error);
 
       switch (status) {

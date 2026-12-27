@@ -52,6 +52,12 @@ export const Permissions = {
   LabsUpdate: 'labs.update',
   LabsDelete: 'labs.delete',
 
+  // Medical records
+  RecordsRead: 'records.read',
+  RecordsCreate: 'records.create',
+  RecordsUpdate: 'records.update',
+  RecordsDelete: 'records.delete',
+
   // Stores
   StoresRead: 'stores.read',
   StoresCreate: 'stores.create',

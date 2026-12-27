@@ -24,7 +24,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(withToken(req, auth.accessToken)).pipe(
     catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !auth.isAuthenticated) {
+      if (
+        !(error instanceof HttpErrorResponse) ||
+        error.status !== 401 ||
+        !auth.isAuthenticated()
+      ) {
         return throwError(() => error);
       }
 

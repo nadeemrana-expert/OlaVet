@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/auth.guard';
+import { Permissions } from '../../core/constants/permissions';
 
 export const petOwnersRoutes: Routes = [
   {
@@ -10,6 +12,7 @@ export const petOwnersRoutes: Routes = [
     path: 'new',
     loadComponent: () =>
       import('./pet-owner-form/pet-owner-form.component').then((m) => m.PetOwnerFormComponent),
+    canActivate: [permissionGuard(Permissions.PetOwnersCreate)],
   },
   {
     path: ':id',
@@ -22,5 +25,6 @@ export const petOwnersRoutes: Routes = [
     path: ':id/edit',
     loadComponent: () =>
       import('./pet-owner-form/pet-owner-form.component').then((m) => m.PetOwnerFormComponent),
+    canActivate: [permissionGuard(Permissions.PetOwnersUpdate)],
   },
 ];

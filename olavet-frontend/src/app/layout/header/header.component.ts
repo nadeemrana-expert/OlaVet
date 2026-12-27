@@ -1,34 +1,49 @@
-import { Component, Output, EventEmitter, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-header',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <header class="app-header">
-      <button class="menu-toggle" (click)="toggleSidebar.emit()">☰</button>
+      <button
+        type="button"
+        class="menu-toggle"
+        (click)="toggleSidebar.emit()"
+        aria-label="Toggle menu"
+      >
+        ☰
+      </button>
       <div class="header-spacer"></div>
       <div class="header-actions">
-        <div class="user-menu" (click)="showDropdown = !showDropdown">
-          <div class="avatar">{{ userInitials }}</div>
-          <div class="user-info">
-            <span class="user-name"
-              >{{ auth.currentUser?.firstName }} {{ auth.currentUser?.lastName }}</span
-            >
-            <span class="user-role">{{ primaryRole }}</span>
-          </div>
-          <span class="dropdown-arrow">▾</span>
-        </div>
+        <button
+          type="button"
+          class="user-menu"
+          (click)="menuOpen.set(!menuOpen())"
+          [attr.aria-expanded]="menuOpen()"
+          aria-haspopup="menu"
+        >
+          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <span class="user-info">
+            <span class="user-name">{{ user()?.firstName }} {{ user()?.lastName }}</span>
+            <span class="user-role">{{ primaryRole() }}</span>
+          </span>
+          <span class="dropdown-arrow" aria-hidden="true">▾</span>
+        </button>
 
-        @if (showDropdown) {
-          <div class="dropdown-menu" (click)="showDropdown = false">
-            <a routerLink="/profile" class="dropdown-item">👤 Profile</a>
-            <a routerLink="/settings" class="dropdown-item">⚙️ Settings</a>
-            <hr />
-            <button class="dropdown-item logout" (click)="auth.logout()">🚪 Logout</button>
+        @if (menuOpen()) {
+          <div class="dropdown-menu" role="menu">
+            <button type="button" role="menuitem" class="dropdown-item logout" (click)="logout()">
+              🚪 Logout
+            </button>
           </div>
         }
       </div>
@@ -66,6 +81,11 @@ import { AuthService } from '../../core/services/auth.service';
         position: relative;
       }
       .user-menu {
+        background: none;
+        border: none;
+        font: inherit;
+        color: inherit;
+        text-align: left;
         display: flex;
         align-items: center;
         gap: 0.6rem;
@@ -145,17 +165,20 @@ import { AuthService } from '../../core/services/auth.service';
   ],
 })
 export class HeaderComponent {
-  @Output() toggleSidebar = new EventEmitter<void>();
-  auth = inject(AuthService);
-  showDropdown = false;
+  private readonly auth = inject(AuthService);
 
-  get userInitials(): string {
-    const u = this.auth.currentUser;
-    if (!u) return '?';
-    return `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase();
-  }
+  readonly toggleSidebar = output<void>();
+  protected readonly menuOpen = signal(false);
+  protected readonly user = this.auth.currentUser;
 
-  get primaryRole(): string {
-    return this.auth.roles[0] ?? 'User';
+  protected readonly initials = computed(() => {
+    const u = this.user();
+    return u ? `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase() : '?';
+  });
+  protected readonly primaryRole = computed(() => this.auth.roles()[0] ?? 'User');
+
+  protected logout(): void {
+    this.menuOpen.set(false);
+    this.auth.logout();
   }
 }

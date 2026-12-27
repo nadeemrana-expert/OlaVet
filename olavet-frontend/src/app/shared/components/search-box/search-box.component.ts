@@ -1,18 +1,33 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, Subject, takeUntil } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 @Component({
   selector: 'app-search-box',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule],
   template: `
     <div class="search-box">
-      <span class="search-icon">🔍</span>
-      <input [formControl]="searchControl" [placeholder]="placeholder" type="text" />
-      @if (searchControl.value) {
-        <button class="clear-btn" (click)="clear()">✕</button>
+      <span class="search-icon" aria-hidden="true">🔍</span>
+      <input
+        [formControl]="searchControl"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="placeholder()"
+        type="search"
+      />
+      @if (value()) {
+        <button type="button" class="clear-btn" (click)="clear()" aria-label="Clear search">
+          ✕
+        </button>
       }
     </div>
   `,
@@ -53,23 +68,25 @@ import { debounceTime, distinctUntilChanged, Subject, takeUntil } from 'rxjs';
     `,
   ],
 })
-export class SearchBoxComponent implements OnInit, OnDestroy {
-  @Input() placeholder = 'Search...';
-  @Input() debounce = 400;
-  @Output() searchChange = new EventEmitter<string>();
+export class SearchBoxComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
 
-  searchControl = new FormControl('');
-  private destroy$ = new Subject<void>();
+  readonly placeholder = input('Search...');
+  readonly debounce = input(400);
+  readonly searchChange = output<string>();
+
+  readonly searchControl = new FormControl('', { nonNullable: true });
+  protected readonly value = toSignal(this.searchControl.valueChanges, { initialValue: '' });
 
   ngOnInit(): void {
+    // In ngOnInit, not the constructor: the debounce input isn't set until then.
     this.searchControl.valueChanges
-      .pipe(debounceTime(this.debounce), distinctUntilChanged(), takeUntil(this.destroy$))
-      .subscribe((value) => this.searchChange.emit(value ?? ''));
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+      .pipe(
+        debounceTime(this.debounce()),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => this.searchChange.emit(value));
   }
 
   clear(): void {

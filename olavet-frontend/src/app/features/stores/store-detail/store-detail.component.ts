@@ -1,17 +1,18 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreService } from '../../../core/services/store.service';
+import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 
 @Component({
   selector: 'app-store-detail',
-  standalone: true,
-  imports: [CommonModule, RouterLink, LoadingSpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CurrencyPipe, RouterLink, LoadingSpinnerComponent],
   template: `
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner />
-    } @else if (store) {
+    } @else if (store(); as store) {
       <a routerLink="/stores" class="back-link">← Back</a>
       <div class="store-header">
         <h1>{{ store.storeName }}</h1>
@@ -19,7 +20,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
       </div>
       <h3>Inventory</h3>
       <div class="inventory-grid">
-        @for (item of store.inventory; track item) {
+        @for (item of store.inventory; track item.inventoryId) {
           <div class="med-card">
             <h4>{{ item.medicineName }}</h4>
             <p class="price">{{ item.price | currency }}</p>
@@ -92,19 +93,20 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   ],
 })
 export class StoreDetailComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private storeService = inject(StoreService);
-  store: any = null;
-  loading = true;
+  private readonly route = inject(ActivatedRoute);
+  private readonly storeService = inject(StoreService);
+
+  protected readonly store = signal<StoreWithInventory | null>(null);
+  protected readonly loading = signal(true);
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.storeService.getWithInventory(id).subscribe({
       next: (s) => {
-        this.store = s;
-        this.loading = false;
+        this.store.set(s);
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => this.loading.set(false),
     });
   }
 }

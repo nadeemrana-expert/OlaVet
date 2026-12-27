@@ -1,18 +1,16 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-empty-state',
-  standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="empty-state">
-      <span class="empty-icon">{{ icon }}</span>
-      <h3>{{ title }}</h3>
-      @if (message) {
-        <p>{{ message }}</p>
+      <span class="empty-icon" aria-hidden="true">{{ icon() }}</span>
+      <h3>{{ title() }}</h3>
+      @if (message()) {
+        <p>{{ message() }}</p>
       }
-      <ng-content></ng-content>
+      <ng-content />
     </div>
   `,
   styles: [
@@ -40,7 +38,7 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class EmptyStateComponent {
-  @Input() icon = '📭';
-  @Input() title = 'No data found';
-  @Input() message = '';
+  readonly icon = input('📭');
+  readonly title = input('No data found');
+  readonly message = input('');
 }

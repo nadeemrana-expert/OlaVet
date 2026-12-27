@@ -1,22 +1,17 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { StoreService } from '../../../core/services/store.service';
-import { PagedResult } from '../../../core/models/common.model';
+import { Store } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 
 @Component({
   selector: 'app-store-list',
-  standalone: true,
-  imports: [
-    CommonModule,
-    RouterLink,
-    SearchBoxComponent,
-    LoadingSpinnerComponent,
-    EmptyStateComponent,
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, SearchBoxComponent, LoadingSpinnerComponent, EmptyStateComponent],
   template: `
     <div class="page-header">
       <div>
@@ -25,17 +20,17 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
       </div>
     </div>
     <div class="toolbar">
-      <app-search-box placeholder="Search stores…" (searchChange)="onSearch($event)" />
+      <app-search-box placeholder="Search stores…" (searchChange)="searchTerm.set($event)" />
     </div>
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner message="Loading stores…" />
-    } @else if (stores.length === 0) {
+    } @else if (stores().length === 0) {
       <app-empty-state icon="💊" title="No stores found" />
     } @else {
       <div class="store-grid">
-        @for (s of stores; track s.storeId) {
+        @for (s of stores(); track s.storeId) {
           <div class="store-card">
-            <div class="store-icon">💊</div>
+            <div class="store-icon" aria-hidden="true">💊</div>
             <h3>
               <a [routerLink]="[s.storeId]">{{ s.storeName }}</a>
             </h3>
@@ -110,33 +105,29 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
     `,
   ],
 })
-export class StoreListComponent implements OnInit {
-  private storeService = inject(StoreService);
-  stores: any[] = [];
-  loading = true;
+export class StoreListComponent {
+  private readonly storeService = inject(StoreService);
 
-  ngOnInit(): void {
-    this.load();
-  }
+  protected readonly searchTerm = signal('');
+  protected readonly stores = signal<Store[]>([]);
+  protected readonly loading = signal(true);
 
-  load(): void {
-    this.storeService.getAll(1, 50).subscribe({
-      next: (r) => {
-        this.stores = r.items;
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
-  }
-
-  onSearch(term: string): void {
-    this.loading = true;
-    this.storeService.search(term).subscribe({
-      next: (s) => {
-        this.stores = s;
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
+  constructor() {
+    // An empty search goes back to the full list; switchMap drops a stale request still in flight.
+    toObservable(this.searchTerm)
+      .pipe(
+        tap(() => this.loading.set(true)),
+        switchMap((term) =>
+          (term
+            ? this.storeService.search(term)
+            : this.storeService.getAll(1, 50).pipe(map((page) => page.items))
+          ).pipe(catchError(() => of<Store[]>([]))),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((stores) => {
+        this.stores.set(stores);
+        this.loading.set(false);
+      });
   }
 }

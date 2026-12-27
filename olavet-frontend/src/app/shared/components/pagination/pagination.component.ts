@@ -1,39 +1,43 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-pagination',
-  standalone: true,
-  imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="pagination" *ngIf="totalPages > 1">
-      <button
-        (click)="onPageChange(currentPage - 1)"
-        [disabled]="currentPage === 1"
-        class="page-btn"
-      >
-        ← Prev
-      </button>
-      @for (p of pages; track p) {
+    @if (totalPages() > 1) {
+      <nav class="pagination" aria-label="Pages">
         <button
-          (click)="onPageChange(p)"
-          [class.active]="p === currentPage"
-          class="page-btn page-number"
+          type="button"
+          (click)="go(currentPage() - 1)"
+          [disabled]="currentPage() === 1"
+          class="page-btn"
         >
-          {{ p }}
+          ← Prev
         </button>
-      }
-      <button
-        (click)="onPageChange(currentPage + 1)"
-        [disabled]="currentPage === totalPages"
-        class="page-btn"
-      >
-        Next →
-      </button>
-      <span class="page-info"
-        >Page {{ currentPage }} of {{ totalPages }} ({{ totalCount }} items)</span
-      >
-    </nav>
+        @for (p of pages(); track p) {
+          <button
+            type="button"
+            (click)="go(p)"
+            [class.active]="p === currentPage()"
+            [attr.aria-current]="p === currentPage() ? 'page' : null"
+            class="page-btn page-number"
+          >
+            {{ p }}
+          </button>
+        }
+        <button
+          type="button"
+          (click)="go(currentPage() + 1)"
+          [disabled]="currentPage() === totalPages()"
+          class="page-btn"
+        >
+          Next →
+        </button>
+        <span class="page-info"
+          >Page {{ currentPage() }} of {{ totalPages() }} ({{ totalCount() }} items)</span
+        >
+      </nav>
+    }
   `,
   styles: [
     `
@@ -75,26 +79,24 @@ import { CommonModule } from '@angular/common';
   ],
 })
 export class PaginationComponent {
-  @Input() currentPage = 1;
-  @Input() totalPages = 1;
-  @Input() totalCount = 0;
-  @Output() pageChange = new EventEmitter<number>();
+  readonly currentPage = input(1);
+  readonly totalPages = input(1);
+  readonly totalCount = input(0);
+  readonly pageChange = output<number>();
 
-  get pages(): number[] {
+  /** Up to two pages either side of the current one. */
+  readonly pages = computed(() => {
     const delta = 2;
     const range: number[] = [];
-    for (
-      let i = Math.max(1, this.currentPage - delta);
-      i <= Math.min(this.totalPages, this.currentPage + delta);
-      i++
-    ) {
+    const last = Math.min(this.totalPages(), this.currentPage() + delta);
+    for (let i = Math.max(1, this.currentPage() - delta); i <= last; i++) {
       range.push(i);
     }
     return range;
-  }
+  });
 
-  onPageChange(page: number): void {
-    if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
+  go(page: number): void {
+    if (page >= 1 && page <= this.totalPages() && page !== this.currentPage()) {
       this.pageChange.emit(page);
     }
   }

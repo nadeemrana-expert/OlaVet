@@ -1,31 +1,31 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { DashboardService } from '../../../core/services/dashboard.service';
+import { Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 @Component({
   selector: 'app-review-list',
-  standalone: true,
-  imports: [CommonModule, LoadingSpinnerComponent, EmptyStateComponent, TimeAgoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [LoadingSpinnerComponent, EmptyStateComponent, TimeAgoPipe],
   template: `
     <div class="page-header">
       <h1>Reviews</h1>
       <p class="subtitle">All reviews across the platform</p>
     </div>
-    @if (loading) {
+    @if (loading()) {
       <app-loading-spinner />
-    } @else if (reviews.length === 0) {
+    } @else if (reviews().length === 0) {
       <app-empty-state icon="⭐" title="No reviews yet" />
     } @else {
       <div class="reviews-list">
-        @for (r of reviews; track r.reviewId) {
+        @for (r of reviews(); track r.reviewId) {
           <div class="review-card">
             <div class="review-header">
-              <div class="stars">
-                @for (s of [1, 2, 3, 4, 5]; track s) {
-                  <span [class.filled]="s <= r.rating">★</span>
+              <div class="stars" [attr.aria-label]="r.rating + ' out of 5 stars'" role="img">
+                @for (s of starSlots; track s) {
+                  <span [class.filled]="s <= r.rating" aria-hidden="true">★</span>
                 }
               </div>
               <span class="date">{{ r.reviewDateTime | timeAgo }}</span>
@@ -94,17 +94,19 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
   ],
 })
 export class ReviewListComponent implements OnInit {
-  private dashboardService = inject(DashboardService);
-  reviews: any[] = [];
-  loading = true;
+  private readonly dashboardService = inject(DashboardService);
+
+  protected readonly reviews = signal<Review[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly starSlots = [1, 2, 3, 4, 5];
 
   ngOnInit(): void {
     this.dashboardService.getRecentReviews().subscribe({
       next: (r) => {
-        this.reviews = r;
-        this.loading = false;
+        this.reviews.set(r);
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => this.loading.set(false),
     });
   }
 }
