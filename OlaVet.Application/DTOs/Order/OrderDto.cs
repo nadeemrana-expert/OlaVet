@@ -2,6 +2,7 @@
 // File: OlaVet.Application/DTOs/Order/OrderDto.cs
 // =============================================
 
+using OlaVet.Application.DTOs.Payment;
 using OlaVet.Domain.Enums;
 
 namespace OlaVet.Application.DTOs.Order;
@@ -35,6 +36,9 @@ public record MedicineOrderSummaryDto
 public record MedicineOrderDto : MedicineOrderSummaryDto
 {
     public IReadOnlyList<OrderItemDto> Items { get; init; } = [];
+
+    /// <summary>The wallet payment taken when the order was placed; null for orders from before payments existed.</summary>
+    public PaymentInfoDto? Payment { get; init; }
 }
 
 public record OrderItemDto
@@ -66,9 +70,8 @@ public record CreateOrderItemDto
     public int Quantity { get; init; }
 }
 
-/// <summary>Request to change an order's status (used by the order workflow).</summary>
+/// <summary>PATCH /orders/{id}/status</summary>
 public record UpdateOrderStatusDto
 {
     public OrderStatus Status { get; init; }
-    public string? Notes { get; init; }
 }

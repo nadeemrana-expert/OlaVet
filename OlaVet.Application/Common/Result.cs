@@ -90,4 +90,9 @@ public class Result
     public static Result NotFound(string error) => Failure(error, ErrorType.NotFound);
     public static Result Forbidden(string error = "You don't have access to this resource.") => Failure(error, ErrorType.Forbidden);
     public static Result Conflict(string error) => Failure(error, ErrorType.Conflict);
+
+    /// <summary>The same failure as a <see cref="Result{T}"/>, to return from a method that produces a value.</summary>
+    public Result<T> As<T>() => IsSuccess
+        ? throw new InvalidOperationException("Only a failed result can be re-typed.")
+        : Result<T>.Failure(Error!, ErrorType);
 }

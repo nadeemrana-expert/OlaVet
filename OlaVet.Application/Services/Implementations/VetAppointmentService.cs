@@ -190,6 +190,13 @@ public class VetAppointmentService(
             return Result<VetAppointmentDto>.Conflict("That slot has just been booked. Please pick another.");
         }
 
+        // The fee is paid from the wallet when booking and refunded if the vet rejects or anyone cancels.
+        if (!owner.CanAfford(vet.Fee))
+        {
+            return Result<VetAppointmentDto>.Failure(
+                $"Your wallet balance ({Workflow.Money(owner.Wallet)}) doesn't cover the fee ({Workflow.Money(vet.Fee)}).");
+        }
+
         var appointment = new VetAppointment
         {
             PetId = pet.PetId,
@@ -201,8 +208,22 @@ public class VetAppointmentService(
             Reason = Trimmed(dto.Reason),
             Notes = Trimmed(dto.Notes),
             CreatedDate = now,
+            VetPayment = new VetPayment
+            {
+                PetOwnerId = owner.PetOwnerId,
+                VetId = vet.VetId,
+                Amount = vet.Fee,
+                PaymentDateTime = now,
+                PaymentMethod = PaymentMethod.Wallet,
+                TransactionId = Workflow.NewTransactionId("VET"),
+            },
         };
 
+        var local = TimeZoneInfo.ConvertTimeFromUtc(at, Zone);
+        owner.Pay(vet.Fee, Workflow.Reference($"Vet appointment: {pet.Name} with {vet.VetName}, {Workflow.When(local)}"), now);
+
+        // One SaveChanges: the appointment, the payment, the balance and the ledger row are written together,
+        // and the owner's row version rejects a concurrent spend of the same money (409).
         await unitOfWork.VetAppointments.AddAsync(appointment, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -211,6 +232,52 @@ public class VetAppointmentService(
         appointment.PetOwner = owner;
         logger.LogInformation("Vet appointment {AppointmentId} booked for pet {PetId} with vet {VetId} at {At:o}",
             appointment.VetAppointmentId, pet.PetId, vet.VetId, at);
+        return appointment.ToDto();
+    }
+
+    public async Task<Result<VetAppointmentDto>> ChangeStatusAsync(int id, UpdateAppointmentStatusDto dto, CancellationToken ct = default)
+    {
+        var appointment = await unitOfWork.VetAppointments.GetWithDetailsAsync(id);
+        if (appointment is null || !CanSee(appointment))
+        {
+            return Result<VetAppointmentDto>.NotFound($"Vet appointment with ID {id} not found");
+        }
+
+        var isProvider = currentUser.IsAdmin() || (currentUser.IsInRole(RoleNames.Vet) && currentUser.VetId == appointment.VetId);
+        var isOwner = currentUser.IsPetOwner() && currentUser.PetOwnerId == appointment.PetOwnerId;
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        if (AppointmentWorkflow.Check(appointment.Status, dto.Status, appointment.AppointmentDateTime, now, isProvider, isOwner, "vet") is { } refused)
+        {
+            return refused.As<VetAppointmentDto>();
+        }
+
+        if (appointment.Status == dto.Status)
+        {
+            return appointment.ToDto(); // already there: repeating the request changes nothing
+        }
+
+        if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
+        {
+            return Result<VetAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
+        }
+
+        var from = appointment.Status;
+        appointment.Status = dto.Status;
+        appointment.Notes = notes;
+        if (dto.Status == AppointmentStatus.Completed)
+        {
+            appointment.CompletedDate = now;
+        }
+
+        if (AppointmentWorkflow.Refunds(dto.Status) && appointment.VetPayment is { } payment)
+        {
+            appointment.PetOwner.Refund(payment, $"Refund: vet appointment #{appointment.VetAppointmentId} {dto.Status.ToString().ToLowerInvariant()}", now);
+        }
+
+        await unitOfWork.SaveChangesAsync(ct); // the appointment's row version rejects a concurrent change (409)
+        logger.LogInformation("Vet appointment {AppointmentId} changed from {From} to {To} by user {UserId}",
+            appointment.VetAppointmentId, from, dto.Status, currentUser.UserId);
         return appointment.ToDto();
     }
 

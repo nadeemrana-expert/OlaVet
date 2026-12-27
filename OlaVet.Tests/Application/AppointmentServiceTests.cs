@@ -28,7 +28,7 @@ public sealed class AppointmentServiceTests : IDisposable
     private readonly OlaVetDbContext _db = new(new DbContextOptionsBuilder<OlaVetDbContext>()
         .UseInMemoryDatabase($"appointments-{Guid.NewGuid()}").Options);
 
-    private readonly PetOwner _ann = new() { OwnerName = "Ann", Email = "a@x", ContactNumber = "1" };
+    private readonly PetOwner _ann = new() { OwnerName = "Ann", Email = "a@x", ContactNumber = "1", Wallet = 5000 };
     private readonly PetOwner _bob = new() { OwnerName = "Bob", Email = "b@x", ContactNumber = "2" };
     private readonly Pet _rex;
     private readonly Pet _tom;
@@ -57,11 +57,11 @@ public sealed class AppointmentServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private VetAppointmentService Vets(ICurrentUser user) =>
-        new(new UnitOfWork(_db), user, Karachi, new FixedClock(Now), NullLogger<VetAppointmentService>.Instance);
+    private VetAppointmentService Vets(ICurrentUser user, DateTimeOffset? now = null) =>
+        new(new UnitOfWork(_db), user, Karachi, new FixedClock(now ?? Now), NullLogger<VetAppointmentService>.Instance);
 
-    private LabAppointmentService Labs(ICurrentUser user) =>
-        new(new UnitOfWork(_db), user, new FixedClock(Now), NullLogger<LabAppointmentService>.Instance);
+    private LabAppointmentService Labs(ICurrentUser user, DateTimeOffset? now = null) =>
+        new(new UnitOfWork(_db), user, new FixedClock(now ?? Now), NullLogger<LabAppointmentService>.Instance);
 
     /// <summary>A local Karachi wall-clock time as the instant a browser would send.</summary>
     private static DateTimeOffset Local(DateOnly date, int hour, int minute = 0) =>
@@ -288,5 +288,148 @@ public sealed class AppointmentServiceTests : IDisposable
         (await Labs(FakeCurrentUser.Vet(_sara.VetId)).GetByIdAsync(rexAtLab.LabAppointmentId)).ErrorType.Should().Be(ErrorType.NotFound);
         (await Labs(FakeCurrentUser.LabTechnician(null)).GetPagedAsync(1, 10)).ErrorType.Should().Be(ErrorType.Forbidden);
         (await Labs(FakeCurrentUser.StoreManager(1)).GetUpcomingAsync(7)).ErrorType.Should().Be(ErrorType.Forbidden);
+    }
+
+    // ------------------------------------------------------------------ payment and workflow
+
+    private static UpdateAppointmentStatusDto To(AppointmentStatus status, string? notes = null) => new() { Status = status, Notes = notes };
+
+    private async Task<VetAppointmentDto> BookRexWithAli(DateTimeOffset at) =>
+        (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(Booking(_rex, _ali, at))).Data!;
+
+    private async Task<decimal> AnnsWallet()
+    {
+        await _db.Entry(_ann).ReloadAsync();
+        return _ann.Wallet;
+    }
+
+    [Fact]
+    public async Task Booking_PaysTheFeeFromTheWallet_WithALedgerEntry()
+    {
+        var booked = await BookRexWithAli(Local(NextMonday, 9));
+
+        booked.Payment.Should().BeEquivalentTo(new { Amount = 1500m, PaymentMethod = "Wallet", RefundedAt = (DateTime?)null });
+        (await AnnsWallet()).Should().Be(3500);
+        var entry = await _db.WalletTransactions.SingleAsync();
+        entry.Should().BeEquivalentTo(new { Type = WalletTransactionType.Payment, Amount = -1500m, BalanceAfter = 3500m });
+        entry.Reference.Should().Contain("Rex").And.Contain("Dr Ali").And.Contain("12 Jan 2026 09:00", "the reference shows the local time");
+    }
+
+    [Fact]
+    public async Task Booking_WithoutEnoughInTheWallet_IsRefused_AndNothingIsCharged()
+    {
+        _ann.Wallet = 1000;
+        await _db.SaveChangesAsync();
+
+        var result = await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(Booking(_rex, _ali, Local(NextMonday, 9)));
+
+        result.ErrorType.Should().Be(ErrorType.Failure);
+        result.Error.Should().Contain("PKR 1,000.00").And.Contain("PKR 1,500.00");
+        (await _db.VetAppointments.CountAsync()).Should().Be(0);
+        (await _db.WalletTransactions.CountAsync()).Should().Be(0);
+        (await AnnsWallet()).Should().Be(1000);
+    }
+
+    [Fact]
+    public async Task TheVet_ConfirmsAndCompletes_AndOnlyOnceTheAppointmentHasStarted()
+    {
+        var id = (await BookRexWithAli(Local(NextMonday, 9))).VetAppointmentId;
+        var ali = FakeCurrentUser.Vet(_ali.VetId);
+
+        (await Vets(ali).ChangeStatusAsync(id, To(AppointmentStatus.Confirmed))).Data!.Status.Should().Be("Confirmed");
+        (await Vets(ali).ChangeStatusAsync(id, To(AppointmentStatus.Completed)))
+            .ErrorType.Should().Be(ErrorType.Validation, "it's next week");
+
+        var afterwards = Local(NextMonday, 9, 30);
+        var done = (await Vets(ali, afterwards).ChangeStatusAsync(id, To(AppointmentStatus.Completed, "Vaccinated"))).Data!;
+        done.Status.Should().Be("Completed");
+        done.CompletedDate.Should().Be(afterwards.UtcDateTime);
+        done.Notes.Should().Be("Completed: Vaccinated");
+        done.Payment!.RefundedAt.Should().BeNull("a completed appointment keeps its payment");
+    }
+
+    [Fact]
+    public async Task OnlyTheVetOrAnAdmin_MovesAnAppointmentAlong()
+    {
+        var id = (await BookRexWithAli(Local(NextMonday, 9))).VetAppointmentId;
+
+        (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).ChangeStatusAsync(id, To(AppointmentStatus.Confirmed)))
+            .ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Vets(FakeCurrentUser.Vet(_sara.VetId)).ChangeStatusAsync(id, To(AppointmentStatus.Confirmed)))
+            .ErrorType.Should().Be(ErrorType.NotFound, "another vet can't even see it");
+        (await Vets(FakeCurrentUser.Owner(_bob.PetOwnerId)).ChangeStatusAsync(id, To(AppointmentStatus.Cancelled)))
+            .ErrorType.Should().Be(ErrorType.NotFound);
+        (await Vets(FakeCurrentUser.Admin()).ChangeStatusAsync(id, To(AppointmentStatus.Confirmed))).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Rejecting_RefundsTheFee_Once()
+    {
+        var id = (await BookRexWithAli(Local(NextMonday, 9))).VetAppointmentId;
+        var ali = Vets(FakeCurrentUser.Vet(_ali.VetId));
+
+        var rejected = (await ali.ChangeStatusAsync(id, To(AppointmentStatus.Rejected, "On leave that week"))).Data!;
+        (await ali.ChangeStatusAsync(id, To(AppointmentStatus.Rejected))).IsSuccess.Should().BeTrue("repeating the status is harmless");
+
+        rejected.Payment!.RefundedAt.Should().Be(Now.UtcDateTime);
+        rejected.Notes.Should().Be("Rejected: On leave that week");
+        (await AnnsWallet()).Should().Be(5000);
+        (await _db.WalletTransactions.OrderBy(t => t.WalletTransactionId).Select(t => t.Type).ToListAsync())
+            .Should().Equal(WalletTransactionType.Payment, WalletTransactionType.Refund);
+    }
+
+    [Fact]
+    public async Task TheOwner_CanCancelUntilTheAppointmentStarts_AndIsRefunded()
+    {
+        var soon = (await BookRexWithAli(Local(NextMonday, 9))).VetAppointmentId;
+        var later = (await BookRexWithAli(Local(NextMonday, 10))).VetAppointmentId;
+        var ann = FakeCurrentUser.Owner(_ann.PetOwnerId);
+        var duringTheFirst = Local(NextMonday, 9, 10);
+
+        (await Vets(ann, duringTheFirst).ChangeStatusAsync(soon, To(AppointmentStatus.Cancelled)))
+            .ErrorType.Should().Be(ErrorType.Validation, "it has started");
+        (await Vets(ann, duringTheFirst).ChangeStatusAsync(later, To(AppointmentStatus.Cancelled))).Data!.Status.Should().Be("Cancelled");
+        (await Vets(FakeCurrentUser.Vet(_ali.VetId), duringTheFirst).ChangeStatusAsync(soon, To(AppointmentStatus.Cancelled)))
+            .IsSuccess.Should().BeTrue("the vet can still cancel");
+
+        (await AnnsWallet()).Should().Be(5000);
+    }
+
+    [Fact]
+    public async Task ANoShow_KeepsThePayment_AndFinishedAppointmentsDontChange()
+    {
+        var id = (await BookRexWithAli(Local(NextMonday, 9))).VetAppointmentId;
+        var ali = FakeCurrentUser.Vet(_ali.VetId);
+        await Vets(ali).ChangeStatusAsync(id, To(AppointmentStatus.Confirmed));
+
+        (await Vets(ali, Local(NextMonday, 10)).ChangeStatusAsync(id, To(AppointmentStatus.NoShow))).Data!.Payment!.RefundedAt.Should().BeNull();
+        (await Vets(ali, Local(NextMonday, 10)).ChangeStatusAsync(id, To(AppointmentStatus.Cancelled)))
+            .ErrorType.Should().Be(ErrorType.Conflict);
+        (await Vets(ali).ChangeStatusAsync(id, To(AppointmentStatus.Pending))).ErrorType.Should().Be(ErrorType.Conflict);
+        (await AnnsWallet()).Should().Be(3500);
+    }
+
+    [Fact]
+    public async Task LabAppointments_AreRunByTheirLabsTechnicians_AndRefundedWhenCancelled()
+    {
+        Booked(_rex, _ali, Local(Monday, 9), AppointmentStatus.Completed); // makes Rex Dr Ali's patient
+        var booked = (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(new CreateLabAppointmentDto
+        {
+            PetId = _rex.PetId, PetOwnerId = _ann.PetOwnerId, LabId = _lab.LabId,
+            AppointmentDateTime = Local(NextMonday, 9), TestIds = [_cbc.LabTestId],
+        })).Data!;
+        booked.Payment!.Amount.Should().Be(900);
+        (await AnnsWallet()).Should().Be(4100);
+
+        (await Labs(FakeCurrentUser.LabTechnician(_otherLab.LabId)).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Confirmed)))
+            .ErrorType.Should().Be(ErrorType.NotFound);
+        (await Labs(FakeCurrentUser.Vet(_ali.VetId)).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Confirmed)))
+            .ErrorType.Should().Be(ErrorType.Forbidden, "the vet can see their patient's lab work but doesn't run the lab");
+
+        var technician = FakeCurrentUser.LabTechnician(_lab.LabId);
+        (await Labs(technician).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Confirmed))).IsSuccess.Should().BeTrue();
+        (await Labs(technician).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Cancelled, "Reagent shortage")))
+            .Data!.Payment!.RefundedAt.Should().NotBeNull();
+        (await AnnsWallet()).Should().Be(5000);
     }
 }

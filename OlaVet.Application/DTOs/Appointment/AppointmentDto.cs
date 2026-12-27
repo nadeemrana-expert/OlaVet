@@ -3,6 +3,7 @@
 // DTOs for vet and lab appointments. Instants are UTC (serialized with a trailing "Z").
 // =============================================
 
+using OlaVet.Application.DTOs.Payment;
 using OlaVet.Domain.Enums;
 
 namespace OlaVet.Application.DTOs.Appointment;
@@ -29,6 +30,9 @@ public record VetAppointmentDto
 
     public DateTime CreatedDate { get; init; }
     public DateTime? CompletedDate { get; init; }
+
+    /// <summary>The wallet payment taken at booking; null for bookings made before payments existed.</summary>
+    public PaymentInfoDto? Payment { get; init; }
 }
 
 /// <summary>A lab appointment as listed (without its tests).</summary>
@@ -54,6 +58,9 @@ public record LabAppointmentDto : LabAppointmentSummaryDto
     public decimal TotalFee { get; init; }
     public DateTime CreatedDate { get; init; }
     public DateTime? CompletedDate { get; init; }
+
+    /// <summary>The wallet payment taken at booking; null for bookings made before payments existed.</summary>
+    public PaymentInfoDto? Payment { get; init; }
 }
 
 public record LabAppointmentTestDto
@@ -108,7 +115,10 @@ public record CreateLabAppointmentDto
     public List<int> TestIds { get; init; } = [];
 }
 
-/// <summary>Changing an appointment's status (the status endpoints arrive with the appointment workflow).</summary>
+/// <summary>
+/// PATCH /appointments/{vet|lab}/{id}/status. <see cref="Notes"/> (e.g. why it was rejected) is added to the
+/// appointment's notes.
+/// </summary>
 public record UpdateAppointmentStatusDto
 {
     public AppointmentStatus Status { get; init; }

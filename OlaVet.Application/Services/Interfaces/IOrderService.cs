@@ -18,7 +18,13 @@ public interface IOrderService
 
     /// <summary>
     /// Places an order: checks the store sells every item in the requested quantity, copies today's prices onto
-    /// the lines and computes the total. Stock is reserved when the store confirms the order.
+    /// the lines and computes the total, then takes the stock and the payment (from the owner's wallet).
     /// </summary>
     Task<Result<MedicineOrderDto>> CreateAsync(CreateOrderDto dto, CancellationToken ct = default);
+
+    /// <summary>
+    /// The store confirms, dispatches and delivers; the store or (while it's pending) the owner cancels.
+    /// Cancelling refunds the payment and returns the stock. Repeating the current status changes nothing.
+    /// </summary>
+    Task<Result<MedicineOrderDto>> ChangeStatusAsync(int id, UpdateOrderStatusDto dto, CancellationToken ct = default);
 }

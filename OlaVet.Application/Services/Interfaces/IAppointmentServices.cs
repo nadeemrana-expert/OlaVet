@@ -29,9 +29,16 @@ public interface IVetAppointmentService
 
     /// <summary>
     /// Books a pending appointment: the pet must be the owner's, the vet active, and the time a free,
-    /// future slot of the vet's hours.
+    /// future slot of the vet's hours. The vet's fee is paid from the owner's wallet.
     /// </summary>
     Task<Result<VetAppointmentDto>> CreateAsync(CreateVetAppointmentDto dto, CancellationToken ct = default);
+
+    /// <summary>
+    /// Moves the appointment along its lifecycle (see AppointmentWorkflow): the vet confirms, rejects, completes
+    /// or marks a no-show; the owner or the vet cancels. Rejecting or cancelling refunds the fee. Repeating the
+    /// current status changes nothing.
+    /// </summary>
+    Task<Result<VetAppointmentDto>> ChangeStatusAsync(int id, UpdateAppointmentStatusDto dto, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -50,7 +57,10 @@ public interface ILabAppointmentService
 
     /// <summary>
     /// Books a pending appointment with its tests; each test's fee is the list price less the lab's discount,
-    /// fixed at booking time.
+    /// fixed at booking time. The total is paid from the owner's wallet.
     /// </summary>
     Task<Result<LabAppointmentDto>> CreateAsync(CreateLabAppointmentDto dto, CancellationToken ct = default);
+
+    /// <summary>As for vet appointments, with the lab's technicians in the vet's place.</summary>
+    Task<Result<LabAppointmentDto>> ChangeStatusAsync(int id, UpdateAppointmentStatusDto dto, CancellationToken ct = default);
 }

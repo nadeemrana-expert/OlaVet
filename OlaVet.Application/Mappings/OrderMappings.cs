@@ -40,6 +40,7 @@ public static class OrderMappings
                     Subtotal = d.Subtotal,
                 })
                 .ToList(),
+            Payment = order.StorePayment?.ToDto(),
         };
     }
 }

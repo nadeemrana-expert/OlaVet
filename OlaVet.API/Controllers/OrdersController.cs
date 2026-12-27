@@ -55,4 +55,17 @@ public class OrdersController(IOrderService orders) : ControllerBase
     public async Task<IActionResult> Create(CreateOrderDto dto, CancellationToken ct) =>
         this.ToActionResult(await orders.CreateAsync(dto, ct),
             order => CreatedAtAction(nameof(GetById), new { id = order.MedicineOrderId }, order));
+
+    /// <summary>
+    /// Confirm, dispatch or deliver (the store or an admin), or cancel (the store, or the owner while it's
+    /// pending). Cancelling refunds the payment and returns the stock.
+    /// </summary>
+    [HttpPatch("{id:int}/status")]
+    [HasPermission(Permissions.OrdersUpdate, Permissions.OrdersCancel)]
+    [ProducesResponseType<MedicineOrderDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeStatus(int id, UpdateOrderStatusDto dto, CancellationToken ct) =>
+        this.ToActionResult(await orders.ChangeStatusAsync(id, dto, ct));
 }

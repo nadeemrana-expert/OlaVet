@@ -61,7 +61,7 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     private IQueryable<VetAppointment> Filter(VetAppointmentFilter f) => _dbSet.AsNoTracking().Apply(f);
 
     private static IQueryable<VetAppointment> WithDetails(IQueryable<VetAppointment> query) =>
-        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Vet);
+        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Vet).Include(a => a.VetPayment);
 
     public async Task<IEnumerable<VetAppointment>> GetByVetAndDateAsync(int vetId, DateTime date)
     {

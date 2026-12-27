@@ -123,6 +123,31 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         }
 
         order.TotalAmount = order.MedicineOrderDetails.Sum(d => d.Subtotal);
+        if (!owner.CanAfford(order.TotalAmount))
+        {
+            return Result<MedicineOrderDto>.Failure(
+                $"Your wallet balance ({Workflow.Money(owner.Wallet)}) doesn't cover the order ({Workflow.Money(order.TotalAmount)}).");
+        }
+
+        order.StorePayment = new StorePayment
+        {
+            PetOwnerId = owner.PetOwnerId,
+            StoreId = store.StoreId,
+            Amount = order.TotalAmount,
+            PaymentDateTime = order.OrderDateTime,
+            PaymentMethod = PaymentMethod.Wallet,
+            TransactionId = Workflow.NewTransactionId("ORD"),
+        };
+        owner.Pay(order.TotalAmount, Workflow.Reference($"Medicine order at {store.StoreName}"), order.OrderDateTime);
+
+        // Everything checks out: reserve the stock (given back if the order is cancelled).
+        foreach (var detail in order.MedicineOrderDetails)
+        {
+            stock[detail.MedicineId].Quantity -= detail.Quantity;
+        }
+
+        // One SaveChanges: the order, its lines, the stock taken, the payment, the balance and the ledger row.
+        // Row versions on the inventory and the owner stop two orders taking the same stock or money (409).
         await unitOfWork.MedicineOrders.AddAsync(order, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -130,6 +155,73 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         order.PetOwner = owner;
         logger.LogInformation("Order {OrderId} placed by owner {OwnerId} at store {StoreId} for {Total}",
             order.MedicineOrderId, owner.PetOwnerId, store.StoreId, order.TotalAmount);
+        return order.ToDto();
+    }
+
+    public async Task<Result<MedicineOrderDto>> ChangeStatusAsync(int id, UpdateOrderStatusDto dto, CancellationToken ct = default)
+    {
+        var order = await unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
+        if (order is null || !CanSee(order))
+        {
+            return Result<MedicineOrderDto>.NotFound($"Order with ID {id} not found");
+        }
+
+        var from = order.Status;
+        var to = dto.Status;
+        if (from != to && !from.CanTransitionTo(to))
+        {
+            return Result<MedicineOrderDto>.Conflict($"A {from} order can't become {to}.");
+        }
+
+        // The store (or an admin) moves the order along; the owner may cancel it until the store confirms it.
+        var isStore = currentUser.IsAdmin() ||
+                      (currentUser.IsInRole(RoleNames.StoreManager) && currentUser.StoreId == order.StoreId);
+        var isOwner = currentUser.IsPetOwner() && currentUser.PetOwnerId == order.PetOwnerId;
+        var mayDo = to == OrderStatus.Cancelled
+            ? isStore || (isOwner && from is OrderStatus.Pending or OrderStatus.Cancelled) // repeating a cancel is harmless
+            : isStore;
+        if (!mayDo)
+        {
+            return Result<MedicineOrderDto>.Forbidden(isOwner
+                ? (to == OrderStatus.Cancelled ? "The store has confirmed this order; please contact them to cancel." : "Only the store can update this order.")
+                : "You can't change this order.");
+        }
+
+        if (from == to)
+        {
+            return order.ToDto();
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        order.Status = to;
+        if (to == OrderStatus.Delivered)
+        {
+            order.DeliveredDate = now;
+        }
+
+        // Orders placed before payments existed reserved no stock and took no money, so only paid orders give back.
+        if (to == OrderStatus.Cancelled && order.StorePayment is { } payment)
+        {
+            order.PetOwner.Refund(payment, $"Refund: medicine order #{order.MedicineOrderId} cancelled", now);
+
+            var stock = (await unitOfWork.Stores.GetInventoryAsync(order.StoreId, order.MedicineOrderDetails.Select(d => d.MedicineId).ToList()))
+                .ToDictionary(i => i.MedicineId);
+            foreach (var line in order.MedicineOrderDetails)
+            {
+                if (stock.TryGetValue(line.MedicineId, out var inventory))
+                {
+                    inventory.Quantity += line.Quantity;
+                }
+                else
+                {
+                    logger.LogWarning("Order {OrderId}: no inventory row for medicine {MedicineId} to return stock to",
+                        order.MedicineOrderId, line.MedicineId);
+                }
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Order {OrderId} changed from {From} to {To} by user {UserId}", order.MedicineOrderId, from, to, currentUser.UserId);
         return order.ToDto();
     }
 
