@@ -138,6 +138,26 @@ public class LabAppointmentService(
             });
         }
 
+        // The total is paid from the wallet when booking and refunded if the lab rejects or anyone cancels.
+        var total = appointment.LabAppointmentTests.Sum(t => t.Fee);
+        if (!owner.CanAfford(total))
+        {
+            return Result<LabAppointmentDto>.Failure(
+                $"Your wallet balance ({Workflow.Money(owner.Wallet)}) doesn't cover the tests ({Workflow.Money(total)}).");
+        }
+
+        appointment.LabPayment = new LabPayment
+        {
+            PetOwnerId = owner.PetOwnerId,
+            LabId = lab.LabId,
+            Amount = total,
+            PaymentDateTime = now,
+            PaymentMethod = PaymentMethod.Wallet,
+            TransactionId = Workflow.NewTransactionId("LAB"),
+        };
+        owner.Pay(total, Workflow.Reference($"Lab tests for {pet.Name} at {lab.LabName} ({testIds.Count})"), now);
+
+        // One SaveChanges: appointment, tests, payment, balance and ledger row together.
         await unitOfWork.LabAppointments.AddAsync(appointment, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -146,6 +166,53 @@ public class LabAppointmentService(
         appointment.Lab = lab;
         logger.LogInformation("Lab appointment {AppointmentId} booked for pet {PetId} at lab {LabId} with {TestCount} test(s)",
             appointment.LabAppointmentId, pet.PetId, lab.LabId, testIds.Count);
+        return appointment.ToDto();
+    }
+
+    public async Task<Result<LabAppointmentDto>> ChangeStatusAsync(int id, UpdateAppointmentStatusDto dto, CancellationToken ct = default)
+    {
+        var appointment = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
+        if (appointment is null || !await CanSeeAsync(appointment, ct))
+        {
+            return Result<LabAppointmentDto>.NotFound($"Lab appointment with ID {id} not found");
+        }
+
+        var isProvider = currentUser.IsAdmin() ||
+                         (currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == appointment.LabId);
+        var isOwner = currentUser.IsPetOwner() && currentUser.PetOwnerId == appointment.PetOwnerId;
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        if (AppointmentWorkflow.Check(appointment.Status, dto.Status, appointment.AppointmentDateTime, now, isProvider, isOwner, "lab") is { } refused)
+        {
+            return refused.As<LabAppointmentDto>();
+        }
+
+        if (appointment.Status == dto.Status)
+        {
+            return appointment.ToDto();
+        }
+
+        if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
+        {
+            return Result<LabAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
+        }
+
+        var from = appointment.Status;
+        appointment.Status = dto.Status;
+        appointment.Notes = notes;
+        if (dto.Status == AppointmentStatus.Completed)
+        {
+            appointment.CompletedDate = now;
+        }
+
+        if (AppointmentWorkflow.Refunds(dto.Status) && appointment.LabPayment is { } payment)
+        {
+            appointment.PetOwner.Refund(payment, $"Refund: lab appointment #{appointment.LabAppointmentId} {dto.Status.ToString().ToLowerInvariant()}", now);
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Lab appointment {AppointmentId} changed from {From} to {To} by user {UserId}",
+            appointment.LabAppointmentId, from, dto.Status, currentUser.UserId);
         return appointment.ToDto();
     }
 

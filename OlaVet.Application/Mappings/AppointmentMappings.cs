@@ -26,6 +26,7 @@ public static class AppointmentMappings
         Fee = a.Vet?.Fee ?? 0,
         CreatedDate = a.CreatedDate,
         CompletedDate = a.CompletedDate,
+        Payment = a.VetPayment?.ToDto(),
     };
 
     public static LabAppointmentSummaryDto ToSummaryDto(this LabAppointment a) => new()
@@ -73,6 +74,7 @@ public static class AppointmentMappings
             TotalFee = tests.Sum(t => t.Fee),
             CreatedDate = a.CreatedDate,
             CompletedDate = a.CompletedDate,
+            Payment = a.LabPayment?.ToDto(),
         };
     }
 }

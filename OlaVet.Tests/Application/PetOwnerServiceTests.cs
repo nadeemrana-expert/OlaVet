@@ -29,7 +29,7 @@ public sealed class PetOwnerServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private PetOwnerService As(ICurrentUser user) => new(new UnitOfWork(_db), user, NullLogger<PetOwnerService>.Instance);
+    private PetOwnerService As(ICurrentUser user) => new(new UnitOfWork(_db), user, TimeProvider.System, NullLogger<PetOwnerService>.Instance);
 
     [Fact]
     public async Task Owners_CanReadOnlyTheirOwnProfile()
@@ -104,5 +104,23 @@ public sealed class PetOwnerServiceTests : IDisposable
         await admin.DeleteAsync(_bob.PetOwnerId);
 
         (await admin.GetPagedAsync(1, 10)).Data!.Items.Select(o => o.OwnerName).Should().Equal("Ann");
+    }
+
+    [Fact]
+    public async Task WalletHistory_IsNewestFirst_ForTheOwnerOrAnAdmin()
+    {
+        _ann.TopUp(100, "First", DateTime.UtcNow);
+        _ann.TopUp(200, "Second", DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+
+        var history = (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetWalletTransactionsAsync(_ann.PetOwnerId, 1, 10)).Data!;
+        history.Items.Select(t => t.Reference).Should().Equal("Second", "First");
+        history.Items.First().BalanceAfter.Should().Be(300);
+
+        (await As(FakeCurrentUser.Admin()).GetWalletTransactionsAsync(_ann.PetOwnerId, 1, 10)).Data!.TotalCount.Should().Be(2);
+        (await As(FakeCurrentUser.Owner(_bob.PetOwnerId)).GetWalletTransactionsAsync(_ann.PetOwnerId, 1, 10))
+            .ErrorType.Should().Be(ErrorType.NotFound);
+        (await As(FakeCurrentUser.Vet()).GetWalletTransactionsAsync(_ann.PetOwnerId, 1, 10))
+            .ErrorType.Should().Be(ErrorType.NotFound, "staff don't see owners' wallets");
     }
 }

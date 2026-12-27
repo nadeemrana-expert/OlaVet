@@ -25,6 +25,18 @@ export interface VetAppointment {
   fee: number;
   createdDate: string;
   completedDate?: string | null;
+  /** Paid from the wallet at booking; absent for bookings from before payments existed. */
+  payment?: PaymentInfo | null;
+}
+
+/** What was paid for an appointment or order. */
+export interface PaymentInfo {
+  amount: number;
+  paidAt: string;
+  paymentMethod: string;
+  transactionId?: string | null;
+  /** Set when the amount went back to the wallet (rejected or cancelled). */
+  refundedAt?: string | null;
 }
 
 /** A lab appointment as listed (without its tests). */
@@ -46,6 +58,14 @@ export interface LabAppointment extends LabAppointmentSummary {
   totalFee: number;
   createdDate: string;
   completedDate?: string | null;
+  payment?: PaymentInfo | null;
+}
+
+/** PATCH /appointments/{vet|lab}/{id}/status */
+export interface UpdateAppointmentStatusRequest {
+  status: AppointmentStatus;
+  /** Added to the appointment's notes, e.g. why it was rejected. */
+  notes?: string;
 }
 
 export interface LabAppointmentTest {

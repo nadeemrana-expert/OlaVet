@@ -26,7 +26,11 @@ public class AppointmentEndpointsTests : IClassFixture<AuthApiFactory>
         {
             vet.Availabilities.Add(new VetAvailability { DayOfWeek = day, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(17, 0) });
         }
-        _factory.Seed(db => db.Vets.Add(vet));
+        _factory.Seed(db =>
+        {
+            db.Vets.Add(vet);
+            db.PetOwners.Find(ownerId)!.TopUp(5000, "Test top-up", DateTime.UtcNow);
+        });
         var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
 
         var slots = await client.GetFromJsonAsync<JsonElement>($"/api/appointments/vet/available-slots?vetId={vet.VetId}&date={date:yyyy-MM-dd}");
@@ -47,6 +51,19 @@ public class AppointmentEndpointsTests : IClassFixture<AuthApiFactory>
 
         var mine = await client.GetFromJsonAsync<JsonElement>("/api/appointments/vet");
         mine.GetProperty("totalCount").GetInt32().Should().Be(1, "owners get the paged shape too");
+
+        // The owner can't confirm their own booking, but can cancel it, and gets the fee back.
+        var id = appointment.GetProperty("vetAppointmentId").GetInt32();
+        (await client.PatchAsJsonAsync($"/api/appointments/vet/{id}/status", new { status = "Confirmed" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var cancelled = await client.PatchAsJsonAsync($"/api/appointments/vet/{id}/status", new { status = "Cancelled", notes = "Feeling better" });
+        cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await cancelled.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("payment").GetProperty("refundedAt").GetString().Should().NotBeNull();
+
+        var ledger = await client.GetFromJsonAsync<JsonElement>($"/api/petowners/{ownerId}/wallet-transactions");
+        ledger.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("type").GetString())
+            .Should().Equal("Refund", "Payment", "TopUp");
+        ledger.GetProperty("items")[0].GetProperty("balanceAfter").GetDecimal().Should().Be(5000);
     }
 
     [Fact]

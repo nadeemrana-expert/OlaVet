@@ -18,7 +18,7 @@ public sealed class OrderServiceTests : IDisposable
     private readonly OlaVetDbContext _db = new(new DbContextOptionsBuilder<OlaVetDbContext>()
         .UseInMemoryDatabase($"orders-{Guid.NewGuid()}").Options);
 
-    private readonly PetOwner _ann = new() { OwnerName = "Ann", Email = "a@x", ContactNumber = "1", HomeAddress = "1 Mall Road" };
+    private readonly PetOwner _ann = new() { OwnerName = "Ann", Email = "a@x", ContactNumber = "1", HomeAddress = "1 Mall Road", Wallet = 5000 };
     private readonly PetOwner _bob = new() { OwnerName = "Bob", Email = "b@x", ContactNumber = "2" };
     private readonly Store _store = new() { StoreName = "Pharmacy", ContactNumber = "1" };
     private readonly Store _otherStore = new() { StoreName = "Other", ContactNumber = "2" };
@@ -119,6 +119,92 @@ public sealed class OrderServiceTests : IDisposable
         (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetByIdAsync(bobs.MedicineOrderId)).ErrorType.Should().Be(ErrorType.NotFound);
         (await As(FakeCurrentUser.StoreManager(_otherStore.StoreId)).GetByIdAsync(bobs.MedicineOrderId)).ErrorType.Should().Be(ErrorType.NotFound);
         (await As(FakeCurrentUser.StoreManager(_store.StoreId)).GetByIdAsync(bobs.MedicineOrderId)).IsSuccess.Should().BeTrue();
+    }
+
+    // ------------------------------------------------------------------ payment, stock and workflow
+
+    private async Task<int> Stock(Medicine medicine) =>
+        (await _db.Inventories.AsNoTracking().SingleAsync(i => i.StoreId == _store.StoreId && i.MedicineId == medicine.MedicineId)).Quantity;
+
+    private async Task<decimal> Wallet(PetOwner owner) =>
+        (await _db.PetOwners.AsNoTracking().SingleAsync(o => o.PetOwnerId == owner.PetOwnerId)).Wallet;
+
+    private async Task<MedicineOrderDto> AnnOrders(params (int MedicineId, int Quantity)[] items) =>
+        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(Order(_ann.PetOwnerId, _store.StoreId, items))).Data!;
+
+    [Fact]
+    public async Task PlacingAnOrder_TakesTheStockAndThePayment()
+    {
+        var order = await AnnOrders((_amoxicillin.MedicineId, 4));
+
+        order.Payment.Should().BeEquivalentTo(new { Amount = 1000m, RefundedAt = (DateTime?)null });
+        (await Stock(_amoxicillin)).Should().Be(6);
+        (await Wallet(_ann)).Should().Be(4000);
+        (await _db.WalletTransactions.SingleAsync()).Should().BeEquivalentTo(new { Type = WalletTransactionType.Payment, Amount = -1000m });
+    }
+
+    [Fact]
+    public async Task AnOrderTheWalletCantCover_IsRefused_AndTakesNoStock()
+    {
+        var result = await As(FakeCurrentUser.Owner(_bob.PetOwnerId)).CreateAsync(Order(_bob.PetOwnerId, _store.StoreId, (_meloxicam.MedicineId, 1)));
+
+        result.ErrorType.Should().Be(ErrorType.Failure);
+        result.Error.Should().Contain("PKR 0.00").And.Contain("PKR 400.00");
+        (await Stock(_meloxicam)).Should().Be(1);
+        (await _db.MedicineOrders.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TheStore_ConfirmsDispatchesAndDelivers()
+    {
+        var id = (await AnnOrders((_amoxicillin.MedicineId, 1))).MedicineOrderId;
+        var store = As(FakeCurrentUser.StoreManager(_store.StoreId));
+
+        (await store.ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Delivered }))
+            .ErrorType.Should().Be(ErrorType.Conflict, "it hasn't been dispatched");
+        await store.ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Confirmed });
+        await store.ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Dispatched });
+        var delivered = (await store.ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Delivered })).Data!;
+
+        delivered.Status.Should().Be("Delivered");
+        delivered.DeliveredDate.Should().Be(new DateTime(2026, 1, 5, 9, 0, 0, DateTimeKind.Utc));
+        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled }))
+            .ErrorType.Should().Be(ErrorType.Conflict);
+        (await As(FakeCurrentUser.StoreManager(_otherStore.StoreId)).ChangeStatusAsync(id, new UpdateOrderStatusDto { Status = OrderStatus.Confirmed }))
+            .ErrorType.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task Cancelling_RefundsThePayment_AndReturnsTheStock()
+    {
+        var pending = (await AnnOrders((_amoxicillin.MedicineId, 3))).MedicineOrderId;
+        var confirmed = (await AnnOrders((_amoxicillin.MedicineId, 2))).MedicineOrderId;
+        await As(FakeCurrentUser.StoreManager(_store.StoreId)).ChangeStatusAsync(confirmed, new UpdateOrderStatusDto { Status = OrderStatus.Confirmed });
+        var ann = As(FakeCurrentUser.Owner(_ann.PetOwnerId));
+        (await Stock(_amoxicillin)).Should().Be(5);
+
+        (await ann.ChangeStatusAsync(pending, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled })).Data!.Payment!.RefundedAt.Should().NotBeNull();
+        (await ann.ChangeStatusAsync(confirmed, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled }))
+            .ErrorType.Should().Be(ErrorType.Forbidden, "once the store confirms, only the store can cancel");
+        (await As(FakeCurrentUser.StoreManager(_store.StoreId)).ChangeStatusAsync(confirmed, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled }))
+            .IsSuccess.Should().BeTrue();
+        (await ann.ChangeStatusAsync(pending, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled })).IsSuccess.Should().BeTrue("repeating is harmless");
+
+        (await Stock(_amoxicillin)).Should().Be(10);
+        (await Wallet(_ann)).Should().Be(5000);
+        (await _db.WalletTransactions.CountAsync(t => t.Type == WalletTransactionType.Refund)).Should().Be(2, "no double refund");
+    }
+
+    [Fact]
+    public async Task CancellingAnOrderFromBeforePayments_GivesNothingBack()
+    {
+        var legacy = AddOrder(_ann, _store); // no payment, no reserved stock
+
+        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).ChangeStatusAsync(legacy.MedicineOrderId, new UpdateOrderStatusDto { Status = OrderStatus.Cancelled }))
+            .IsSuccess.Should().BeTrue();
+
+        (await Stock(_amoxicillin)).Should().Be(10);
+        (await Wallet(_ann)).Should().Be(5000);
     }
 
     private MedicineOrder AddOrder(PetOwner owner, Store store)

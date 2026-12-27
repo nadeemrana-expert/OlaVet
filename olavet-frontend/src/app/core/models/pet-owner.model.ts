@@ -63,6 +63,17 @@ export interface WalletBalance {
   wallet: number;
 }
 
+/** One line of the wallet ledger. */
+export interface WalletTransaction {
+  walletTransactionId: number;
+  type: 'TopUp' | 'Payment' | 'Refund';
+  /** Signed: negative for payments. */
+  amount: number;
+  balanceAfter: number;
+  reference?: string | null;
+  createdAt: string;
+}
+
 export interface OwnerPaymentSummary {
   totalVetPayments: number;
   totalLabPayments: number;

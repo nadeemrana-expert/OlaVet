@@ -49,8 +49,5 @@ public class UpdateOrderStatusValidator : AbstractValidator<UpdateOrderStatusDto
     {
         RuleFor(x => x.Status)
             .IsInEnum().WithMessage("Unknown order status");
-
-        RuleFor(x => x.Notes)
-            .MaximumLength(1000).WithMessage("Notes cannot exceed 1000 characters");
     }
 }

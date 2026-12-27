@@ -21,7 +21,7 @@ public interface IDashboardQueries
 
     Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CancellationToken ct = default);
 
-    /// <summary>Every payment in [fromUtc, toUtc): its kind, instant and amount, for grouping by local day.</summary>
+    /// <summary>Every payment (not refunded) in [fromUtc, toUtc): its kind, instant and amount, for grouping by local day.</summary>
     Task<IReadOnlyList<PaymentEntry>> GetPaymentsAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);
 }
 

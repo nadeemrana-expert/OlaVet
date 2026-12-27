@@ -4,6 +4,7 @@
 
 using Microsoft.Extensions.Logging;
 using OlaVet.Application.Common;
+using OlaVet.Application.DTOs.Payment;
 using OlaVet.Application.DTOs.PetOwner;
 using OlaVet.Application.Mappings;
 using OlaVet.Application.Security;
@@ -15,7 +16,7 @@ using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogger<PetOwnerService> logger)
+public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock, ILogger<PetOwnerService> logger)
     : IPetOwnerService
 {
     public async Task<Result<PagedResult<PetOwnerDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
@@ -65,7 +66,7 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, I
 
         if (dto.InitialWalletBalance > 0)
         {
-            Credit(owner, dto.InitialWalletBalance, "Opening balance");
+            owner.TopUp(dto.InitialWalletBalance, "Opening balance", clock.GetUtcNow().UtcDateTime);
         }
 
         await unitOfWork.PetOwners.AddAsync(owner, ct);
@@ -123,7 +124,7 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, I
             return Result<WalletBalanceDto>.NotFound($"Pet owner with ID {id} not found");
         }
 
-        Credit(owner, dto.Amount, string.IsNullOrWhiteSpace(dto.Reference) ? "Manual top-up" : dto.Reference.Trim());
+        owner.TopUp(dto.Amount, string.IsNullOrWhiteSpace(dto.Reference) ? "Manual top-up" : dto.Reference.Trim(), clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct); // the xmin concurrency token rejects a concurrent balance change
         logger.LogInformation("Added {Amount} to wallet of owner {OwnerId}", dto.Amount, id);
         return new WalletBalanceDto { Wallet = owner.Wallet };
@@ -141,6 +142,22 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, I
         return summary.ToDto();
     }
 
+    public async Task<Result<PagedResult<WalletTransactionDto>>> GetWalletTransactionsAsync(int id, int page, int pageSize,
+        CancellationToken ct = default)
+    {
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        var allowed = currentUser.IsAdmin() || (currentUser.IsPetOwner() && currentUser.PetOwnerId == id);
+        if (owner is not { IsActive: true } || !allowed)
+        {
+            return Result<PagedResult<WalletTransactionDto>>.NotFound($"Pet owner with ID {id} not found");
+        }
+
+        // Ids grow with time, so id order is newest-first without ties.
+        var paged = await unitOfWork.WalletTransactions.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100),
+            t => t.PetOwnerId == id, t => t.WalletTransactionId, ascending: false, ct);
+        return new PagedResult<WalletTransactionDto>(paged.Items.Select(t => t.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /// <summary>Null when the current user may access the profile; owners may only access their own.</summary>
@@ -148,17 +165,4 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, I
         owner is not { IsActive: true } || currentUser.IsOtherOwner(owner.PetOwnerId)
             ? Result<PetOwnerDto>.NotFound($"Pet owner with ID {id} not found")
             : null;
-
-    /// <summary>Adds money and the matching ledger row, so the balance always equals the ledger total.</summary>
-    private static void Credit(PetOwner owner, decimal amount, string reference)
-    {
-        owner.Wallet += amount;
-        owner.WalletTransactions.Add(new WalletTransaction
-        {
-            Type = WalletTransactionType.TopUp,
-            Amount = amount,
-            BalanceAfter = owner.Wallet,
-            Reference = reference,
-        });
-    }
 }

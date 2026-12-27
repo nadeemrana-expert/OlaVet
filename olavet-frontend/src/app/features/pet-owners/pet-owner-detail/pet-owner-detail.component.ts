@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
+import { WalletTransaction } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 
 @Component({
@@ -31,6 +32,24 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           </div>
         </div>
       }
+      @if (wallet.length) {
+        <div class="section-card">
+          <h3>Wallet history</h3>
+          <table class="ledger">
+            <thead><tr><th>Date</th><th>What</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
+            <tbody>
+              @for (t of wallet; track t.walletTransactionId) {
+                <tr>
+                  <td>{{ t.createdAt | date:'medium' }}</td>
+                  <td>{{ t.reference || t.type }}</td>
+                  <td class="num" [class.out]="t.amount < 0" [class.in]="t.amount > 0">{{ t.amount | currency }}</td>
+                  <td class="num">{{ t.balanceAfter | currency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     }
   `,
   styles: [`
@@ -42,6 +61,9 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
     .info { display:flex; flex-direction:column; span { font-size:0.8rem; color:#888; } strong { font-size:0.95rem; color:#333; } }
     .section-card { background:#fff; border-radius:12px; padding:1.5rem; box-shadow:0 2px 8px rgba(0,0,0,0.04); h3 { margin:0 0 1rem; } }
     .pets-grid { display:flex; flex-wrap:wrap; gap:0.5rem; }
+    .section-card + .section-card { margin-top:1.5rem; }
+    .ledger { width:100%; border-collapse:collapse; font-size:0.9rem; th, td { text-align:left; padding:0.5rem; border-bottom:1px solid #edf2f7; } th { color:#888; font-weight:600; }
+      .num { text-align:right; } .out { color:#c53030; } .in { color:#2f855a; } }
     .pet-chip { padding:0.4rem 0.9rem; background:#f0f4ff; border-radius:20px; color:#333; text-decoration:none; font-size:0.85rem; .sp { color:#888; font-size:0.75rem; margin-left:0.3rem; } &:hover { background:#667eea; color:#fff; .sp { color:rgba(255,255,255,0.7); } } }
   `],
 })
@@ -49,6 +71,7 @@ export class PetOwnerDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private ownerService = inject(PetOwnerService);
   owner: any = null;
+  wallet: WalletTransaction[] = [];
   loading = true;
 
   ngOnInit(): void {
@@ -56,6 +79,11 @@ export class PetOwnerDetailComponent implements OnInit {
     this.ownerService.getWithPets(id).subscribe({
       next: (o) => { this.owner = o; this.loading = false; },
       error: () => (this.loading = false),
+    });
+    // Only the owner and admins may see it; for anyone else the API says 404 and the section stays hidden.
+    this.ownerService.getWalletTransactions(id).subscribe({
+      next: (page) => (this.wallet = page.items),
+      error: () => (this.wallet = []),
     });
   }
 }

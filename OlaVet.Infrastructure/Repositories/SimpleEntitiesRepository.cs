@@ -83,6 +83,7 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
             .Include(a => a.Lab)
             .Include(a => a.LabAppointmentTests)
                 .ThenInclude(t => t.LabTest)
+            .Include(a => a.LabPayment)
             .FirstOrDefaultAsync(a => a.LabAppointmentId == appointmentId);
     }
 

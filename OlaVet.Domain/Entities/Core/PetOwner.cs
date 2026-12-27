@@ -4,6 +4,7 @@
 // =============================================
 
 using OlaVet.Domain.Common;
+using OlaVet.Domain.Enums;
 
 namespace OlaVet.Domain.Entities;
 
@@ -35,6 +36,61 @@ public class PetOwner : BaseEntity
     public decimal Wallet { get; set; } = 0;
 
     public DateTime RegistrationDate { get; set; } = DateTime.UtcNow;
+
+    // =============================================
+    // WALLET
+    // =============================================
+    // The only ways to change the balance: each writes the matching ledger row, so Wallet always equals
+    // the sum of WalletTransactions.
+
+    public bool CanAfford(decimal amount) => amount <= Wallet;
+
+    /// <summary>Takes <paramref name="amount"/> from the wallet. Check <see cref="CanAfford"/> first.</summary>
+    public WalletTransaction Pay(decimal amount, string reference, DateTime at)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(amount);
+        if (!CanAfford(amount))
+        {
+            throw new InvalidOperationException($"Wallet balance {Wallet} doesn't cover {amount}.");
+        }
+
+        return Record(WalletTransactionType.Payment, -amount, reference, at);
+    }
+
+    /// <summary>Gives back a payment's amount and marks the payment refunded. Refunding twice is a no-op.</summary>
+    public WalletTransaction? Refund(IWalletPayment payment, string reference, DateTime at)
+    {
+        if (payment.PetOwnerId != PetOwnerId)
+        {
+            throw new InvalidOperationException("A payment can only be refunded to the owner who made it.");
+        }
+
+        if (payment.RefundedAt is not null)
+        {
+            return null;
+        }
+
+        payment.RefundedAt = at;
+        return Record(WalletTransactionType.Refund, payment.Amount, reference, at);
+    }
+
+    /// <summary>Adds money to the wallet (an admin top-up until card payments exist).</summary>
+    public WalletTransaction TopUp(decimal amount, string reference, DateTime at)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        return Record(WalletTransactionType.TopUp, amount, reference, at);
+    }
+
+    private WalletTransaction Record(WalletTransactionType type, decimal signedAmount, string reference, DateTime at)
+    {
+        Wallet += signedAmount;
+        var entry = new WalletTransaction
+        {
+            Type = type, Amount = signedAmount, BalanceAfter = Wallet, Reference = reference, CreatedAt = at, PetOwner = this,
+        };
+        WalletTransactions.Add(entry);
+        return entry;
+    }
 
     // =============================================
     // NAVIGATION PROPERTIES (Relationships)

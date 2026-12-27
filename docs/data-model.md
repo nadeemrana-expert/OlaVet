@@ -101,8 +101,19 @@ Pending ──► Confirmed ──► Completed       Pending ──► Confirme
 ```
 
 The allowed transitions live in one place, `OlaVet.Domain/Enums/StatusTransitions.cs`, and are
-unit-tested. Services reject any other change: for example, you can't complete a Pending
+unit-tested. Services reject any other change with 409: for example, you can't complete a Pending
 appointment, or cancel a dispatched order.
+
+Who may make each change (`PATCH /api/appointments/{vet|lab}/{id}/status`, `PATCH /api/orders/{id}/status`):
+
+| Change | Who |
+|---|---|
+| Confirm, reject, complete, no-show | The appointment's vet, a technician of its lab, or an admin. Complete and no-show only once the appointment has started. |
+| Cancel an appointment | The provider or an admin at any time; the pet's owner until it starts. |
+| Confirm, dispatch, deliver an order | The order's store manager or an admin. |
+| Cancel an order | The store or an admin while it's pending or confirmed; the owner while it's pending. |
+
+Repeating the current status is accepted and changes nothing, so a retried request is harmless.
 
 ### 3. A vet can't be double-booked
 
@@ -150,7 +161,21 @@ payment or the review.
 - a reference
 
 `pet_owners.wallet` is the cached running total. It is always updated in the same `SaveChanges` as
-its ledger row. Check constraints keep balances non-negative.
+its ledger row. Check constraints keep balances non-negative. The only code that changes it is
+`PetOwner.Pay`, `PetOwner.Refund` and `PetOwner.TopUp`, which write the ledger row themselves.
+
+**When money moves:** the owner pays from the wallet when they **book** an appointment or **place**
+an order. Charging at that moment means the owner sees "insufficient balance" when they act, and the
+provider never has to chase a payment.
+
+- **Rejected or cancelled:** the payment is refunded to the wallet. The payment row stays, marked
+  with `refunded_at`, and no longer counts as revenue.
+- **No-show:** the payment is kept.
+- **Orders:** stock is reserved when the order is placed and returned when it's cancelled. A paid
+  order can therefore always be fulfilled.
+
+Bookings and orders from before payments existed have no payment row. Cancelling them refunds
+nothing and returns no stock, because none was taken.
 
 ### 8. Optimistic concurrency where money and stock change
 

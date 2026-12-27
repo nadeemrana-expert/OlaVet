@@ -85,6 +85,19 @@ public class AppointmentsController(IVetAppointmentService vetAppointments, ILab
         this.ToActionResult(await vetAppointments.CreateAsync(dto, ct),
             a => CreatedAtAction(nameof(GetVetAppointment), new { id = a.VetAppointmentId }, a));
 
+    /// <summary>
+    /// Confirm, reject, complete or mark a no-show (the vet or an admin), or cancel (also the owner, before it
+    /// starts). Rejecting or cancelling refunds the fee to the owner's wallet.
+    /// </summary>
+    [HttpPatch("vet/{id:int}/status")]
+    [HasPermission(Permissions.AppointmentsUpdate, Permissions.AppointmentsCancel)]
+    [ProducesResponseType<VetAppointmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeVetAppointmentStatus(int id, UpdateAppointmentStatusDto dto, CancellationToken ct) =>
+        this.ToActionResult(await vetAppointments.ChangeStatusAsync(id, dto, ct));
+
     // =============================================
     // LAB APPOINTMENTS
     // =============================================
@@ -123,4 +136,14 @@ public class AppointmentsController(IVetAppointmentService vetAppointments, ILab
     public async Task<IActionResult> CreateLabAppointment(CreateLabAppointmentDto dto, CancellationToken ct) =>
         this.ToActionResult(await labAppointments.CreateAsync(dto, ct),
             a => CreatedAtAction(nameof(GetLabAppointment), new { id = a.LabAppointmentId }, a));
+
+    /// <summary>As for vet appointments, with the lab's technicians in the vet's place.</summary>
+    [HttpPatch("lab/{id:int}/status")]
+    [HasPermission(Permissions.AppointmentsUpdate, Permissions.AppointmentsCancel)]
+    [ProducesResponseType<LabAppointmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeLabAppointmentStatus(int id, UpdateAppointmentStatusDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labAppointments.ChangeStatusAsync(id, dto, ct));
 }

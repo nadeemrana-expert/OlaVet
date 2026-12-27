@@ -38,4 +38,13 @@ public class RoleDefinitionsTests
     [Fact]
     public void Admin_HasEveryPermission() =>
         RoleDefinitions.PermissionsByRole[RoleNames.Admin].Should().BeEquivalentTo(PermissionConstants);
+
+    [Theory]
+    [InlineData(RoleNames.Vet, Permissions.AppointmentsUpdate)]
+    [InlineData(RoleNames.LabTechnician, Permissions.AppointmentsUpdate)]
+    [InlineData(RoleNames.PetOwner, Permissions.AppointmentsCancel)]
+    [InlineData(RoleNames.PetOwner, Permissions.OrdersCancel)]
+    [InlineData(RoleNames.StoreManager, Permissions.OrdersUpdate)]
+    public void EachRole_CanReachTheStatusEndpointsItNeeds(string role, string permission) =>
+        RoleDefinitions.PermissionsByRole[role].Should().Contain(permission);
 }

@@ -11,6 +11,7 @@ import {
   WalletBalance,
   OwnerPaymentSummary,
   PagedResult,
+  WalletTransaction,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -55,5 +56,11 @@ export class PetOwnerService {
 
   getPaymentSummary(id: number): Observable<OwnerPaymentSummary> {
     return this.http.get<OwnerPaymentSummary>(`${this.apiUrl}/${id}/payment-summary`);
+  }
+
+  /** The wallet ledger, newest first (the owner or an admin). */
+  getWalletTransactions(id: number, page = 1, pageSize = 20): Observable<PagedResult<WalletTransaction>> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<PagedResult<WalletTransaction>>(`${this.apiUrl}/${id}/wallet-transactions`, { params });
   }
 }
