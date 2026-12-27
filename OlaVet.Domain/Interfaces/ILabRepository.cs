@@ -12,10 +12,10 @@ namespace OlaVet.Domain.Interfaces;
 /// </summary>
 public interface ILabRepository : IRepository<Lab>
 {
-    /// <summary>
-    /// Get lab with all appointments
-    /// </summary>
-    Task<Lab?> GetWithAppointmentsAsync(int labId);
+    /// <summary>The lab's most recent appointments (optionally one owner's only), with pet and owner.</summary>
+    Task<IEnumerable<LabAppointment>> GetRecentAppointmentsAsync(int labId, int? petOwnerId, int take);
+
+    Task<int> CountAppointmentsAsync(int labId, int? petOwnerId);
     
     /// <summary>
     /// Search labs by name or specialization
@@ -32,23 +32,4 @@ public interface ILabRepository : IRepository<Lab>
     /// </summary>
     Task<IEnumerable<Lab>> GetTopRatedAsync(int count = 10);
     
-    /// <summary>
-    /// Get labs with average rating
-    /// </summary>
-    Task<IEnumerable<LabWithRating>> GetLabsWithRatingsAsync();
-}
-
-/// <summary>
-/// DTO for Lab with rating information
-/// </summary>
-public class LabWithRating
-{
-    public int LabId { get; set; }
-    public string LabName { get; set; } = string.Empty;
-    public string? LabAddress { get; set; }
-    public string? Specialization { get; set; }
-    public string ContactNumber { get; set; } = string.Empty;
-    public double AverageRating { get; set; }
-    public int ReviewCount { get; set; }
-    public int AppointmentCount { get; set; }
 }

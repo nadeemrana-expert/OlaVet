@@ -5,6 +5,7 @@
 
 using OlaVet.Domain.Entities;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Domain.Interfaces;
 
 /// <summary>
@@ -86,7 +87,10 @@ public interface IReviewRepository
     /// <summary>
     /// Get rating distribution (1-5 stars breakdown)
     /// </summary>
-    Task<RatingDistribution> GetRatingDistributionAsync(string entityType, int entityId);
+    Task<RatingDistribution> GetRatingDistributionAsync(ReviewTarget target, int entityId);
+
+    /// <summary>Average rating and review count for each id that has reviews, in one grouped query.</summary>
+    Task<IReadOnlyDictionary<int, RatingSummary>> GetRatingSummariesAsync(ReviewTarget target, IReadOnlyCollection<int> entityIds);
     
     /// <summary>
     /// Get recent reviews across all types
@@ -97,6 +101,9 @@ public interface IReviewRepository
 /// <summary>
 /// Rating breakdown by star count
 /// </summary>
+/// <summary>Average and count of an entity's ratings. Entities without reviews have no summary.</summary>
+public sealed record RatingSummary(double AverageRating, int ReviewCount);
+
 public class RatingDistribution
 {
     public int OneStar { get; set; }

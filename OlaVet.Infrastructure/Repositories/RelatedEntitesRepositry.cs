@@ -7,6 +7,7 @@ using OlaVet.Domain.Entities;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
+using OlaVet.Domain.Enums;
 namespace OlaVet.Infrastructure.Repositories;
 
 public class ReviewRepository : IReviewRepository
@@ -127,26 +128,54 @@ public class ReviewRepository : IReviewRepository
         };
     }
     
-    public async Task<RatingDistribution> GetRatingDistributionAsync(string entityType, int entityId)
+    public async Task<RatingDistribution> GetRatingDistributionAsync(ReviewTarget target, int entityId)
     {
-        var ratings = entityType.ToLower() switch
-        {
-            "vet" => await _context.VetReviews.Where(r => r.VetId == entityId).Select(r => r.Rating).ToListAsync(),
-            "lab" => await _context.LabReviews.Where(r => r.LabId == entityId).Select(r => r.Rating).ToListAsync(),
-            "store" => await _context.StoreReviews.Where(r => r.StoreId == entityId).Select(r => r.Rating).ToListAsync(),
-            _ => throw new ArgumentException($"Unknown entity type: {entityType}")
-        };
-        
+        // One GROUP BY in SQL instead of loading every rating and counting in memory.
+        var counts = await Ratings(target)
+            .Where(r => r.EntityId == entityId)
+            .GroupBy(r => r.Rating)
+            .Select(g => new { Rating = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Rating, x => x.Count);
+
         return new RatingDistribution
         {
-            OneStar = ratings.Count(r => r == 1),
-            TwoStar = ratings.Count(r => r == 2),
-            ThreeStar = ratings.Count(r => r == 3),
-            FourStar = ratings.Count(r => r == 4),
-            FiveStar = ratings.Count(r => r == 5)
+            OneStar = counts.GetValueOrDefault(1),
+            TwoStar = counts.GetValueOrDefault(2),
+            ThreeStar = counts.GetValueOrDefault(3),
+            FourStar = counts.GetValueOrDefault(4),
+            FiveStar = counts.GetValueOrDefault(5),
         };
     }
-    
+
+    public async Task<IReadOnlyDictionary<int, RatingSummary>> GetRatingSummariesAsync(ReviewTarget target, IReadOnlyCollection<int> entityIds)
+    {
+        if (entityIds.Count == 0)
+        {
+            return new Dictionary<int, RatingSummary>();
+        }
+
+        return await Ratings(target)
+            .Where(r => entityIds.Contains(r.EntityId))
+            .GroupBy(r => r.EntityId)
+            .Select(g => new { EntityId = g.Key, Average = g.Average(r => r.Rating), Count = g.Count() })
+            .ToDictionaryAsync(x => x.EntityId, x => new RatingSummary(Math.Round(x.Average, 2), x.Count));
+    }
+
+    /// <summary>Every review of the given kind as (entity id, rating), so the queries above are written once.</summary>
+    private IQueryable<RatingRow> Ratings(ReviewTarget target) => target switch
+    {
+        ReviewTarget.Vet => _context.VetReviews.Select(r => new RatingRow { EntityId = r.VetId, Rating = r.Rating }),
+        ReviewTarget.Lab => _context.LabReviews.Select(r => new RatingRow { EntityId = r.LabId, Rating = r.Rating }),
+        ReviewTarget.Store => _context.StoreReviews.Select(r => new RatingRow { EntityId = r.StoreId, Rating = r.Rating }),
+        _ => throw new ArgumentOutOfRangeException(nameof(target), target, null),
+    };
+
+    private sealed class RatingRow
+    {
+        public int EntityId { get; init; }
+        public int Rating { get; init; }
+    }
+
     public async Task<IEnumerable<RecentReview>> GetRecentReviewsAsync(int count = 10)
     {
         var vetReviews = await _context.VetReviews

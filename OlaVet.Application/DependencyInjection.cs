@@ -33,7 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IPetService, PetService>();
         services.AddScoped<IAppointmentService, AppointmentService>();
         services.AddScoped<IOrderService, OrderService>();
-        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<ILabService, LabService>();
+        services.AddScoped<IStoreService, StoreService>();
         
         // Register Auth Services
         services.AddScoped<IAuthService, AuthService>();

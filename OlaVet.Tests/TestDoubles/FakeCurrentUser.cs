@@ -19,6 +19,8 @@ public sealed class FakeCurrentUser : ICurrentUser
     public static FakeCurrentUser Admin() => WithRole(new FakeCurrentUser(), RoleNames.Admin);
     public static FakeCurrentUser Vet(int vetId = 1) => WithRole(new FakeCurrentUser { VetId = vetId }, RoleNames.Vet);
     public static FakeCurrentUser Owner(int petOwnerId) => WithRole(new FakeCurrentUser { PetOwnerId = petOwnerId }, RoleNames.PetOwner);
+    public static FakeCurrentUser LabTechnician(int? labId) => WithRole(new FakeCurrentUser { LabId = labId }, RoleNames.LabTechnician);
+    public static FakeCurrentUser StoreManager(int? storeId) => WithRole(new FakeCurrentUser { StoreId = storeId }, RoleNames.StoreManager);
 
     private static FakeCurrentUser WithRole(FakeCurrentUser user, string role)
     {

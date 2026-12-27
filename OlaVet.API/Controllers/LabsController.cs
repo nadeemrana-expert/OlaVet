@@ -1,152 +1,68 @@
 // =============================================
 // File: OlaVet.API/Controllers/LabsController.cs
-// Laboratories API Controller
 // =============================================
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using OlaVet.API.Security;
-using OlaVet.Domain.Interfaces;
+using OlaVet.API.Extensions;
+using OlaVet.Application.DTOs.Lab;
+using OlaVet.Application.DTOs.Review;
+using OlaVet.Application.Services.Interfaces;
+using OlaVet.Domain.Common;
 
 namespace OlaVet.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class LabsController : ControllerBase
+public class LabsController(ILabService labs) : ControllerBase
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<LabsController> _logger;
-
-    public LabsController(IUnitOfWork unitOfWork, ILogger<LabsController> logger)
-    {
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Get all labs with pagination
-    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10)
-    {
-        var result = await _unitOfWork.Labs.GetPagedAsync(page, pageSize);
-        return Ok(result);
-    }
+    [ProducesResponseType<PagedResult<LabDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await labs.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
 
-    /// <summary>
-    /// Get lab by ID
-    /// </summary>
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var lab = await _unitOfWork.Labs.GetByIdAsync(id);
-        
-        if (lab == null)
-            return NotFound(new { Message = $"Lab with ID {id} not found" });
-            
-        return Ok(lab);
-    }
+    [HttpGet("{id:int}")]
+    [ProducesResponseType<LabDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetByIdAsync(id, ct));
 
-    /// <summary>
-    /// Get lab with appointments
-    /// </summary>
-    [HttpGet("{id}/appointments")]
-    public async Task<IActionResult> GetWithAppointments(int id)
-    {
-        var lab = await _unitOfWork.Labs.GetWithAppointmentsAsync(id);
-        
-        if (lab == null)
-            return NotFound(new { Message = $"Lab with ID {id} not found" });
-            
-        return Ok(new
-        {
-            lab.LabId,
-            lab.LabName,
-            lab.LabAddress,
-            lab.Specialization,
-            TotalAppointments = lab.LabAppointments.Count,
-            RecentAppointments = lab.LabAppointments
-                .OrderByDescending(a => a.AppointmentDateTime)
-                .Take(10)
-                .Select(a => new
-                {
-                    a.LabAppointmentId,
-                    a.AppointmentDateTime,
-                    a.Notes
-                })
-        });
-    }
+    /// <summary>The lab with recent appointments: all for admins and the lab's technicians, only yours for a pet owner.</summary>
+    [HttpGet("{id:int}/appointments")]
+    [ProducesResponseType<LabDetailsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetWithAppointments(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetDetailsAsync(id, ct));
 
-    /// <summary>
-    /// Get labs with ratings
-    /// </summary>
     [HttpGet("with-ratings")]
-    public async Task<IActionResult> GetWithRatings()
-    {
-        var labs = await _unitOfWork.Labs.GetLabsWithRatingsAsync();
-        return Ok(labs);
-    }
+    [ProducesResponseType<IReadOnlyList<LabDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetWithRatings(CancellationToken ct) =>
+        this.ToActionResult(await labs.GetAllAsync(ct));
 
-    /// <summary>
-    /// Get top rated labs
-    /// </summary>
     [HttpGet("top-rated")]
-    public async Task<IActionResult> GetTopRated([FromQuery] int count = 10)
-    {
-        var labs = await _unitOfWork.Labs.GetTopRatedAsync(count);
-        return Ok(labs);
-    }
+    [ProducesResponseType<IReadOnlyList<LabDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTopRated([FromQuery] int count = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await labs.GetTopRatedAsync(count, ct));
 
-    /// <summary>
-    /// Search labs
-    /// </summary>
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] string term)
-    {
-        if (string.IsNullOrWhiteSpace(term))
-            return BadRequest(new { Message = "Search term is required" });
-            
-        var labs = await _unitOfWork.Labs.SearchAsync(term);
-        return Ok(labs);
-    }
+    [ProducesResponseType<IReadOnlyList<LabDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Search([FromQuery] string? term, CancellationToken ct) =>
+        this.ToActionResult(await labs.SearchAsync(term ?? string.Empty, ct));
 
-    /// <summary>
-    /// Get labs by specialization
-    /// </summary>
     [HttpGet("specialization/{specialization}")]
-    public async Task<IActionResult> GetBySpecialization(string specialization)
-    {
-        var labs = await _unitOfWork.Labs.GetBySpecializationAsync(specialization);
-        return Ok(labs);
-    }
+    [ProducesResponseType<IReadOnlyList<LabDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBySpecialization(string specialization, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetBySpecializationAsync(specialization, ct));
 
-    /// <summary>
-    /// Get lab reviews
-    /// </summary>
-    [HttpGet("{id}/reviews")]
-    public async Task<IActionResult> GetReviews(int id)
-    {
-        var reviews = await _unitOfWork.Reviews.GetLabReviewsAsync(id);
-        return Ok(reviews.Select(r => new
-        {
-            r.LabReviewId,
-            r.Rating,
-            r.Comments,
-            r.ReviewDateTime,
-            OwnerName = r.PetOwner?.OwnerName
-        }));
-    }
+    [HttpGet("{id:int}/reviews")]
+    [ProducesResponseType<IReadOnlyList<ReviewDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReviews(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetReviewsAsync(id, ct));
 
-    /// <summary>
-    /// Get lab rating distribution
-    /// </summary>
-    [HttpGet("{id}/rating-distribution")]
-    public async Task<IActionResult> GetRatingDistribution(int id)
-    {
-        var distribution = await _unitOfWork.Reviews.GetRatingDistributionAsync("lab", id);
-        return Ok(distribution);
-    }
+    [HttpGet("{id:int}/rating-distribution")]
+    [ProducesResponseType<RatingDistributionDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRatingDistribution(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetRatingDistributionAsync(id, ct));
 }

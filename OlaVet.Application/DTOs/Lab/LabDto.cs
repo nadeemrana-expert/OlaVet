@@ -1,0 +1,46 @@
+// =============================================
+// File: OlaVet.Application/DTOs/Lab/LabDto.cs
+// =============================================
+
+namespace OlaVet.Application.DTOs.Lab;
+
+public record LabDto
+{
+    public int LabId { get; init; }
+    public string LabName { get; init; } = string.Empty;
+    public string? LabAddress { get; init; }
+    public string ContactNumber { get; init; } = string.Empty;
+    public string? Specialization { get; init; }
+
+    /// <summary>Discount on test fees, in percent.</summary>
+    public decimal Discount { get; init; }
+
+    /// <summary>Typical wait for results, in hours.</summary>
+    public int? WaitTime { get; init; }
+
+    /// <summary>Years in business.</summary>
+    public int? Experience { get; init; }
+
+    public bool IsActive { get; init; }
+    public double AverageRating { get; init; }
+    public int ReviewCount { get; init; }
+}
+
+/// <summary>
+/// GET /labs/{id}/appointments. Appointments are limited to what the caller may see: everything for admins and
+/// the lab's own technicians, only their own for a pet owner, nothing for anyone else.
+/// </summary>
+public record LabDetailsDto : LabDto
+{
+    public int TotalAppointments { get; init; }
+    public IReadOnlyList<LabAppointmentListItemDto> Appointments { get; init; } = [];
+}
+
+public record LabAppointmentListItemDto
+{
+    public int LabAppointmentId { get; init; }
+    public DateTime AppointmentDateTime { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string? PetName { get; init; }
+    public string? OwnerName { get; init; }
+}

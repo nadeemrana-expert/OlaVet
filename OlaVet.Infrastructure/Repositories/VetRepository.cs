@@ -69,77 +69,15 @@ public class VetRepository : Repository<Vet>, IVetRepository
 
     public async Task<IEnumerable<Vet>> GetTopRatedAsync(int count = 10)
     {
-        // Use projection to avoid loading full VetReview entities
-        var topVetIds = await _context.VetReviews
+        var rankedIds = await _context.VetReviews
             .GroupBy(r => r.VetId)
-            .Select(g => new
-            {
-                VetId = g.Key,
-                AvgRating = g.Average(r => r.Rating),
-                ReviewCount = g.Count()
-            })
-            .OrderByDescending(x => x.AvgRating)
-            .ThenByDescending(x => x.ReviewCount)
+            .Select(g => new { VetId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
+            .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
             .Take(count)
             .Select(x => x.VetId)
             .ToListAsync();
 
-        return await _dbSet
-            .Where(v => topVetIds.Contains(v.VetId) && v.IsActive)
-            .AsNoTracking()
-            .ToListAsync();
-    }
-
-    public async Task<IEnumerable<VetWithRating>> GetVetsWithRatingsAsync()
-    {
-        return await _dbSet
-            .AsNoTracking()
-            .Where(v => v.IsActive)
-            .Select(v => new VetWithRating
-            {
-                VetId = v.VetId,
-                VetName = v.VetName,
-                Specialization = v.Specialization,
-                Fee = v.Fee,
-                AverageRating = v.VetReviews.Any()
-                    ? v.VetReviews.Average(r => r.Rating)
-                    : 0,
-                ReviewCount = v.VetReviews.Count
-            })
-            .OrderByDescending(v => v.AverageRating)
-            .ToListAsync();
-    }
-
-    public async Task<PagedResult<VetWithRating>> GetVetsWithRatingsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var query = _dbSet
-            .AsNoTracking()
-            .Where(v => v.IsActive)
-            .Select(v => new VetWithRating
-            {
-                VetId = v.VetId,
-                VetName = v.VetName,
-                Specialization = v.Specialization,
-                ClinicLocation = v.ClinicLocation,
-                Fee = v.Fee,
-                ContactNumber = v.ContactNumber,
-                Email = v.Email,
-                YearsOfExperience = v.YearsOfExperience,
-                LicenseNumber = v.LicenseNumber,
-                IsActive = v.IsActive,
-                AverageRating = v.VetReviews.Any()
-                    ? v.VetReviews.Average(r => r.Rating)
-                    : 0,
-                ReviewCount = v.VetReviews.Count
-            })
-            .OrderByDescending(v => v.AverageRating);
-
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(cancellationToken);
-
-        return new PagedResult<VetWithRating>(items, totalCount, page, pageSize);
+        var vets = await _dbSet.Where(v => v.IsActive && rankedIds.Contains(v.VetId)).AsNoTracking().ToListAsync();
+        return vets.OrderBy(v => rankedIds.IndexOf(v.VetId)); // SQL "IN" doesn't preserve the ranking
     }
 }

@@ -15,20 +15,31 @@ public class LabRepository : Repository<Lab>, ILabRepository
 {
     public LabRepository(OlaVetDbContext context) : base(context) { }
 
-    public async Task<Lab?> GetWithAppointmentsAsync(int labId)
+    public async Task<IEnumerable<LabAppointment>> GetRecentAppointmentsAsync(int labId, int? petOwnerId, int take)
     {
-        return await _context.Labs
-            .Include(l => l.LabAppointments)
-            .FirstOrDefaultAsync(l => l.LabId == labId);
+        // Only the rows that are shown, filtered and limited in SQL (it used to load every appointment of the lab).
+        return await _context.LabAppointments
+            .Include(a => a.Pet)
+            .Include(a => a.PetOwner)
+            .Where(a => a.LabId == labId && (petOwnerId == null || a.PetOwnerId == petOwnerId))
+            .OrderByDescending(a => a.AppointmentDateTime)
+            .Take(take)
+            .AsNoTracking()
+            .ToListAsync();
     }
+
+    public Task<int> CountAppointmentsAsync(int labId, int? petOwnerId) =>
+        _context.LabAppointments.CountAsync(a => a.LabId == labId && (petOwnerId == null || a.PetOwnerId == petOwnerId));
 
     public async Task<IEnumerable<Lab>> SearchAsync(string searchTerm)
     {
         var term = searchTerm.ToLower();
         return await _context.Labs
-            .Where(l => l.LabName.ToLower().Contains(term) ||
-                       (l.LabAddress != null && l.LabAddress.ToLower().Contains(term)) ||
-                       (l.Specialization != null && l.Specialization.ToLower().Contains(term)))
+            .Where(l => l.IsActive &&
+                       (l.LabName.ToLower().Contains(term) ||
+                        (l.LabAddress != null && l.LabAddress.ToLower().Contains(term)) ||
+                        (l.Specialization != null && l.Specialization.ToLower().Contains(term))))
+            .OrderBy(l => l.LabName)
             .Take(50)
             .AsNoTracking()
             .ToListAsync();
@@ -36,43 +47,26 @@ public class LabRepository : Repository<Lab>, ILabRepository
 
     public async Task<IEnumerable<Lab>> GetBySpecializationAsync(string specialization)
     {
+        var term = specialization.ToLower();
         return await _context.Labs
-            .Where(l => l.Specialization != null && l.Specialization.Contains(specialization))
+            .Where(l => l.IsActive && l.Specialization != null && l.Specialization.ToLower().Contains(term))
+            .OrderBy(l => l.LabName)
+            .AsNoTracking()
             .ToListAsync();
     }
 
     public async Task<IEnumerable<Lab>> GetTopRatedAsync(int count = 10)
     {
-        var topLabIds = await _context.LabReviews
+        var rankedIds = await _context.LabReviews
             .GroupBy(r => r.LabId)
-            .Select(g => new { LabId = g.Key, AvgRating = g.Average(r => r.Rating) })
-            .OrderByDescending(x => x.AvgRating)
+            .Select(g => new { LabId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
+            .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
             .Take(count)
             .Select(x => x.LabId)
             .ToListAsync();
 
-        return await _context.Labs
-            .Where(l => topLabIds.Contains(l.LabId))
-            .AsNoTracking()
-            .ToListAsync();
-    }
-
-    public async Task<IEnumerable<LabWithRating>> GetLabsWithRatingsAsync()
-    {
-        return await _context.Labs
-            .AsNoTracking()
-            .Select(l => new LabWithRating
-            {
-                LabId = l.LabId,
-                LabName = l.LabName,
-                LabAddress = l.LabAddress,
-                Specialization = l.Specialization,
-                ContactNumber = l.ContactNumber,
-                AverageRating = l.LabReviews.Any() ? l.LabReviews.Average(r => r.Rating) : 0,
-                ReviewCount = l.LabReviews.Count,
-                AppointmentCount = l.LabAppointments.Count
-            })
-            .ToListAsync();
+        var labs = await _context.Labs.Where(l => l.IsActive && rankedIds.Contains(l.LabId)).AsNoTracking().ToListAsync();
+        return labs.OrderBy(l => rankedIds.IndexOf(l.LabId)); // SQL "IN" doesn't preserve the ranking
     }
 }
 
@@ -163,7 +157,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
     public async Task<Store?> GetWithInventoryAsync(int storeId)
     {
         return await _context.Stores
-            .Include(s => s.Inventories)
+            .Include(s => s.Inventories.OrderBy(i => i.Medicine.MedicineName))
                 .ThenInclude(i => i.Medicine)
             .FirstOrDefaultAsync(s => s.StoreId == storeId);
     }
@@ -172,8 +166,10 @@ public class StoreRepository : Repository<Store>, IStoreRepository
     {
         var term = searchTerm.ToLower();
         return await _context.Stores
-            .Where(s => s.StoreName.ToLower().Contains(term) ||
-                       (s.StoreAddress != null && s.StoreAddress.ToLower().Contains(term)))
+            .Where(s => s.IsActive &&
+                       (s.StoreName.ToLower().Contains(term) ||
+                        (s.StoreAddress != null && s.StoreAddress.ToLower().Contains(term))))
+            .OrderBy(s => s.StoreName)
             .Take(50)
             .AsNoTracking()
             .ToListAsync();
@@ -182,51 +178,42 @@ public class StoreRepository : Repository<Store>, IStoreRepository
     public async Task<IEnumerable<Store>> GetStoresWithMedicineAsync(int medicineId)
     {
         return await _context.Stores
-            .Where(s => s.Inventories.Any(i => i.MedicineId == medicineId && i.Quantity > 0))
+            .Where(s => s.IsActive && s.Inventories.Any(i => i.MedicineId == medicineId && i.Quantity > 0))
+            .OrderBy(s => s.StoreName)
+            .AsNoTracking()
             .ToListAsync();
     }
 
     public async Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10)
     {
-        var topStoreIds = await _context.StoreReviews
+        var rankedIds = await _context.StoreReviews
             .GroupBy(r => r.StoreId)
-            .Select(g => new { StoreId = g.Key, AvgRating = g.Average(r => r.Rating) })
-            .OrderByDescending(x => x.AvgRating)
+            .Select(g => new { StoreId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
+            .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
             .Take(count)
             .Select(x => x.StoreId)
             .ToListAsync();
 
+        var stores = await _context.Stores.Where(s => s.IsActive && rankedIds.Contains(s.StoreId)).AsNoTracking().ToListAsync();
+        return stores.OrderBy(s => rankedIds.IndexOf(s.StoreId)); // SQL "IN" doesn't preserve the ranking
+    }
+
+    public async Task<IEnumerable<Store>> GetOpenStoresAsync(TimeOnly localTime)
+    {
         return await _context.Stores
-            .Where(s => topStoreIds.Contains(s.StoreId))
+            .Where(s => s.IsActive && s.OpeningTime.HasValue && s.ClosingTime.HasValue &&
+                       s.OpeningTime.Value <= localTime && s.ClosingTime.Value >= localTime)
+            .OrderBy(s => s.StoreName)
             .AsNoTracking()
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<StoreWithRating>> GetStoresWithRatingsAsync()
+    public async Task<IReadOnlyList<Inventory>> GetInventoryAsync(int storeId, IReadOnlyCollection<int> medicineIds)
     {
-        return await _context.Stores
-            .AsNoTracking()
-            .Select(s => new StoreWithRating
-            {
-                StoreId = s.StoreId,
-                StoreName = s.StoreName,
-                StoreAddress = s.StoreAddress,
-                ContactNumber = s.ContactNumber,
-                OpeningTime = s.OpeningTime,
-                ClosingTime = s.ClosingTime,
-                AverageRating = s.StoreReviews.Any() ? s.StoreReviews.Average(r => r.Rating) : 0,
-                ReviewCount = s.StoreReviews.Count,
-                OrderCount = s.MedicineOrders.Count
-            })
-            .ToListAsync();
-    }
-
-    public async Task<IEnumerable<Store>> GetOpenStoresAsync()
-    {
-        var currentTime = TimeOnly.FromDateTime(DateTime.UtcNow);
-        return await _context.Stores
-            .Where(s => s.OpeningTime.HasValue && s.ClosingTime.HasValue &&
-                       s.OpeningTime.Value <= currentTime && s.ClosingTime.Value >= currentTime)
+        // Tracked: placing an order reads these rows and may later reserve stock on them.
+        return await _context.Inventories
+            .Include(i => i.Medicine)
+            .Where(i => i.StoreId == storeId && medicineIds.Contains(i.MedicineId))
             .ToListAsync();
     }
 }

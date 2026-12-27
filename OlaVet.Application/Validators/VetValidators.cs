@@ -74,23 +74,3 @@ public class UpdateVetValidator : AbstractValidator<UpdateVetDto>
             .WithMessage("Invalid email format");
     }
 }
-
-public class SearchVetsValidator : AbstractValidator<SearchVetsDto>
-{
-    public SearchVetsValidator()
-    {
-        RuleFor(x => x.Page)
-            .GreaterThan(0).WithMessage("Page must be greater than 0");
-        
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100).WithMessage("Page size must be between 1 and 100");
-        
-        RuleFor(x => x.MaxFee)
-            .GreaterThan(0).When(x => x.MaxFee.HasValue)
-            .WithMessage("Max fee must be greater than 0");
-        
-        RuleFor(x => x.MinRating)
-            .InclusiveBetween(1, 5).When(x => x.MinRating.HasValue)
-            .WithMessage("Min rating must be between 1 and 5");
-    }
-}

@@ -33,28 +33,10 @@ public interface IStoreRepository : IRepository<Store>
     Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10);
 
     /// <summary>
-    /// Get stores with average rating
-    /// </summary>
-    Task<IEnumerable<StoreWithRating>> GetStoresWithRatingsAsync();
-
-    /// <summary>
     /// Get currently open stores
     /// </summary>
-    Task<IEnumerable<Store>> GetOpenStoresAsync();
-}
+    Task<IEnumerable<Store>> GetOpenStoresAsync(TimeOnly localTime);
 
-/// <summary>
-/// DTO for Store with rating information
-/// </summary>
-public class StoreWithRating
-{
-    public int StoreId { get; set; }
-    public string StoreName { get; set; } = string.Empty;
-    public string? StoreAddress { get; set; }
-    public string ContactNumber { get; set; } = string.Empty;
-    public TimeOnly? OpeningTime { get; set; }
-    public TimeOnly? ClosingTime { get; set; }
-    public double AverageRating { get; set; }
-    public int ReviewCount { get; set; }
-    public int OrderCount { get; set; }
+    /// <summary>The store's inventory rows (with medicine) for the given medicines, tracked for updates.</summary>
+    Task<IReadOnlyList<Inventory>> GetInventoryAsync(int storeId, IReadOnlyCollection<int> medicineIds);
 }
