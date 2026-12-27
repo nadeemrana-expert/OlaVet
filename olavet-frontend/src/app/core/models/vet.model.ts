@@ -42,9 +42,20 @@ export interface VetServiceOffering {
   serviceFee?: number;
 }
 
+export const DAYS_OF_WEEK = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
+
 export interface Availability {
   /** e.g. "Monday" */
-  dayOfWeek: string;
+  dayOfWeek: DayOfWeek;
   /** "HH:mm", clinic local time */
   startTime: string;
   endTime: string;
@@ -60,6 +71,14 @@ export interface CreateVetRequest {
   email?: string;
   yearsOfExperience?: number;
   licenseNumber?: string;
+}
+
+/**
+ * PUT /vets/{id}/availability: the vet's whole weekly timetable (the vet themselves or an admin). Windows on
+ * the same day must not overlap; each must fit at least one slot of 10–240 minutes; at most 28 a week.
+ */
+export interface ReplaceAvailabilityRequest {
+  windows: Availability[];
 }
 
 /** PUT replaces the vet's profile: send every field. */

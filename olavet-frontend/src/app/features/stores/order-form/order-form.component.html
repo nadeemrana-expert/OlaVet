@@ -1,0 +1,85 @@
+<div class="form-page">
+  <a [routerLink]="['/stores', storeId]" class="back-link">← Back to the pharmacy</a>
+  @if (loading()) {
+    <app-loading-spinner message="Loading the pharmacy…" />
+  } @else if (store(); as store) {
+    <h1>Order from {{ store.storeName }}</h1>
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
+      @if (asksForOwner) {
+        <div class="form-group">
+          <label for="petOwnerId">Pet owner ID *</label>
+          <input id="petOwnerId" formControlName="petOwnerId" type="number" min="1" />
+          @if (form.controls.petOwnerId.touched && form.controls.petOwnerId.invalid) {
+            <span class="error-text">Whose order is it?</span>
+          }
+        </div>
+      }
+
+      <table class="items" formArrayName="quantities">
+        <thead>
+          <tr>
+            <th>Medicine</th>
+            <th class="num">Price</th>
+            <th class="num">In stock</th>
+            <th class="num">Quantity</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of store.inventory; track item.inventoryId; let i = $index) {
+            <tr>
+              <td>
+                {{ item.medicineName }}
+                @if (item.mg) {
+                  <span class="muted">{{ item.mg }} mg</span>
+                }
+                @if (item.requiresPrescription) {
+                  <span class="rx">Prescription required</span>
+                }
+              </td>
+              <td class="num">{{ item.price | currency }}</td>
+              <td class="num">{{ item.quantity }}</td>
+              <td class="num">
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  [max]="item.quantity"
+                  [formControlName]="i"
+                  [attr.aria-label]="'Quantity of ' + item.medicineName"
+                  [class.invalid]="form.controls.quantities.at(i).invalid"
+                />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="muted">This pharmacy has nothing in stock.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="form-group">
+        <label for="deliveryAddress">Delivery address</label>
+        <input
+          id="deliveryAddress"
+          formControlName="deliveryAddress"
+          placeholder="Leave empty to use your home address"
+        />
+      </div>
+
+      @if (form.touched && lines().length === 0) {
+        <p class="error-text">Choose at least one medicine.</p>
+      }
+
+      <div class="form-actions">
+        <span class="total">Total {{ total() | currency }}</span>
+        <a [routerLink]="['/stores', storeId]" class="btn btn-cancel">Cancel</a>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          Place order and pay
+        </button>
+      </div>
+    </form>
+  } @else {
+    <p>This pharmacy could not be found.</p>
+  }
+</div>

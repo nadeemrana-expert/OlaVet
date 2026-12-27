@@ -194,6 +194,10 @@ provider never has to chase a payment.
 Bookings and orders from before payments existed have no payment row. Cancelling them refunds
 nothing and returns no stock, because none was taken.
 
+**Who sees a balance:** the owner (on their own profile and wallet history) and admins. Vets may list
+and search owners to look up contact details, but `wallet` is null in those results unless the caller
+is an admin.
+
 ### 8. Optimistic concurrency where money and stock change
 
 Two requests that both spend the last of a wallet balance, or take the last unit of stock, must not

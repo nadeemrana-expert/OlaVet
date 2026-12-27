@@ -50,6 +50,7 @@ public sealed class AuthServiceTests : IDisposable
         user.PetOwner.Should().NotBeNull();
         user.PetOwner!.Email.Should().Be("ann@example.test");
         result.Data!.Response.UserId.Should().Be(user.UserId, "the token is issued after the user has an id");
+        result.Data.Response.PetOwnerId.Should().Be(user.PetOwnerId, "the app fills in the owner's own id from it");
     }
 
     [Fact]

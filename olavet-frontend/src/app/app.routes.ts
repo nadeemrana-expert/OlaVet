@@ -38,7 +38,8 @@ export const routes: Routes = [
       },
       {
         path: 'vets',
-        canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner)],
+        // Vets too: they keep their own weekly hours (vets/:id/hours).
+        canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.Vet)],
         loadChildren: () => import('./features/vets/vets.routes').then((m) => m.vetsRoutes),
       },
       {
@@ -62,6 +63,11 @@ export const routes: Routes = [
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner)],
         loadChildren: () =>
           import('./features/reviews/reviews.routes').then((m) => m.reviewsRoutes),
+      },
+      {
+        path: 'orders',
+        canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager)],
+        loadChildren: () => import('./features/orders/orders.routes').then((m) => m.ordersRoutes),
       },
       {
         path: 'medical-records',

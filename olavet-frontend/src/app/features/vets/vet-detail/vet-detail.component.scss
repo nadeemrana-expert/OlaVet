@@ -17,6 +17,11 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   margin-bottom: 1.5rem;
 }
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .avatar {
   font-size: 3rem;
   width: 72px;

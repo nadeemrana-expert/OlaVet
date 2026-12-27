@@ -1,0 +1,173 @@
+@if (loading()) {
+  <app-loading-spinner message="Loading order…" />
+} @else if (order(); as order) {
+  <a routerLink="/orders" class="back-link">← Orders</a>
+  <div class="card">
+    <div class="card-header">
+      <h1>Order #{{ order.medicineOrderId }}</h1>
+      <span [class]="order.status | statusBadge">{{ order.status }}</span>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="label">Pharmacy</span>
+        <span class="value">{{ order.store?.storeName }}</span>
+      </div>
+      <div class="info-item">
+        <span class="label">Owner</span>
+        <span class="value">{{ order.owner?.ownerName }}</span>
+      </div>
+      <div class="info-item">
+        <span class="label">Ordered</span>
+        <span class="value">{{ order.orderDateTime | date: 'medium' }}</span>
+      </div>
+      @if (order.deliveredDate) {
+        <div class="info-item">
+          <span class="label">Delivered</span>
+          <span class="value">{{ order.deliveredDate | date: 'medium' }}</span>
+        </div>
+      }
+      <div class="info-item">
+        <span class="label">Delivery address</span>
+        <span class="value">{{ order.deliveryAddress || '—' }}</span>
+      </div>
+    </div>
+
+    <h2 class="section-title">Items</h2>
+    <table class="items">
+      <thead>
+        <tr>
+          <th>Medicine</th>
+          <th class="num">Qty</th>
+          <th class="num">Unit price</th>
+          <th class="num">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of order.items; track item.orderDetailId) {
+          <tr>
+            <td>{{ item.medicineName }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            <td class="num">{{ item.unitPrice | currency }}</td>
+            <td class="num">{{ item.subtotal | currency }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="3">Total</th>
+          <td class="num total">{{ order.totalAmount | currency }}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    @if (order.payment; as payment) {
+      <p class="payment">
+        Paid {{ payment.amount | currency }} from the wallet on
+        {{ payment.paidAt | date: 'medium' }}.
+        @if (paymentRefunded()) {
+          <strong>Refunded on {{ payment.refundedAt | date: 'medium' }}.</strong>
+        }
+      </p>
+    }
+
+    @if (actions().length) {
+      <div class="actions buttons">
+        @for (action of actions(); track action.status) {
+          <button
+            type="button"
+            [class]="'btn btn-' + action.style"
+            [disabled]="saving()"
+            (click)="act(action)"
+          >
+            {{ action.label }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (order.status === 'Delivered' && (order.review || isOwner())) {
+      <div class="review">
+        <h2 class="section-title">Review</h2>
+        @if (isOwner() && (editingReview() || !order.review)) {
+          <div class="stars" role="radiogroup" aria-label="Rating">
+            @for (star of [1, 2, 3, 4, 5]; track star) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="rating() === star"
+                [attr.aria-label]="star + (star === 1 ? ' star' : ' stars')"
+                [class.on]="star <= rating()"
+                (click)="rating.set(star)"
+              >
+                ★
+              </button>
+            }
+          </div>
+          <textarea
+            #commentsBox
+            rows="2"
+            maxlength="1000"
+            placeholder="How was the order? (optional)"
+            aria-label="Review comments"
+            [value]="reviewComments()"
+            (input)="reviewComments.set(commentsBox.value)"
+          ></textarea>
+          <div class="buttons">
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="saving() || !rating()"
+              (click)="saveReview(!!order.review)"
+            >
+              {{ order.review ? 'Save changes' : 'Post review' }}
+            </button>
+            @if (order.review) {
+              <button type="button" class="btn btn-muted" (click)="editingReview.set(false)">
+                Cancel
+              </button>
+            }
+          </div>
+        } @else if (order.review; as review) {
+          <p class="stars-read" [attr.aria-label]="review.rating + ' out of 5'">
+            {{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}
+          </p>
+          @if (review.comments) {
+            <p>{{ review.comments }}</p>
+          }
+          @if (isOwner()) {
+            <div class="buttons">
+              <button type="button" class="btn btn-muted" (click)="editReview(review)">Edit</button>
+              <button
+                type="button"
+                class="btn btn-danger"
+                [disabled]="saving()"
+                (click)="deleteReview()"
+              >
+                Delete
+              </button>
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+
+  <app-confirm-dialog
+    [isOpen]="confirmingCancel()"
+    title="Cancel this order?"
+    [message]="
+      order.payment
+        ? 'The ' +
+          (order.totalAmount | currency) +
+          ' paid goes back to the wallet, and the stock to the shelf.'
+        : 'The stock goes back to the shelf.'
+    "
+    confirmText="Cancel order"
+    (confirmed)="confirmCancel()"
+    (cancelled)="confirmingCancel.set(false)"
+  />
+} @else {
+  <a routerLink="/orders" class="back-link">← Orders</a>
+  <p>This order could not be found.</p>
+}

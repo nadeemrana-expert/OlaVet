@@ -18,7 +18,12 @@ public record PetOwnerDto
     public int? Age { get; init; }
 
     public string? Gender { get; init; }
-    public decimal Wallet { get; init; }
+
+    /// <summary>
+    /// The wallet balance; null in the owner directory (list and search) unless the caller is an admin, since
+    /// vets may look owners up but an owner's money is not theirs to see.
+    /// </summary>
+    public decimal? Wallet { get; init; }
     public bool IsActive { get; init; }
     public DateTime CreatedDate { get; init; }
 }

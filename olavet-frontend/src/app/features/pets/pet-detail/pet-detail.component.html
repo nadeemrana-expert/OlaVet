@@ -11,9 +11,25 @@
         <h1>{{ pet.name }}</h1>
         <span class="species-badge">{{ pet.species }} — {{ pet.breed }}</span>
       </div>
-      @if (canEditPet()) {
-        <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
-      }
+      <div class="header-actions">
+        @if (canBook()) {
+          <a
+            routerLink="/appointments/new"
+            [queryParams]="{ petId: pet.petId }"
+            class="btn btn-outline"
+            >Book appointment</a
+          >
+          <a
+            routerLink="/appointments/new"
+            [queryParams]="{ kind: 'lab', petId: pet.petId }"
+            class="btn btn-outline"
+            >Book lab tests</a
+          >
+        }
+        @if (canEditPet()) {
+          <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
+        }
+      </div>
     </div>
   </div>
 

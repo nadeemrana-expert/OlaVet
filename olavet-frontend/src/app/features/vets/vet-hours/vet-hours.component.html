@@ -1,0 +1,100 @@
+<div class="hours-page">
+  <a [routerLink]="['/vets', vetId()]" class="back-link">← Back to the profile</a>
+
+  @if (loading()) {
+    <app-loading-spinner message="Loading hours…" />
+  } @else if (notFound()) {
+    <p class="notice">This vet could not be found.</p>
+  } @else if (othersHours()) {
+    <p class="notice">You can only change your own hours.</p>
+  } @else {
+    <h1>Weekly hours — {{ vetName() }}</h1>
+    <p class="hint">
+      Times are the clinic's local time. Each window is split into bookable slots of the given
+      length.
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="save()" class="hours-card">
+      <div formArrayName="windows">
+        @for (w of windows.controls; track w; let i = $index) {
+          <div
+            class="window"
+            [formGroupName]="i"
+            [class.invalid]="problems()[i]?.length"
+            role="group"
+            [attr.aria-label]="'Window ' + (i + 1)"
+          >
+            <label class="field">
+              <span>Day</span>
+              <select formControlName="dayOfWeek">
+                @for (d of days; track d) {
+                  <option [value]="d">{{ d }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              <span>From</span>
+              <input type="time" formControlName="startTime" />
+            </label>
+            <label class="field">
+              <span>To</span>
+              <input type="time" formControlName="endTime" />
+            </label>
+            <label class="field">
+              <span>Slot (min)</span>
+              <input
+                type="number"
+                formControlName="slotDurationMinutes"
+                min="10"
+                max="240"
+                step="5"
+              />
+            </label>
+            <button
+              type="button"
+              class="btn-remove"
+              (click)="remove(i)"
+              [attr.aria-label]="'Remove window ' + (i + 1)"
+            >
+              ✕
+            </button>
+            @for (p of problems()[i]; track p) {
+              <p class="problem" role="alert">{{ p }}</p>
+            }
+          </div>
+        } @empty {
+          <p class="empty">No hours: the vet takes no bookings.</p>
+        }
+      </div>
+
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="add()"
+          [disabled]="windows.length >= maxWindows"
+        >
+          + Add window
+        </button>
+        @if (windows.length >= maxWindows) {
+          <span class="limit">At most {{ maxWindows }} windows a week.</span>
+        }
+        <span class="spacer"></span>
+        <a [routerLink]="['/vets', vetId()]" class="btn btn-cancel">Cancel</a>
+        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
+          {{ saving() ? 'Saving…' : 'Save hours' }}
+        </button>
+      </div>
+    </form>
+  }
+</div>
+
+<app-confirm-dialog
+  [isOpen]="confirmEmpty()"
+  title="Remove all hours?"
+  message="With no hours, nobody can book an appointment with this vet."
+  confirmText="Save without hours"
+  type="warning"
+  (confirmed)="send()"
+  (cancelled)="confirmEmpty.set(false)"
+/>

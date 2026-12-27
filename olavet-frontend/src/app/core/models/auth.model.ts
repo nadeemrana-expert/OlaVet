@@ -27,6 +27,11 @@ export interface AuthResponse {
   accessTokenExpiry: string;
   roles: string[];
   permissions: string[];
+  /** The caller's own profile, by role; null (or absent) when not linked. */
+  petOwnerId?: number | null;
+  vetId?: number | null;
+  labId?: number | null;
+  storeId?: number | null;
 }
 
 export interface ChangePasswordRequest {

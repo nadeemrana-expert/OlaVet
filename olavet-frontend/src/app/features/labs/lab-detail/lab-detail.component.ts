@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LabService } from '../../../core/services/lab.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { Permissions } from '../../../core/constants/permissions';
 import { LabDetails, Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
@@ -22,6 +31,14 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
           <span>📍 {{ lab.labAddress }}</span>
           <span>📞 {{ lab.contactNumber }}</span>
         </div>
+        @if (canBook()) {
+          <a
+            class="book-link"
+            routerLink="/appointments/new"
+            [queryParams]="{ kind: 'lab', labId: lab.labId }"
+            >Book tests here →</a
+          >
+        }
       </div>
       <div class="tabs">
         <button
@@ -76,6 +93,13 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         h1 {
           margin: 0 0 0.5rem;
         }
+      }
+      .book-link {
+        display: inline-block;
+        margin-top: 0.75rem;
+        color: #667eea;
+        font-weight: 600;
+        text-decoration: none;
       }
       .info-row {
         display: flex;
@@ -139,7 +163,11 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 export class LabDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly labService = inject(LabService);
+  private readonly auth = inject(AuthService);
 
+  protected readonly canBook = computed(() =>
+    this.auth.hasPermission(Permissions.AppointmentsCreate),
+  );
   protected readonly lab = signal<LabDetails | null>(null);
   protected readonly reviews = signal<Review[]>([]);
   protected readonly loading = signal(true);

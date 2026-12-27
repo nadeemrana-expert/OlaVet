@@ -1,0 +1,62 @@
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.5rem;
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    color: #1a1a2e;
+  }
+  .subtitle {
+    margin: 0.25rem 0 0;
+    color: #888;
+    font-size: 0.9rem;
+  }
+}
+.btn {
+  padding: 0.55rem 1.25rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.btn-primary {
+  background: #667eea;
+  color: #fff;
+}
+.table-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  th,
+  td {
+    text-align: left;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 0.9rem;
+  }
+  th {
+    color: #888;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .num {
+    text-align: right;
+  }
+}
+.btn-sm {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #667eea;
+  border-radius: 6px;
+  color: #667eea;
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 500;
+}

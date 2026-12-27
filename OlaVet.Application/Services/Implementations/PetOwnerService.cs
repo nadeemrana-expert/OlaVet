@@ -24,7 +24,7 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, T
         var paged = await unitOfWork.PetOwners.GetPagedAsync(page, pageSize,
             predicate: o => o.IsActive, orderBy: o => o.OwnerName, cancellationToken: ct);
 
-        return new PagedResult<PetOwnerDto>(paged.Items.Select(o => o.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
+        return new PagedResult<PetOwnerDto>(paged.Items.Select(ForDirectory).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
     public async Task<Result<PetOwnerDto>> GetByIdAsync(int id, CancellationToken ct = default)
@@ -47,7 +47,7 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, T
         }
 
         var owners = await unitOfWork.PetOwners.SearchAsync(term.Trim());
-        return Result<IReadOnlyList<PetOwnerDto>>.Success(owners.Select(o => o.ToDto()).ToList());
+        return Result<IReadOnlyList<PetOwnerDto>>.Success(owners.Select(ForDirectory).ToList());
     }
 
     public async Task<Result<PetOwnerDto>> CreateAsync(CreatePetOwnerDto dto, CancellationToken ct = default)
@@ -161,6 +161,10 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, T
     // ------------------------------------------------------------------ helpers
 
     /// <summary>Null when the current user may access the profile; owners may only access their own.</summary>
+    /// <summary>An owner as listed or found by search: vets use these to look owners up, without the wallet.</summary>
+    private PetOwnerDto ForDirectory(PetOwner owner) =>
+        currentUser.IsAdmin() ? owner.ToDto() : owner.ToDto() with { Wallet = null };
+
     private Result<PetOwnerDto>? CheckAccess(PetOwner? owner, int id) =>
         owner is not { IsActive: true } || currentUser.IsOtherOwner(owner.PetOwnerId)
             ? Result<PetOwnerDto>.NotFound($"Pet owner with ID {id} not found")

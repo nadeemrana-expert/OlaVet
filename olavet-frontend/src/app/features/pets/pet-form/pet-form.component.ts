@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PetService } from '../../../core/services/pet.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { RoleNames } from '../../../core/constants/permissions';
 import { Pet, UpdatePetRequest } from '../../../core/models';
 import { SPECIES } from '../species';
 
@@ -19,12 +28,17 @@ export class PetFormComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
+  private readonly auth = inject(AuthService);
 
   protected readonly species = SPECIES;
   /** yyyy-MM-dd in the browser's time zone, for the date input's max. */
   protected readonly today = localDate(new Date());
   protected readonly petId = signal<number | null>(null);
   protected readonly saving = signal(false);
+  /** The signed-in owner's own id: owners add pets only for themselves, so they aren't asked for it. */
+  protected readonly ownOwnerId = computed(() =>
+    this.auth.hasRole(RoleNames.Admin) ? null : (this.auth.currentUser()?.petOwnerId ?? null),
+  );
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -39,6 +53,10 @@ export class PetFormComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const ownerId = this.ownOwnerId();
+    if (ownerId !== null) {
+      this.form.controls.petOwnerId.setValue(ownerId);
+    }
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.petId.set(Number(id));

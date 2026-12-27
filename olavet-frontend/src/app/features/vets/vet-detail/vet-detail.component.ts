@@ -10,7 +10,7 @@ import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VetService } from '../../../core/services/vet.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Permissions } from '../../../core/constants/permissions';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { RatingDistribution, Review, VetDetails } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
@@ -34,7 +34,22 @@ export class VetDetailComponent implements OnInit {
   protected readonly ratingDistribution = signal<RatingDistribution | null>(null);
   protected readonly loading = signal(true);
   protected readonly activeTab = signal<VetTab>('info');
-  protected readonly canEdit = computed(() => this.auth.hasPermission(Permissions.VetsUpdate));
+  // The profile form is admin-only (its route lets only admins in), even though vets hold vets.update.
+  protected readonly canEdit = computed(
+    () => this.auth.hasRole(RoleNames.Admin) && this.auth.hasPermission(Permissions.VetsUpdate),
+  );
+  /** Admins change anyone's hours; a vet only their own. */
+  protected readonly canEditHours = computed(() => {
+    const ownVetId = this.auth.currentUser()?.vetId;
+    const isThisVet = ownVetId != null && ownVetId === this.vet()?.vetId;
+    return (
+      this.auth.hasPermission(Permissions.VetsUpdate) &&
+      (this.auth.hasRole(RoleNames.Admin) || isThisVet)
+    );
+  });
+  protected readonly canBook = computed(() =>
+    this.auth.hasPermission(Permissions.AppointmentsCreate),
+  );
   protected readonly stars = [5, 4, 3, 2, 1];
 
   ngOnInit(): void {

@@ -59,13 +59,15 @@
       </div>
     </div>
 
-    <div class="form-group">
-      <label for="petOwnerId">Owner ID *</label>
-      <input id="petOwnerId" formControlName="petOwnerId" type="number" min="1" />
-      @if (form.controls.petOwnerId.touched && form.controls.petOwnerId.invalid) {
-        <span class="error">Owner is required</span>
-      }
-    </div>
+    @if (ownOwnerId() === null) {
+      <div class="form-group">
+        <label for="petOwnerId">Owner ID *</label>
+        <input id="petOwnerId" formControlName="petOwnerId" type="number" min="1" />
+        @if (form.controls.petOwnerId.touched && form.controls.petOwnerId.invalid) {
+          <span class="error">Owner is required</span>
+        }
+      </div>
+    }
 
     <div class="form-actions">
       <a routerLink="/pets" class="btn btn-cancel">Cancel</a>

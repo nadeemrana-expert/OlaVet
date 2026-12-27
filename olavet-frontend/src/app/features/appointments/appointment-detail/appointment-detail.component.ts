@@ -5,8 +5,9 @@ import {
   computed,
   inject,
   signal,
+  LOCALE_ID,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, formatCurrency, getCurrencySymbol } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import {
@@ -37,9 +38,9 @@ interface StatusAction {
   imports: [CurrencyPipe, DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe],
   template: `
     @if (loading()) {
-      <app-loading-spinner message="Loading appointmentâ€¦" />
+      <app-loading-spinner message="Loading appointment…" />
     } @else if (appointment(); as appt) {
-      <a routerLink="/appointments" class="back-link">â† Back</a>
+      <a routerLink="/appointments" class="back-link">← Back</a>
       <div class="detail-card">
         @if (vet(); as vet) {
           <div class="detail-header">
@@ -67,11 +68,11 @@ interface StatusAction {
               <span class="label">Fee</span><span class="value">{{ vet.fee | currency }}</span>
             </div>
             <div class="info-item">
-              <span class="label">Reason</span><span class="value">{{ vet.reason || 'â€”' }}</span>
+              <span class="label">Reason</span><span class="value">{{ vet.reason || '—' }}</span>
             </div>
             <div class="info-item">
               <span class="label">Notes</span
-              ><span class="value notes">{{ vet.notes || 'â€”' }}</span>
+              ><span class="value notes">{{ vet.notes || '—' }}</span>
             </div>
             <div class="info-item">
               <span class="label">Payment</span
@@ -103,7 +104,7 @@ interface StatusAction {
             </div>
             <div class="info-item">
               <span class="label">Notes</span
-              ><span class="value notes">{{ lab.notes || 'â€”' }}</span>
+              ><span class="value notes">{{ lab.notes || '—' }}</span>
             </div>
             <div class="info-item">
               <span class="label">Payment</span
@@ -153,7 +154,7 @@ interface StatusAction {
                         class="file-link"
                         (click)="downloadResultFile(test.labAppointmentTestId)"
                       >
-                        ðŸ“Ž {{ test.resultFile.fileName }}
+                        📎 {{ test.resultFile.fileName }}
                       </button>
                     }
                     @if (canRecordResults()) {
@@ -219,7 +220,7 @@ interface StatusAction {
                     [class.on]="star <= rating()"
                     (click)="rating.set(star)"
                   >
-                    â˜…
+                    ★
                   </button>
                 }
               </div>
@@ -249,7 +250,7 @@ interface StatusAction {
               </div>
             } @else if (appt.review; as review) {
               <p class="stars-read" [attr.aria-label]="review.rating + ' out of 5'">
-                {{ 'â˜…'.repeat(review.rating) }}{{ 'â˜†'.repeat(5 - review.rating) }}
+                {{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}
               </p>
               @if (review.comments) {
                 <p>{{ review.comments }}</p>
@@ -274,7 +275,7 @@ interface StatusAction {
         }
       </div>
     } @else {
-      <a routerLink="/appointments" class="back-link">â† Back</a>
+      <a routerLink="/appointments" class="back-link">← Back</a>
       <p>Appointment not found.</p>
     }
   `,
@@ -459,6 +460,7 @@ export class AppointmentDetailComponent implements OnInit {
   private readonly appointmentService = inject(AppointmentService);
   private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly acceptedTypes = ACCEPTED_FILE_TYPES;
   protected readonly vet = signal<VetAppointment | null>(null);
@@ -663,8 +665,12 @@ export class AppointmentDetailComponent implements OnInit {
 
   protected paymentText(payment: PaymentInfo | null | undefined): string {
     if (!payment) return 'Not paid through the wallet';
-    const amount = new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR' }).format(
+    // Formatted as the currency pipe does everywhere else ("PKR3,200.00").
+    const amount = formatCurrency(
       payment.amount,
+      this.locale,
+      getCurrencySymbol('PKR', 'wide', this.locale),
+      'PKR',
     );
     return payment.refundedAt ? `${amount} (refunded)` : `${amount} from the wallet`;
   }

@@ -9,7 +9,12 @@ import {
   CreateOrderRequest,
   PagedResult,
 } from '../models';
-import { MedicineOrderSummary, Review } from '../models';
+import {
+  MedicineOrderSummary,
+  Review,
+  SaveReviewRequest,
+  UpdateOrderStatusRequest,
+} from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class StoreService {
@@ -80,5 +85,19 @@ export class StoreService {
 
   createOrder(request: CreateOrderRequest): Observable<MedicineOrder> {
     return this.http.post<MedicineOrder>(this.ordersUrl, request);
+  }
+
+  changeOrderStatus(id: number, request: UpdateOrderStatusRequest): Observable<MedicineOrder> {
+    return this.http.patch<MedicineOrder>(`${this.ordersUrl}/${id}/status`, request);
+  }
+
+  /** The owner's review of a delivered order: creates it, or replaces it when there is one. */
+  saveOrderReview(id: number, request: SaveReviewRequest, exists: boolean): Observable<Review> {
+    const url = `${this.ordersUrl}/${id}/review`;
+    return exists ? this.http.put<Review>(url, request) : this.http.post<Review>(url, request);
+  }
+
+  deleteOrderReview(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.ordersUrl}/${id}/review`);
   }
 }
