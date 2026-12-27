@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Moq" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
@@ -24,6 +25,8 @@
     <ProjectReference Include="..\OlaVet.Application\OlaVet.Application.csproj" />
     <ProjectReference Include="..\OlaVet.Infrastructure\OlaVet.Infrastructure.csproj" />
     <ProjectReference Include="..\OlaVet.API\OlaVet.API.csproj" />
+    <!-- Aliased: the seeder and the API both have a top-level Program class. -->
+    <ProjectReference Include="..\OlaVet.DataSeeder\OlaVet.DataSeeder.csproj" Aliases="seeder" />
   </ItemGroup>
 
 </Project>
