@@ -39,25 +39,21 @@ export class AppointmentListComponent implements OnInit {
   load(): void {
     this.loading = true;
     if (this.activeTab === 'vet') {
-      this.appointmentService
-        .getVetAppointments(this.currentPage, this.pageSize)
-        .subscribe({
-          next: (r) => {
-            this.result = r;
-            this.loading = false;
-          },
-          error: () => (this.loading = false),
-        });
+      this.appointmentService.getVetAppointments(this.currentPage, this.pageSize).subscribe({
+        next: (r) => {
+          this.result = r;
+          this.loading = false;
+        },
+        error: () => (this.loading = false),
+      });
     } else {
-      this.appointmentService
-        .getLabAppointments(this.currentPage, this.pageSize)
-        .subscribe({
-          next: (r) => {
-            this.result = r;
-            this.loading = false;
-          },
-          error: () => (this.loading = false),
-        });
+      this.appointmentService.getLabAppointments(this.currentPage, this.pageSize).subscribe({
+        next: (r) => {
+          this.result = r;
+          this.loading = false;
+        },
+        error: () => (this.loading = false),
+      });
     }
   }
 

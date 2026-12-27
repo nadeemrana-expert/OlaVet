@@ -54,7 +54,9 @@ describe('AuthService', () => {
     let completed = false;
     auth.restoreSession().subscribe({ complete: () => (completed = true) });
 
-    http.expectOne('/api/auth/refresh-token').flush({ title: 'Not signed in' }, { status: 401, statusText: 'Unauthorized' });
+    http
+      .expectOne('/api/auth/refresh-token')
+      .flush({ title: 'Not signed in' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(completed).toBe(true);
     expect(auth.isAuthenticated).toBe(false);

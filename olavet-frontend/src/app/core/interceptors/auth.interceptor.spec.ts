@@ -7,7 +7,16 @@ import { AuthService } from '../services/auth.service';
 import { AuthResponse } from '../models';
 
 const session = (token: string) =>
-  ({ userId: 1, email: 'a@b.test', firstName: 'A', lastName: 'B', accessToken: token, accessTokenExpiry: '', roles: [], permissions: [] }) as AuthResponse;
+  ({
+    userId: 1,
+    email: 'a@b.test',
+    firstName: 'A',
+    lastName: 'B',
+    accessToken: token,
+    accessTokenExpiry: '',
+    roles: [],
+    permissions: [],
+  }) as AuthResponse;
 
 describe('authInterceptor', () => {
   let client: HttpClient;
@@ -16,7 +25,11 @@ describe('authInterceptor', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     });
     client = TestBed.inject(HttpClient);
     http = TestBed.inject(HttpTestingController);
@@ -31,7 +44,9 @@ describe('authInterceptor', () => {
   it('sends the bearer token', () => {
     client.get('/api/pets').subscribe();
 
-    expect(http.expectOne('/api/pets').request.headers.get('Authorization')).toBe('Bearer expired-token');
+    expect(http.expectOne('/api/pets').request.headers.get('Authorization')).toBe(
+      'Bearer expired-token',
+    );
   });
 
   it('refreshes once on 401 and retries the request with the new token', () => {

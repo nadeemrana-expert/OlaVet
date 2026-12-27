@@ -18,8 +18,12 @@
 
   <div class="tabs">
     <button [class.active]="activeTab === 'info'" (click)="activeTab = 'info'">Profile</button>
-    <button [class.active]="activeTab === 'reviews'" (click)="activeTab = 'reviews'">Reviews</button>
-    <button [class.active]="activeTab === 'schedule'" (click)="activeTab = 'schedule'">Schedule</button>
+    <button [class.active]="activeTab === 'reviews'" (click)="activeTab = 'reviews'">
+      Reviews
+    </button>
+    <button [class.active]="activeTab === 'schedule'" (click)="activeTab = 'schedule'">
+      Schedule
+    </button>
   </div>
 
   @if (activeTab === 'info') {
@@ -30,7 +34,12 @@
           @for (q of vet.qualifications; track q) {
             <div class="qual-item">
               <strong>{{ q.qualificationName }}</strong>
-              <span>{{ q.institute }}@if (q.yearOfDegree) { ({{ q.yearOfDegree }}) }</span>
+              <span
+                >{{ q.institute }}
+                @if (q.yearOfDegree) {
+                  ({{ q.yearOfDegree }})
+                }
+              </span>
             </div>
           }
         } @else {
@@ -52,10 +61,15 @@
       @if (ratingDistribution) {
         <div class="card">
           <h3>Rating Distribution</h3>
-          @for (item of [5,4,3,2,1]; track item) {
+          @for (item of [5, 4, 3, 2, 1]; track item) {
             <div class="rating-bar">
               <span class="label">{{ item }}★</span>
-              <div class="bar"><div class="fill" [style.width.%]="(starCount(item) / (ratingDistribution.totalReviews || 1)) * 100"></div></div>
+              <div class="bar">
+                <div
+                  class="fill"
+                  [style.width.%]="(starCount(item) / (ratingDistribution.totalReviews || 1)) * 100"
+                ></div>
+              </div>
               <span class="count">{{ starCount(item) }}</span>
             </div>
           }

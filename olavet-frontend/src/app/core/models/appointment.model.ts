@@ -1,6 +1,7 @@
 /** Mirrors OlaVet.Domain.Enums; the API sends and accepts enum names. */
 export type AppointmentType = 'Clinic' | 'Video';
-export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
+export type AppointmentStatus =
+  'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
 import { Review } from './review.model';
 import { StoredFileInfo } from './medical-record.model';
 

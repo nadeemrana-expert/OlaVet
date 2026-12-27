@@ -6,11 +6,11 @@
 export interface Review {
   reviewId: number;
   rating: number;
-  comments?: string;       // backend sends 'comments'
-  reviewDateTime: string;  // backend sends 'reviewDateTime'
-  ownerName: string;       // backend sends 'ownerName'
+  comments?: string; // backend sends 'comments'
+  reviewDateTime: string; // backend sends 'reviewDateTime'
+  ownerName: string; // backend sends 'ownerName'
   // Dashboard recent-reviews also sends these:
-  reviewType?: string;     // 'Vet' | 'Lab' | 'Store'
+  reviewType?: string; // 'Vet' | 'Lab' | 'Store'
   entityId?: number;
   entityName?: string;
 }

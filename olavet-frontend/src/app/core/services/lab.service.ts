@@ -22,7 +22,9 @@ export class LabService {
 
   /** The test catalogue: at list prices, or at a lab's prices (its discount applied). */
   getTests(labId?: number): Observable<LabTestOption[]> {
-    return this.http.get<LabTestOption[]>(labId ? `${this.apiUrl}/${labId}/tests` : `${this.apiUrl}/tests`);
+    return this.http.get<LabTestOption[]>(
+      labId ? `${this.apiUrl}/${labId}/tests` : `${this.apiUrl}/tests`,
+    );
   }
 
   getWithAppointments(id: number): Observable<LabDetails> {

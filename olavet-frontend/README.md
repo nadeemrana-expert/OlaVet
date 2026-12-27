@@ -5,12 +5,12 @@ documented in the [root README](../README.md).
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `npm ci` | Install the exact dependency versions from `package-lock.json` |
-| `npm start` | Start the dev server on http://localhost:4200 |
-| `npm test -- --watch=false` | Run the unit tests once (Vitest) |
-| `npm run build` | Make a production build into `dist/olavet-frontend/browser` |
+| Command                     | What it does                                                   |
+| --------------------------- | -------------------------------------------------------------- |
+| `npm ci`                    | Install the exact dependency versions from `package-lock.json` |
+| `npm start`                 | Start the dev server on http://localhost:4200                  |
+| `npm test -- --watch=false` | Run the unit tests once (Vitest)                               |
+| `npm run build`             | Make a production build into `dist/olavet-frontend/browser`    |
 
 ## Structure
 

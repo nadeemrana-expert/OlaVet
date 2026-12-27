@@ -9,7 +9,11 @@ import { MedicalRecordService } from '../../../core/services/medical-record.serv
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
-  ACCEPTED_FILE_TYPES, CreateMedicalRecordRequest, MEDICAL_RECORD_TYPES, MedicalRecord, MedicalRecordType,
+  ACCEPTED_FILE_TYPES,
+  CreateMedicalRecordRequest,
+  MEDICAL_RECORD_TYPES,
+  MedicalRecord,
+  MedicalRecordType,
 } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 
@@ -73,9 +77,10 @@ export class PetDetailComponent implements OnInit {
         this.recordsError = '';
       },
       error: (e: HttpErrorResponse) => {
-        this.recordsError = e.status === 404
-          ? "You can see this pet's records once you've had an appointment with it."
-          : 'The medical records could not be loaded.';
+        this.recordsError =
+          e.status === 404
+            ? "You can see this pet's records once you've had an appointment with it."
+            : 'The medical records could not be loaded.';
       },
     });
   }
@@ -94,17 +99,23 @@ export class PetDetailComponent implements OnInit {
       petId: this.pet.petId,
       recordType: this.draft.recordType,
       // A past day is sent as local noon; today (or nothing) means "now", which can never be in the future.
-      recordDate: this.draft.recordDate && this.draft.recordDate !== this.today
-        ? new Date(`${this.draft.recordDate}T12:00`).toISOString()
-        : undefined,
+      recordDate:
+        this.draft.recordDate && this.draft.recordDate !== this.today
+          ? new Date(`${this.draft.recordDate}T12:00`).toISOString()
+          : undefined,
       diagnosis: this.draft.diagnosis.trim() || undefined,
       treatmentDescription: this.draft.treatmentDescription.trim() || undefined,
     };
     const file = this.draft.file;
 
     this.saving = true;
-    this.records.create(request)
-      .pipe(switchMap((record) => (file ? this.records.uploadAttachment(record.recordId, file) : of(record))))
+    this.records
+      .create(request)
+      .pipe(
+        switchMap((record) =>
+          file ? this.records.uploadAttachment(record.recordId, file) : of(record),
+        ),
+      )
       .subscribe({
         next: () => {
           this.saving = false;
@@ -134,11 +145,19 @@ export class PetDetailComponent implements OnInit {
 
   /** Owners delete what they wrote; a vet's record is corrected, not deleted. */
   canDelete(record: MedicalRecord): boolean {
-    return this.auth.hasRole('Admin') || (record.canEdit && !record.vetId && this.auth.hasRole('PetOwner'));
+    return (
+      this.auth.hasRole('Admin') ||
+      (record.canEdit && !record.vetId && this.auth.hasRole('PetOwner'))
+    );
   }
 
   remove(record: MedicalRecord): void {
-    if (!confirm(`Delete this ${record.recordType.toLowerCase()} record${record.attachment ? ' and its attachment' : ''}?`)) return;
+    if (
+      !confirm(
+        `Delete this ${record.recordType.toLowerCase()} record${record.attachment ? ' and its attachment' : ''}?`,
+      )
+    )
+      return;
     this.run(this.records.delete(record.recordId), 'Record deleted');
   }
 
@@ -156,7 +175,13 @@ export class PetDetailComponent implements OnInit {
 }
 
 function emptyDraft(): RecordDraft {
-  return { recordType: 'Report', recordDate: '', diagnosis: '', treatmentDescription: '', file: null };
+  return {
+    recordType: 'Report',
+    recordDate: '',
+    diagnosis: '',
+    treatmentDescription: '',
+    file: null,
+  };
 }
 
 /** yyyy-MM-dd in the browser's time zone, as a date input uses. */

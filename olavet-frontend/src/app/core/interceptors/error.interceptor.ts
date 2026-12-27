@@ -26,7 +26,13 @@ function describe(body: unknown): string {
     return fieldErrors.join(' ');
   }
   // `message` / `error`: older endpoints that don't return problem details yet.
-  return problem.detail || problem.message || problem.error || problem.title || 'An unexpected error occurred';
+  return (
+    problem.detail ||
+    problem.message ||
+    problem.error ||
+    problem.title ||
+    'An unexpected error occurred'
+  );
 }
 
 /** Global HTTP error handler — shows toast notifications */
@@ -70,6 +76,6 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       return throwError(() => error);
-    })
+    }),
   );
 };

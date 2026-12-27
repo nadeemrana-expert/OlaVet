@@ -4,7 +4,8 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /** Auth endpoints authenticate with the body or the refresh cookie, never with the bearer token. */
-const isAuthEndpoint = (req: HttpRequest<unknown>) => /\/auth\/(login|register|refresh-token|logout)$/.test(req.url);
+const isAuthEndpoint = (req: HttpRequest<unknown>) =>
+  /\/auth\/(login|register|refresh-token|logout)$/.test(req.url);
 
 const withToken = (req: HttpRequest<unknown>, token: string | null) =>
   token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
@@ -32,8 +33,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         catchError((refreshError: unknown) => {
           auth.endSession();
           return throwError(() => refreshError);
-        })
+        }),
       );
-    })
+    }),
   );
 };

@@ -40,7 +40,11 @@ import { NotificationService } from '../../../core/services/notification.service
           </div>
           <div class="form-group">
             <label for="appointmentDateTime">Date & Time *</label>
-            <input id="appointmentDateTime" formControlName="appointmentDateTime" type="datetime-local" />
+            <input
+              id="appointmentDateTime"
+              formControlName="appointmentDateTime"
+              type="datetime-local"
+            />
           </div>
         </div>
         <div class="form-group">
@@ -54,7 +58,9 @@ import { NotificationService } from '../../../core/services/notification.service
         <div class="form-actions">
           <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="loading">
-            @if (loading) { <span class="spinner"></span> }
+            @if (loading) {
+              <span class="spinner"></span>
+            }
             Create Appointment
           </button>
         </div>
@@ -84,12 +90,18 @@ export class AppointmentFormComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.loading = true;
     const value = this.form.value;
     // <input type="datetime-local"> gives local time with no offset ("2026-01-05T10:00").
     // Convert it to an ISO instant so the API stores the moment the user actually meant.
-    const request = { ...value, appointmentDateTime: new Date(value.appointmentDateTime).toISOString() };
+    const request = {
+      ...value,
+      appointmentDateTime: new Date(value.appointmentDateTime).toISOString(),
+    };
     this.appointmentService.createVetAppointment(request).subscribe({
       next: () => {
         this.notify.success('Appointment created!');

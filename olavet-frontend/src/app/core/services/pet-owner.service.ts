@@ -59,8 +59,15 @@ export class PetOwnerService {
   }
 
   /** The wallet ledger, newest first (the owner or an admin). */
-  getWalletTransactions(id: number, page = 1, pageSize = 20): Observable<PagedResult<WalletTransaction>> {
+  getWalletTransactions(
+    id: number,
+    page = 1,
+    pageSize = 20,
+  ): Observable<PagedResult<WalletTransaction>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<WalletTransaction>>(`${this.apiUrl}/${id}/wallet-transactions`, { params });
+    return this.http.get<PagedResult<WalletTransaction>>(
+      `${this.apiUrl}/${id}/wallet-transactions`,
+      { params },
+    );
   }
 }

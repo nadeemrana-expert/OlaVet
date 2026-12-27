@@ -1,7 +1,17 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
+import {
+  BehaviorSubject,
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  tap,
+  throwError,
+} from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } from '../models';
 
@@ -75,15 +85,17 @@ export class AuthService {
    * server rotates the cookie on every refresh, so parallel refreshes would race each other.
    */
   refresh(): Observable<AuthResponse> {
-    this.refreshInFlight$ ??= this.http.post<AuthResponse>(`${this.apiUrl}/refresh-token`, null).pipe(
-      tap((res) => this.currentUserSubject.next(res)),
-      catchError((err) => {
-        this.clearSession();
-        return throwError(() => err);
-      }),
-      finalize(() => (this.refreshInFlight$ = null)),
-      shareReplay({ bufferSize: 1, refCount: false })
-    );
+    this.refreshInFlight$ ??= this.http
+      .post<AuthResponse>(`${this.apiUrl}/refresh-token`, null)
+      .pipe(
+        tap((res) => this.currentUserSubject.next(res)),
+        catchError((err) => {
+          this.clearSession();
+          return throwError(() => err);
+        }),
+        finalize(() => (this.refreshInFlight$ = null)),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
     return this.refreshInFlight$;
   }
 
@@ -91,7 +103,7 @@ export class AuthService {
   restoreSession(): Observable<void> {
     return this.refresh().pipe(
       map(() => undefined),
-      catchError(() => of(undefined))
+      catchError(() => of(undefined)),
     );
   }
 

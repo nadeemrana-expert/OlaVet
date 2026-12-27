@@ -10,6 +10,13 @@ import { ToastComponent } from './shared/components/toast/toast.component';
     <router-outlet />
     <app-toast />
   `,
-  styles: [`:host { display: block; min-height: 100vh; }`],
+  styles: [
+    `
+      :host {
+        display: block;
+        min-height: 100vh;
+      }
+    `,
+  ],
 })
 export class App {}

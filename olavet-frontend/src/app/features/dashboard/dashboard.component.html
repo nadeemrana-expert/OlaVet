@@ -9,7 +9,12 @@
       <app-stat-card icon="🐾" label="Total Pets" [value]="stats?.pets ?? 0" color="#667eea" />
       <app-stat-card icon="👤" label="Pet Owners" [value]="stats?.petOwners ?? 0" color="#764ba2" />
       <app-stat-card icon="👨‍⚕️" label="Veterinarians" [value]="stats?.vets ?? 0" color="#48bb78" />
-      <app-stat-card icon="📅" label="Appointments" [value]="(stats?.vetAppointments ?? 0) + (stats?.labAppointments ?? 0)" color="#ed8936" />
+      <app-stat-card
+        icon="📅"
+        label="Appointments"
+        [value]="(stats?.vetAppointments ?? 0) + (stats?.labAppointments ?? 0)"
+        color="#ed8936"
+      />
     </section>
   }
 
@@ -19,9 +24,24 @@
   @if (stats?.role === 'PetOwner') {
     <section class="stats-row">
       <app-stat-card icon="🐾" label="My Pets" [value]="stats?.pets ?? 0" color="#667eea" />
-      <app-stat-card icon="📅" label="My Appointments" [value]="(stats?.vetAppointments ?? 0) + (stats?.labAppointments ?? 0)" color="#ed8936" />
-      <app-stat-card icon="📦" label="My Orders" [value]="stats?.medicineOrders ?? 0" color="#764ba2" />
-      <app-stat-card icon="💰" label="Wallet Balance" [value]="stats?.walletBalance ?? 0" color="#48bb78" />
+      <app-stat-card
+        icon="📅"
+        label="My Appointments"
+        [value]="(stats?.vetAppointments ?? 0) + (stats?.labAppointments ?? 0)"
+        color="#ed8936"
+      />
+      <app-stat-card
+        icon="📦"
+        label="My Orders"
+        [value]="stats?.medicineOrders ?? 0"
+        color="#764ba2"
+      />
+      <app-stat-card
+        icon="💰"
+        label="Wallet Balance"
+        [value]="stats?.walletBalance ?? 0"
+        color="#48bb78"
+      />
     </section>
   }
 
@@ -30,10 +50,30 @@
   <!-- ═══════════════════════════════════════════════ -->
   @if (stats?.role === 'Vet') {
     <section class="stats-row">
-      <app-stat-card icon="📅" label="Today's Appointments" [value]="stats?.todayAppointments ?? 0" color="#667eea" />
-      <app-stat-card icon="📅" label="This Week" [value]="stats?.weekAppointments ?? 0" color="#ed8936" />
-      <app-stat-card icon="👥" label="Total Patients" [value]="stats?.totalPatients ?? 0" color="#764ba2" />
-      <app-stat-card icon="📋" label="All Appointments" [value]="stats?.vetAppointments ?? 0" color="#48bb78" />
+      <app-stat-card
+        icon="📅"
+        label="Today's Appointments"
+        [value]="stats?.todayAppointments ?? 0"
+        color="#667eea"
+      />
+      <app-stat-card
+        icon="📅"
+        label="This Week"
+        [value]="stats?.weekAppointments ?? 0"
+        color="#ed8936"
+      />
+      <app-stat-card
+        icon="👥"
+        label="Total Patients"
+        [value]="stats?.totalPatients ?? 0"
+        color="#764ba2"
+      />
+      <app-stat-card
+        icon="📋"
+        label="All Appointments"
+        [value]="stats?.vetAppointments ?? 0"
+        color="#48bb78"
+      />
     </section>
   }
 
@@ -42,9 +82,24 @@
   <!-- ═══════════════════════════════════════════════ -->
   @if (stats?.role === 'LabTechnician') {
     <section class="stats-row">
-      <app-stat-card icon="🔬" label="Total Lab Appointments" [value]="stats?.labAppointments ?? 0" color="#667eea" />
-      <app-stat-card icon="⏳" label="Pending Tests" [value]="stats?.pendingTests ?? 0" color="#ed8936" />
-      <app-stat-card icon="✅" label="Completed Tests" [value]="stats?.completedTests ?? 0" color="#48bb78" />
+      <app-stat-card
+        icon="🔬"
+        label="Total Lab Appointments"
+        [value]="stats?.labAppointments ?? 0"
+        color="#667eea"
+      />
+      <app-stat-card
+        icon="⏳"
+        label="Pending Tests"
+        [value]="stats?.pendingTests ?? 0"
+        color="#ed8936"
+      />
+      <app-stat-card
+        icon="✅"
+        label="Completed Tests"
+        [value]="stats?.completedTests ?? 0"
+        color="#48bb78"
+      />
     </section>
   }
 
@@ -53,8 +108,18 @@
   <!-- ═══════════════════════════════════════════════ -->
   @if (stats?.role === 'StoreManager') {
     <section class="stats-row">
-      <app-stat-card icon="📦" label="Total Orders" [value]="stats?.medicineOrders ?? 0" color="#667eea" />
-      <app-stat-card icon="⏳" label="Pending Orders" [value]="stats?.pendingOrders ?? 0" color="#ed8936" />
+      <app-stat-card
+        icon="📦"
+        label="Total Orders"
+        [value]="stats?.medicineOrders ?? 0"
+        color="#667eea"
+      />
+      <app-stat-card
+        icon="⏳"
+        label="Pending Orders"
+        [value]="stats?.pendingOrders ?? 0"
+        color="#ed8936"
+      />
       <app-stat-card icon="💊" label="Medicines" [value]="stats?.medicines ?? 0" color="#48bb78" />
     </section>
   }
@@ -67,10 +132,7 @@
       <div class="chart-card wide">
         <h3>Revenue Trend</h3>
         <div class="chart-wrapper">
-          <canvas baseChart
-            [data]="revenueChartData"
-            [options]="revenueChartOptions"
-            type="line">
+          <canvas baseChart [data]="revenueChartData" [options]="revenueChartOptions" type="line">
           </canvas>
         </div>
       </div>
@@ -78,10 +140,12 @@
       <div class="chart-card">
         <h3>Species Distribution</h3>
         <div class="chart-wrapper">
-          <canvas baseChart
+          <canvas
+            baseChart
             [data]="speciesChartData"
             [options]="speciesChartOptions"
-            type="doughnut">
+            type="doughnut"
+          >
           </canvas>
         </div>
       </div>
@@ -90,14 +154,16 @@
 
   <!-- Species chart for Vet (without revenue) -->
   @if (stats?.role === 'Vet') {
-    <section class="charts-row" style="grid-template-columns: 1fr;">
+    <section class="charts-row" style="grid-template-columns: 1fr">
       <div class="chart-card">
         <h3>Species Distribution</h3>
         <div class="chart-wrapper">
-          <canvas baseChart
+          <canvas
+            baseChart
             [data]="speciesChartData"
             [options]="speciesChartOptions"
-            type="doughnut">
+            type="doughnut"
+          >
           </canvas>
         </div>
       </div>
@@ -113,10 +179,12 @@
       <div class="chart-card">
         <h3>{{ stats?.role === 'Admin' ? 'Appointment Status' : 'My Appointment Status' }}</h3>
         <div class="chart-wrapper">
-          <canvas baseChart
+          <canvas
+            baseChart
             [data]="appointmentChartData"
             [options]="appointmentChartOptions"
-            type="bar">
+            type="bar"
+          >
           </canvas>
         </div>
       </div>
@@ -145,8 +213,9 @@
           </div>
         </div>
         <p class="payment-note">
-          {{ paymentStats.totalTransactions }} payments, {{ paymentStats.period.startDate | date:'mediumDate' }} –
-          {{ paymentStats.period.endDate | date:'mediumDate' }}
+          {{ paymentStats.totalTransactions }} payments,
+          {{ paymentStats.period.startDate | date: 'mediumDate' }} –
+          {{ paymentStats.period.endDate | date: 'mediumDate' }}
         </p>
       </div>
     }
@@ -180,12 +249,12 @@
         @for (review of recentReviews; track review.reviewType + '-' + review.reviewId) {
           <div class="review-row">
             <div class="review-rating">
-              @for (star of [1,2,3,4,5]; track star) {
+              @for (star of [1, 2, 3, 4, 5]; track star) {
                 <span [class.filled]="star <= review.rating">★</span>
               }
             </div>
             <p class="review-comment">{{ review.comments }}</p>
-            <span class="review-date">{{ review.reviewDateTime | date:'mediumDate' }}</span>
+            <span class="review-date">{{ review.reviewDateTime | date: 'mediumDate' }}</span>
           </div>
         } @empty {
           <p class="no-data">No reviews yet.</p>

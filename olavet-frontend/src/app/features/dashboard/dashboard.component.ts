@@ -87,12 +87,18 @@ export class DashboardComponent implements OnInit {
     this.expectedLoads = 2;
 
     this.dashboardService.getStats().subscribe({
-      next: (r) => { this.stats = r; this.checkLoading(); },
+      next: (r) => {
+        this.stats = r;
+        this.checkLoading();
+      },
       error: () => this.checkLoading(),
     });
 
     this.dashboardService.getRecentReviews().subscribe({
-      next: (r) => { this.recentReviews = r; this.checkLoading(); },
+      next: (r) => {
+        this.recentReviews = r;
+        this.checkLoading();
+      },
       error: () => this.checkLoading(),
     });
 
@@ -100,7 +106,11 @@ export class DashboardComponent implements OnInit {
     if (['Admin', 'Vet', 'PetOwner'].includes(this.role)) {
       this.expectedLoads++;
       this.dashboardService.getAppointmentStats().subscribe({
-        next: (r) => { this.appointmentStats = r; this.buildAppointmentChart(r); this.checkLoading(); },
+        next: (r) => {
+          this.appointmentStats = r;
+          this.buildAppointmentChart(r);
+          this.checkLoading();
+        },
         error: () => this.checkLoading(),
       });
     }
@@ -109,15 +119,25 @@ export class DashboardComponent implements OnInit {
     if (this.role === 'Admin') {
       this.expectedLoads += 3;
       this.dashboardService.getPaymentStats().subscribe({
-        next: (r) => { this.paymentStats = r; this.checkLoading(); },
+        next: (r) => {
+          this.paymentStats = r;
+          this.checkLoading();
+        },
         error: () => this.checkLoading(),
       });
       this.dashboardService.getTopPerformers().subscribe({
-        next: (r) => { this.topPerformers = r; this.checkLoading(); },
+        next: (r) => {
+          this.topPerformers = r;
+          this.checkLoading();
+        },
         error: () => this.checkLoading(),
       });
       this.dashboardService.getRevenueTrend().subscribe({
-        next: (r) => { this.revenueTrend = r; this.buildRevenueChart(r); this.checkLoading(); },
+        next: (r) => {
+          this.revenueTrend = r;
+          this.buildRevenueChart(r);
+          this.checkLoading();
+        },
         error: () => this.checkLoading(),
       });
     }
@@ -126,7 +146,11 @@ export class DashboardComponent implements OnInit {
     if (['Admin', 'Vet'].includes(this.role)) {
       this.expectedLoads++;
       this.dashboardService.getSpeciesDistribution().subscribe({
-        next: (r) => { this.speciesDistribution = r; this.buildSpeciesChart(r); this.checkLoading(); },
+        next: (r) => {
+          this.speciesDistribution = r;
+          this.buildSpeciesChart(r);
+          this.checkLoading();
+        },
         error: () => this.checkLoading(),
       });
     }
@@ -184,8 +208,14 @@ export class DashboardComponent implements OnInit {
         {
           data: data.map((d) => d.count),
           backgroundColor: [
-            '#667eea', '#764ba2', '#f093fb', '#5ee7df',
-            '#fbc2eb', '#a8edea', '#fdcb6e', '#e17055',
+            '#667eea',
+            '#764ba2',
+            '#f093fb',
+            '#5ee7df',
+            '#fbc2eb',
+            '#a8edea',
+            '#fdcb6e',
+            '#e17055',
           ],
         },
       ],

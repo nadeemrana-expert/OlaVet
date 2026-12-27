@@ -23,7 +23,7 @@ export class LoginComponent {
     private auth: AuthService,
     private router: Router,
     private route: ActivatedRoute,
-    private notify: NotificationService
+    private notify: NotificationService,
   ) {
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
     this.form = this.fb.group({

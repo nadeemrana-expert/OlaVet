@@ -7,14 +7,22 @@
 </div>
 
 <div class="tabs">
-  <button [class.active]="activeTab === 'vet'" (click)="switchTab('vet')">🏥 Vet Appointments</button>
-  <button [class.active]="activeTab === 'lab'" (click)="switchTab('lab')">🔬 Lab Appointments</button>
+  <button [class.active]="activeTab === 'vet'" (click)="switchTab('vet')">
+    🏥 Vet Appointments
+  </button>
+  <button [class.active]="activeTab === 'lab'" (click)="switchTab('lab')">
+    🔬 Lab Appointments
+  </button>
 </div>
 
 @if (loading) {
   <app-loading-spinner message="Loading appointments…" />
 } @else if (!result || result.items.length === 0) {
-  <app-empty-state icon="📅" title="No appointments" message="No appointments found. Create a new one!" />
+  <app-empty-state
+    icon="📅"
+    title="No appointments"
+    message="No appointments found. Create a new one!"
+  />
 } @else {
   <div class="table-card">
     <table>
@@ -31,11 +39,13 @@
       <tbody>
         @for (appt of result.items; track link(appt).join('/')) {
           <tr>
-            <td>{{ appt.appointmentDateTime | date:'medium' }}</td>
+            <td>{{ appt.appointmentDateTime | date: 'medium' }}</td>
             <td>{{ appt.petName }}</td>
             <td>{{ appt.ownerName || '—' }}</td>
             <td>{{ provider(appt) || '—' }}</td>
-            <td><span [class]="appt.status | statusBadge">{{ appt.status }}</span></td>
+            <td>
+              <span [class]="appt.status | statusBadge">{{ appt.status }}</span>
+            </td>
             <td>
               <a [routerLink]="link(appt)" class="btn-sm">View</a>
             </td>
@@ -49,5 +59,6 @@
     [currentPage]="result.page"
     [totalPages]="result.totalPages"
     [totalCount]="result.totalCount"
-    (pageChange)="onPageChange($event)" />
+    (pageChange)="onPageChange($event)"
+  />
 }

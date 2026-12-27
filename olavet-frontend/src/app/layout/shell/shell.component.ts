@@ -19,21 +19,36 @@ import { HeaderComponent } from '../header/header.component';
       </div>
     </div>
   `,
-  styles: [`
-    .app-shell {
-      display: flex; min-height: 100vh; background: #f5f7fb;
-    }
-    .main-area {
-      flex: 1; display: flex; flex-direction: column;
-      margin-left: 260px; transition: margin-left 0.3s ease;
-    }
-    .sidebar-collapsed .main-area { margin-left: 72px; }
-    .content { flex: 1; padding: 1.5rem 2rem; overflow-y: auto; }
+  styles: [
+    `
+      .app-shell {
+        display: flex;
+        min-height: 100vh;
+        background: #f5f7fb;
+      }
+      .main-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        margin-left: 260px;
+        transition: margin-left 0.3s ease;
+      }
+      .sidebar-collapsed .main-area {
+        margin-left: 72px;
+      }
+      .content {
+        flex: 1;
+        padding: 1.5rem 2rem;
+        overflow-y: auto;
+      }
 
-    @media (max-width: 768px) {
-      .main-area { margin-left: 0 !important; }
-    }
-  `],
+      @media (max-width: 768px) {
+        .main-area {
+          margin-left: 0 !important;
+        }
+      }
+    `,
+  ],
 })
 export class ShellComponent {
   sidebarCollapsed = false;

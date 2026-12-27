@@ -18,8 +18,12 @@
         />
         @if (f['email'].touched && f['email'].errors) {
           <span class="error-text">
-            @if (f['email'].errors['required']) { Email is required }
-            @if (f['email'].errors['email']) { Enter a valid email address }
+            @if (f['email'].errors['required']) {
+              Email is required
+            }
+            @if (f['email'].errors['email']) {
+              Enter a valid email address
+            }
           </span>
         }
       </div>
@@ -41,8 +45,12 @@
         </div>
         @if (f['password'].touched && f['password'].errors) {
           <span class="error-text">
-            @if (f['password'].errors['required']) { Password is required }
-            @if (f['password'].errors['minlength']) { Password must be at least 6 characters }
+            @if (f['password'].errors['required']) {
+              Password is required
+            }
+            @if (f['password'].errors['minlength']) {
+              Password must be at least 6 characters
+            }
           </span>
         }
       </div>

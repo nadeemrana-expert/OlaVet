@@ -13,7 +13,10 @@
 </div>
 
 <div class="toolbar">
-  <app-search-box placeholder="Search by name or specialization…" (searchChange)="onSearch($event)" />
+  <app-search-box
+    placeholder="Search by name or specialization…"
+    (searchChange)="onSearch($event)"
+  />
 </div>
 
 @if (loading) {
@@ -26,11 +29,13 @@
       @for (vet of vets; track vet.vetId) {
         <div class="vet-card">
           <div class="vet-avatar">👨‍⚕️</div>
-          <h3><a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a></h3>
+          <h3>
+            <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+          </h3>
           <p class="specialization">{{ vet.specialization }}</p>
           <div class="rating">
             <span class="stars">{{ renderStars(vet.averageRating) }}</span>
-            <span class="rating-num">{{ vet.averageRating | number:'1.1-1' }}</span>
+            <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
             <span class="review-count">({{ vet.reviewCount }})</span>
           </div>
           <div class="vet-meta">
@@ -57,9 +62,11 @@
         <tbody>
           @for (vet of vets; track vet.vetId) {
             <tr>
-              <td><a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a></td>
+              <td>
+                <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+              </td>
               <td>{{ vet.specialization }}</td>
-              <td>⭐ {{ vet.averageRating | number:'1.1-1' }} ({{ vet.reviewCount }})</td>
+              <td>⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})</td>
               <td>{{ vet.fee | currency }}</td>
               <td>{{ vet.contactNumber }}</td>
               <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>
@@ -75,6 +82,7 @@
       [currentPage]="result.page"
       [totalPages]="result.totalPages"
       [totalCount]="result.totalCount"
-      (pageChange)="onPageChange($event)" />
+      (pageChange)="onPageChange($event)"
+    />
   }
 }

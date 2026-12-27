@@ -26,22 +26,54 @@ export class SidebarComponent {
 
   navItems: NavItem[] = [
     { label: 'Dashboard', icon: '📊', route: '/dashboard' },
-    { label: 'Appointments', icon: '📅', route: '/appointments',
-      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner, RoleNames.LabTechnician] },
-    { label: 'Pets', icon: '🐾', route: '/pets',
-      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner] },
-    { label: 'Veterinarians', icon: '👨‍⚕️', route: '/vets',
-      roles: [RoleNames.Admin, RoleNames.PetOwner] },
-    { label: 'Pet Owners', icon: '👤', route: '/pet-owners',
-      roles: [RoleNames.Admin, RoleNames.Vet] },
-    { label: 'Labs', icon: '🔬', route: '/labs',
-      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician] },
-    { label: 'Pharmacy', icon: '💊', route: '/stores',
-      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager] },
-    { label: 'Reviews', icon: '⭐', route: '/reviews',
-      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner] },
-    { label: 'Medical Records', icon: '📋', route: '/medical-records',
-      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner] },
+    {
+      label: 'Appointments',
+      icon: '📅',
+      route: '/appointments',
+      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner, RoleNames.LabTechnician],
+    },
+    {
+      label: 'Pets',
+      icon: '🐾',
+      route: '/pets',
+      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner],
+    },
+    {
+      label: 'Veterinarians',
+      icon: '👨‍⚕️',
+      route: '/vets',
+      roles: [RoleNames.Admin, RoleNames.PetOwner],
+    },
+    {
+      label: 'Pet Owners',
+      icon: '👤',
+      route: '/pet-owners',
+      roles: [RoleNames.Admin, RoleNames.Vet],
+    },
+    {
+      label: 'Labs',
+      icon: '🔬',
+      route: '/labs',
+      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician],
+    },
+    {
+      label: 'Pharmacy',
+      icon: '💊',
+      route: '/stores',
+      roles: [RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager],
+    },
+    {
+      label: 'Reviews',
+      icon: '⭐',
+      route: '/reviews',
+      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner],
+    },
+    {
+      label: 'Medical Records',
+      icon: '📋',
+      route: '/medical-records',
+      roles: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner],
+    },
   ];
 
   get visibleItems(): NavItem[] {

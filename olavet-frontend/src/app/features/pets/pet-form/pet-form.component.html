@@ -66,7 +66,9 @@
     <div class="form-actions">
       <a routerLink="/pets" class="btn btn-cancel">Cancel</a>
       <button type="submit" class="btn btn-primary" [disabled]="loading">
-        @if (loading) { <span class="spinner"></span> }
+        @if (loading) {
+          <span class="spinner"></span>
+        }
         {{ isEdit ? 'Update Pet' : 'Create Pet' }}
       </button>
     </div>
