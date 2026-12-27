@@ -8,7 +8,7 @@ namespace OlaVet.Domain.Entities;
 /// <summary>
 /// Review for a lab after completed appointment
 /// </summary>
-public class LabReview
+public class LabReview : IReview
 {
     public int LabReviewId { get; set; }
     

@@ -4,6 +4,7 @@
 // =============================================
 
 using OlaVet.Application.DTOs.Payment;
+using OlaVet.Application.DTOs.Review;
 using OlaVet.Domain.Enums;
 
 namespace OlaVet.Application.DTOs.Appointment;
@@ -33,6 +34,9 @@ public record VetAppointmentDto
 
     /// <summary>The wallet payment taken at booking; null for bookings made before payments existed.</summary>
     public PaymentInfoDto? Payment { get; init; }
+
+    /// <summary>The owner's review, once the appointment is completed and reviewed. Only on the detail.</summary>
+    public ReviewDto? Review { get; init; }
 }
 
 /// <summary>A lab appointment as listed (without its tests).</summary>
@@ -61,6 +65,8 @@ public record LabAppointmentDto : LabAppointmentSummaryDto
 
     /// <summary>The wallet payment taken at booking; null for bookings made before payments existed.</summary>
     public PaymentInfoDto? Payment { get; init; }
+
+    public ReviewDto? Review { get; init; }
 }
 
 public record LabAppointmentTestDto

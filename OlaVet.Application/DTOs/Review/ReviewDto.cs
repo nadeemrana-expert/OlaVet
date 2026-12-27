@@ -26,3 +26,13 @@ public record RatingDistributionDto
     public int TotalReviews { get; init; }
     public double AverageRating { get; init; }
 }
+
+/// <summary>
+/// POST or PUT on /appointments/vet/{id}/review, /appointments/lab/{id}/review or /orders/{id}/review: the pet
+/// owner's rating (1-5) of a completed appointment or a delivered order.
+/// </summary>
+public record SaveReviewDto
+{
+    public int Rating { get; init; }
+    public string? Comments { get; init; }
+}

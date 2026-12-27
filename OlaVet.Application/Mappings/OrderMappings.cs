@@ -41,6 +41,7 @@ public static class OrderMappings
                 })
                 .ToList(),
             Payment = order.StorePayment?.ToDto(),
+            Review = order.StoreReview?.ToDto(),
         };
     }
 }

@@ -90,4 +90,34 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
     }
 
     private static Result<T> NotFound<T>(int id) => Result<T>.NotFound($"Lab with ID {id} not found");
+
+    public async Task<Result<IReadOnlyList<LabTestDto>>> GetTestsAsync(int? labId, CancellationToken ct = default)
+    {
+        decimal discount = 0;
+        if (labId is { } id)
+        {
+            var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+            if (lab is not { IsActive: true })
+            {
+                return Result<IReadOnlyList<LabTestDto>>.NotFound($"Lab with ID {id} not found");
+            }
+
+            discount = lab.Discount;
+        }
+
+        var tests = await unitOfWork.LabTests.FindAsync(t => t.IsActive, ct);
+        return Result<IReadOnlyList<LabTestDto>>.Success(tests
+            .OrderBy(t => t.LabTestName)
+            .Select(t => new LabTestDto
+            {
+                LabTestId = t.LabTestId,
+                LabTestName = t.LabTestName,
+                LabTestType = t.LabTestType,
+                LabTestDescription = t.LabTestDescription,
+                ListPrice = t.TestFee,
+                Price = LabAppointmentService.DiscountedFee(t.TestFee, discount), // the same rule as booking
+                TurnaroundTimeHours = t.TurnaroundTimeHours,
+            })
+            .ToList());
+    }
 }

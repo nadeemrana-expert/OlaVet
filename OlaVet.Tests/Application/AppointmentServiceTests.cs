@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Appointment;
+using OlaVet.Application.DTOs.Lab;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Implementations;
 using OlaVet.Domain.Entities;
@@ -431,5 +432,65 @@ public sealed class AppointmentServiceTests : IDisposable
         (await Labs(technician).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Cancelled, "Reagent shortage")))
             .Data!.Payment!.RefundedAt.Should().NotBeNull();
         (await AnnsWallet()).Should().Be(5000);
+    }
+
+    // ------------------------------------------------------------------ lab results
+
+    private async Task<LabAppointmentDto> ConfirmedLabBooking()
+    {
+        var booked = (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(new CreateLabAppointmentDto
+        {
+            PetId = _rex.PetId, PetOwnerId = _ann.PetOwnerId, LabId = _lab.LabId,
+            AppointmentDateTime = Local(NextMonday, 9), TestIds = [_cbc.LabTestId, _thyroid.LabTestId],
+        })).Data!;
+        return (await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Confirmed))).Data!;
+    }
+
+    private static RecordLabResultDto Result(string text) => new() { TestResult = text };
+
+    [Fact]
+    public async Task TheLab_RecordsResults_AndCompletesOnlyWhenAllAreIn()
+    {
+        var booked = await ConfirmedLabBooking();
+        var technician = FakeCurrentUser.LabTechnician(_lab.LabId);
+        var afterwards = Local(NextMonday, 11);
+        var (cbc, thyroid) = (booked.Tests[0].LabAppointmentTestId, booked.Tests[1].LabAppointmentTestId);
+
+        (await Labs(technician).RecordResultAsync(booked.LabAppointmentId, cbc, Result("Too early")))
+            .ErrorType.Should().Be(ErrorType.Validation, "the visit is next week");
+        var withOne = (await Labs(technician, afterwards).RecordResultAsync(booked.LabAppointmentId, cbc, Result("  Normal  "))).Data!;
+        withOne.Tests[0].Should().BeEquivalentTo(new { TestResult = "Normal", ResultDate = afterwards.UtcDateTime });
+        (await Labs(technician, afterwards).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Completed)))
+            .Error.Should().Contain("every test's result");
+
+        await Labs(technician, afterwards).RecordResultAsync(booked.LabAppointmentId, thyroid, Result("T4 slightly low"));
+        (await Labs(technician, afterwards).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Completed))).Data!.Status
+            .Should().Be("Completed");
+        (await Labs(technician, afterwards).RecordResultAsync(booked.LabAppointmentId, thyroid, Result("T4 normal on re-run")))
+            .IsSuccess.Should().BeTrue("a completed appointment's results can still be corrected");
+
+        var seenByOwner = (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetByIdAsync(booked.LabAppointmentId)).Data!;
+        seenByOwner.Tests.Select(t => t.TestResult).Should().Equal("Normal", "T4 normal on re-run");
+    }
+
+    [Fact]
+    public async Task OnlyTheLab_RecordsResults_AndOnlyForAConfirmedBooking()
+    {
+        Booked(_rex, _ali, Local(Monday, 9), AppointmentStatus.Completed); // Rex is Dr Ali's patient: Ali can see the lab work
+        var booked = await ConfirmedLabBooking();
+        var testId = booked.Tests[0].LabAppointmentTestId;
+
+        (await Labs(FakeCurrentUser.Vet(_ali.VetId)).RecordResultAsync(booked.LabAppointmentId, testId, Result("x")))
+            .ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Labs(FakeCurrentUser.Owner(_ann.PetOwnerId)).RecordResultAsync(booked.LabAppointmentId, testId, Result("x")))
+            .ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Labs(FakeCurrentUser.LabTechnician(_otherLab.LabId)).RecordResultAsync(booked.LabAppointmentId, testId, Result("x")))
+            .ErrorType.Should().Be(ErrorType.NotFound);
+        (await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).RecordResultAsync(booked.LabAppointmentId, 99999, Result("x")))
+            .ErrorType.Should().Be(ErrorType.NotFound, "the test isn't part of this appointment");
+
+        await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Cancelled));
+        (await Labs(FakeCurrentUser.LabTechnician(_lab.LabId)).RecordResultAsync(booked.LabAppointmentId, testId, Result("x")))
+            .ErrorType.Should().Be(ErrorType.Conflict, "the appointment was cancelled");
     }
 }

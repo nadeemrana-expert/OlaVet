@@ -8,7 +8,7 @@ namespace OlaVet.Domain.Entities;
 /// <summary>
 /// Review for a vet after completed appointment
 /// </summary>
-public class VetReview
+public class VetReview : IReview
 {
     public int VetReviewId { get; set; }
     

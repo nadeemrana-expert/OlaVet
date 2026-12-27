@@ -85,6 +85,15 @@ public class VetsController(IVetService vets) : ControllerBase
         this.ToActionResult(await vets.CreateAsync(dto, ct), vet => CreatedAtAction(nameof(GetById), new { id = vet.VetId }, vet));
 
     /// <summary>Replaces the vet's profile. A vet may only edit their own.</summary>
+    /// <summary>Replaces the vet's weekly hours (the vet themselves or an admin). Times are clinic local time.</summary>
+    [HttpPut("{id:int}/availability")]
+    [HasPermission(Permissions.VetsUpdate)]
+    [ProducesResponseType<IReadOnlyList<AvailabilityDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ReplaceAvailability(int id, ReplaceAvailabilityDto dto, CancellationToken ct) =>
+        this.ToActionResult(await vets.ReplaceAvailabilityAsync(id, dto, ct));
+
     [HttpPut("{id:int}")]
     [HasPermission(Permissions.VetsUpdate)]
     [ProducesResponseType<VetDto>(StatusCodes.Status200OK)]
