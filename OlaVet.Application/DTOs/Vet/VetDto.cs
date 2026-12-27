@@ -1,13 +1,11 @@
 // =============================================
 // File: OlaVet.Application/DTOs/Vet/VetDto.cs
-// DTOs for Vet operations
+// Request and response shapes for vets (the JSON contract the frontend uses).
 // =============================================
 
 namespace OlaVet.Application.DTOs.Vet;
 
-/// <summary>
-/// Basic vet response DTO
-/// </summary>
+/// <summary>A vet with their rating, as returned by every list and lookup.</summary>
 public record VetDto
 {
     public int VetId { get; init; }
@@ -20,69 +18,53 @@ public record VetDto
     public int? YearsOfExperience { get; init; }
     public string? LicenseNumber { get; init; }
     public bool IsActive { get; init; }
-}
 
-/// <summary>
-/// Vet with rating info
-/// </summary>
-public record VetWithRatingDto : VetDto
-{
+    /// <summary>0 when the vet has no reviews yet.</summary>
     public double AverageRating { get; init; }
     public int ReviewCount { get; init; }
 }
 
-/// <summary>
-/// Full vet details with qualifications and services
-/// </summary>
-public record VetDetailsDto : VetWithRatingDto
+/// <summary>GET /vets/{id}/details</summary>
+public record VetDetailsDto : VetDto
 {
-    public List<QualificationDto> Qualifications { get; init; } = new();
-    public List<ServiceDto> Services { get; init; } = new();
-    public List<AvailabilityDto> Availability { get; init; } = new();
+    public IReadOnlyList<QualificationDto> Qualifications { get; init; } = [];
+    public IReadOnlyList<VetServiceDto> Services { get; init; } = [];
+
+    /// <summary>The weekly schedule (only slots marked available).</summary>
+    public IReadOnlyList<AvailabilityDto> Availability { get; init; } = [];
 }
 
-/// <summary>
-/// Qualification info
-/// </summary>
 public record QualificationDto
 {
-    public int EducationQualificationId { get; init; }
-    public string DegreeName { get; init; } = string.Empty;
-    public string InstituteName { get; init; } = string.Empty;
-    public int YearObtained { get; init; }
+    public string QualificationName { get; init; } = string.Empty;
+    public string? Institute { get; init; }
+    public int? YearOfDegree { get; init; }
 }
 
-/// <summary>
-/// Service offered by vet
-/// </summary>
-public record ServiceDto
+public record VetServiceDto
 {
-    public int ServiceId { get; init; }
-    public string ServiceName { get; init; } = string.Empty;
-    public string? Description { get; init; }
+    public string ServiceType { get; init; } = string.Empty;
+    public string? ServiceDescription { get; init; }
     public decimal? ServiceFee { get; init; }
 }
 
-/// <summary>
-/// Vet availability slot
-/// </summary>
 public record AvailabilityDto
 {
-    public int VetAvailabilityId { get; init; }
+    /// <summary>Day name, e.g. "Monday".</summary>
     public string DayOfWeek { get; init; } = string.Empty;
-    public TimeOnly StartTime { get; init; }
-    public TimeOnly EndTime { get; init; }
-    public bool IsAvailable { get; init; }
+
+    /// <summary>"HH:mm", clinic local time.</summary>
+    public string StartTime { get; init; } = string.Empty;
+    public string EndTime { get; init; } = string.Empty;
+    public int SlotDurationMinutes { get; init; }
 }
 
-/// <summary>
-/// Request DTO for creating a vet
-/// </summary>
+/// <summary>POST /vets (admin)</summary>
 public record CreateVetDto
 {
     public string VetName { get; init; } = string.Empty;
-    public string Specialization { get; init; } = string.Empty;
-    public string ClinicLocation { get; init; } = string.Empty;
+    public string? Specialization { get; init; }
+    public string? ClinicLocation { get; init; }
     public decimal Fee { get; init; }
     public string ContactNumber { get; init; } = string.Empty;
     public string? Email { get; init; }
@@ -90,31 +72,15 @@ public record CreateVetDto
     public string? LicenseNumber { get; init; }
 }
 
-/// <summary>
-/// Request DTO for updating a vet
-/// </summary>
+/// <summary>PUT /vets/{id}: replaces the vet's profile (send every field).</summary>
 public record UpdateVetDto
 {
     public string VetName { get; init; } = string.Empty;
-    public string Specialization { get; init; } = string.Empty;
-    public string ClinicLocation { get; init; } = string.Empty;
+    public string? Specialization { get; init; }
+    public string? ClinicLocation { get; init; }
     public decimal Fee { get; init; }
     public string ContactNumber { get; init; } = string.Empty;
     public string? Email { get; init; }
     public int? YearsOfExperience { get; init; }
     public string? LicenseNumber { get; init; }
-}
-
-/// <summary>
-/// Request for searching vets
-/// </summary>
-public record SearchVetsDto
-{
-    public string? SearchTerm { get; init; }
-    public string? Specialization { get; init; }
-    public decimal? MaxFee { get; init; }
-    public double? MinRating { get; init; }
-    public bool? IsAvailableNow { get; init; }
-    public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 10;
 }

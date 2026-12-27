@@ -1,8 +1,3 @@
-// =============================================
-// File: OlaVet.Application/Services/Interfaces/IVetService.cs
-// Service interface for Vet business logic
-// =============================================
-
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.DTOs.Vet;
@@ -10,18 +5,23 @@ using OlaVet.Domain.Common;
 
 namespace OlaVet.Application.Services.Interfaces;
 
+/// <summary>Vet profiles. Anyone signed in can browse; a vet may only edit their own profile.</summary>
 public interface IVetService
 {
-    Task<Result<VetDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<VetDetailsDto>> GetWithDetailsAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<PagedResult<VetWithRatingDto>>> GetWithRatingsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<VetWithRatingDto>>> GetTopRatedAsync(int count, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<VetDto>>> GetBySpecializationAsync(string specialization, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<VetDto>>> SearchAsync(SearchVetsDto searchDto, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<VetDto>>> GetAvailableAsync(DateTime date, CancellationToken cancellationToken = default);
-    Task<Result<VetDto>> CreateAsync(CreateVetDto dto, CancellationToken cancellationToken = default);
-    Task<Result<VetDto>> UpdateAsync(int id, UpdateVetDto dto, CancellationToken cancellationToken = default);
-    Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default);
-    Task<Result<IEnumerable<VetReviewDto>>> GetReviewsAsync(int vetId, CancellationToken cancellationToken = default);
-    Task<Result<RatingDistributionDto>> GetRatingDistributionAsync(int vetId, CancellationToken cancellationToken = default);
+    Task<Result<PagedResult<VetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<VetDto>>> GetAllAsync(CancellationToken ct = default);
+    Task<Result<VetDto>> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Result<VetDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<VetDto>>> GetTopRatedAsync(int count, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<VetDto>>> SearchAsync(string term, CancellationToken ct = default);
+    Task<Result<IReadOnlyList<VetDto>>> GetBySpecializationAsync(string specialization, CancellationToken ct = default);
+
+    /// <summary>Vets whose weekly schedule covers the given moment (interpreted in the clinic's time zone).</summary>
+    Task<Result<IReadOnlyList<VetDto>>> GetAvailableAsync(DateTimeOffset at, CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<ReviewDto>>> GetReviewsAsync(int id, CancellationToken ct = default);
+    Task<Result<RatingDistributionDto>> GetRatingDistributionAsync(int id, CancellationToken ct = default);
+    Task<Result<VetDto>> CreateAsync(CreateVetDto dto, CancellationToken ct = default);
+    Task<Result<VetDto>> UpdateAsync(int id, UpdateVetDto dto, CancellationToken ct = default);
+    Task<Result> DeleteAsync(int id, CancellationToken ct = default);
 }

@@ -22,7 +22,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
           <div class="store-card">
             <div class="store-icon">💊</div>
             <h3><a [routerLink]="[s.storeId]">{{ s.storeName }}</a></h3>
-            <p class="location">📍 {{ s.location }}</p>
+            <p class="location">📍 {{ s.storeAddress }}</p>
             <p class="contact">📞 {{ s.contactNumber }}</p>
             <a [routerLink]="[s.storeId]" class="view-btn">Browse Inventory →</a>
           </div>

@@ -19,6 +19,7 @@ using OlaVet.API.ErrorHandling;
 using OlaVet.API.Filters;
 using OlaVet.API.OpenApi;
 using OlaVet.API.Security;
+using OlaVet.Application.Common;
 using OlaVet.Application.Security;
 using OlaVet.Infrastructure.Data;
 
@@ -41,7 +42,27 @@ public static class ApiServiceCollectionExtensions
 
         services.Configure<FileUploadSettings>(configuration.GetSection(FileUploadSettings.SectionName));
         services.Configure<CorsSettings>(configuration.GetSection(CorsSettings.SectionName));
+        services.AddOptions<ClinicSettings>()
+            .Bind(configuration.GetSection(ClinicSettings.SectionName))
+            .Validate(s => TryFindTimeZone(s.TimeZone), $"{ClinicSettings.SectionName}:TimeZone must be a valid IANA time zone id, e.g. Asia/Karachi.")
+            .ValidateOnStart();
+
+        // The clock services read, so time-dependent rules can be tested with a fake TimeProvider.
+        services.AddSingleton(TimeProvider.System);
         return services;
+    }
+
+    private static bool TryFindTimeZone(string id)
+    {
+        try
+        {
+            TimeZoneInfo.FindSystemTimeZoneById(id);
+            return true;
+        }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Controllers, JSON conventions, request validation and the current-user accessor.</summary>

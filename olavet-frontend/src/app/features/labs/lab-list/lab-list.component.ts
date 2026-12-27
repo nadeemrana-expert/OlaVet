@@ -22,8 +22,8 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
             <div class="lab-icon">🔬</div>
             <h3><a [routerLink]="[lab.labId]">{{ lab.labName }}</a></h3>
             <p class="spec">{{ lab.specialization }}</p>
-            <div class="rating">⭐ {{ lab.averageRating | number:'1.1-1' }} ({{ lab.totalReviews }})</div>
-            <p class="contact">📍 {{ lab.location }} | 📞 {{ lab.contactNumber }}</p>
+            <div class="rating">⭐ {{ lab.averageRating | number:'1.1-1' }} ({{ lab.reviewCount }})</div>
+            <p class="contact">📍 {{ lab.labAddress }} | 📞 {{ lab.contactNumber }}</p>
           </div>
         }
       </div>

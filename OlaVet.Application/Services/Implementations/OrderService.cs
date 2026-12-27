@@ -1,254 +1,165 @@
-// =============================================
-// File: OlaVet.Application/Services/Implementations/OrderService.cs
-// Service implementation for Order business logic
-// =============================================
-
-using AutoMapper;
-using FluentValidation;
+using Microsoft.Extensions.Logging;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Order;
-using OlaVet.Application.Exceptions;
+using OlaVet.Application.Mappings;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 
-using OlaVet.Domain.Enums;
 namespace OlaVet.Application.Services.Implementations;
 
-public class OrderService : IOrderService
+public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock, ILogger<OrderService> logger)
+    : IOrderService
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
-    private readonly IValidator<CreateOrderDto> _createOrderValidator;
+    private static readonly OrderStatus[] AwaitingStore = [OrderStatus.Pending, OrderStatus.Confirmed];
 
-    public OrderService(
-        IUnitOfWork unitOfWork,
-        IMapper mapper,
-        IValidator<CreateOrderDto> createOrderValidator)
+    public async Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        _unitOfWork = unitOfWork;
-        _mapper = mapper;
-        _createOrderValidator = createOrderValidator;
-    }
-
-    // =============================================
-    // ORDERS
-    // =============================================
-
-    public async Task<Result<MedicineOrderDto>> GetOrderByIdAsync(int id, CancellationToken cancellationToken = default)
-    {
-        var order = await _unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
-
-        if (order == null)
-            return Result<MedicineOrderDto>.Failure($"Order with ID {id} not found");
-
-        return Result<MedicineOrderDto>.Success(_mapper.Map<MedicineOrderDto>(order));
-    }
-
-    public async Task<Result<PagedResult<MedicineOrderDto>>> GetOrdersAsync(int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var result = await _unitOfWork.MedicineOrders.GetPagedAsync(page, pageSize, null, null, true, cancellationToken);
-
-        var dtos = new PagedResult<MedicineOrderDto>(
-            _mapper.Map<IEnumerable<MedicineOrderDto>>(result.Items),
-            result.TotalCount,
-            result.Page,
-            result.PageSize
-        );
-
-        return Result<PagedResult<MedicineOrderDto>>.Success(dtos);
-    }
-
-    public async Task<Result<IEnumerable<MedicineOrderDto>>> GetOrdersByOwnerAsync(int ownerId, CancellationToken cancellationToken = default)
-    {
-        var orders = await _unitOfWork.MedicineOrders.GetByOwnerIdAsync(ownerId);
-        return Result<IEnumerable<MedicineOrderDto>>.Success(_mapper.Map<IEnumerable<MedicineOrderDto>>(orders));
-    }
-
-    public async Task<Result<IEnumerable<MedicineOrderDto>>> GetOrdersByStoreAsync(int storeId, CancellationToken cancellationToken = default)
-    {
-        // Note: IMedicineOrderRepository doesn't have GetByStoreIdAsync
-        // We'll get all pending orders and filter by store
-        var orders = await _unitOfWork.MedicineOrders.GetPendingOrdersAsync();
-        var storeOrders = orders.Where(o => o.StoreId == storeId);
-        return Result<IEnumerable<MedicineOrderDto>>.Success(_mapper.Map<IEnumerable<MedicineOrderDto>>(storeOrders));
-    }
-
-    public async Task<Result<MedicineOrderDto>> CreateOrderAsync(CreateOrderDto dto, CancellationToken cancellationToken = default)
-    {
-        // Validate
-        var validationResult = await _createOrderValidator.ValidateAsync(dto, cancellationToken);
-        if (!validationResult.IsValid)
-            return Result<MedicineOrderDto>.Failure(validationResult.Errors.Select(e => e.ErrorMessage));
-
-        // Verify owner exists
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(dto.PetOwnerId, cancellationToken);
-        if (owner == null)
-            return Result<MedicineOrderDto>.Failure($"Pet owner with ID {dto.PetOwnerId} not found");
-
-        // Verify store exists
-        var store = await _unitOfWork.Stores.GetByIdAsync(dto.StoreId, cancellationToken);
-        if (store == null)
-            return Result<MedicineOrderDto>.Failure($"Store with ID {dto.StoreId} not found");
-
-        // Calculate total and verify medicines exist
-        decimal totalAmount = 0;
-        var orderDetails = new List<MedicineOrderDetail>();
-
-        foreach (var item in dto.Items)
+        if (Scope() is not { } scope)
         {
-            var medicine = await _unitOfWork.Medicines.GetByIdAsync(item.MedicineId, cancellationToken);
-            if (medicine == null)
-                return Result<MedicineOrderDto>.Failure($"Medicine with ID {item.MedicineId} not found");
-
-            var subtotal = medicine.Price * item.Quantity;
-            totalAmount += subtotal;
-
-            orderDetails.Add(new MedicineOrderDetail
-            {
-                MedicineId = item.MedicineId,
-                Quantity = item.Quantity,
-                UnitPrice = medicine.Price
-            });
+            return Result<PagedResult<MedicineOrderSummaryDto>>.Forbidden();
         }
 
-        // Check funds if using wallet
-        if (dto.UseWallet && owner.Wallet < totalAmount)
-            throw new InsufficientFundsException(totalAmount, owner.Wallet);
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(page, pageSize, scope.OwnerId, scope.StoreId, statuses: null, ct);
+        return new PagedResult<MedicineOrderSummaryDto>(paged.Items.Select(o => o.ToSummaryDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
+    }
 
-        // Create order
+    public async Task<Result<MedicineOrderDto>> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        var order = await unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
+        return order is not null && CanSee(order)
+            ? order.ToDto()
+            : Result<MedicineOrderDto>.NotFound($"Order with ID {id} not found");
+    }
+
+    public async Task<Result<IReadOnlyList<MedicineOrderSummaryDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default)
+    {
+        if (currentUser.IsOtherOwner(ownerId) || Scope() is not { } scope)
+        {
+            return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Forbidden();
+        }
+
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(1, 100, ownerId, scope.StoreId, statuses: null, ct);
+        return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Success(paged.Items.Select(o => o.ToSummaryDto()).ToList());
+    }
+
+    public async Task<Result<IReadOnlyList<MedicineOrderSummaryDto>>> GetPendingAsync(CancellationToken ct = default)
+    {
+        if (Scope() is not { } scope)
+        {
+            return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Forbidden();
+        }
+
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(1, 100, scope.OwnerId, scope.StoreId, AwaitingStore, ct);
+        return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Success(
+            paged.Items.OrderBy(o => o.OrderDateTime).Select(o => o.ToSummaryDto()).ToList());
+    }
+
+    public async Task<Result<MedicineOrderDto>> CreateAsync(CreateOrderDto dto, CancellationToken ct = default)
+    {
+        if (currentUser.IsOtherOwner(dto.PetOwnerId))
+        {
+            return Result<MedicineOrderDto>.Forbidden("You can only place orders for yourself.");
+        }
+
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(dto.PetOwnerId, ct);
+        if (owner is not { IsActive: true })
+        {
+            return Result<MedicineOrderDto>.Failure($"Pet owner with ID {dto.PetOwnerId} not found", ErrorType.Validation);
+        }
+
+        var store = await unitOfWork.Stores.GetByIdAsync(dto.StoreId, ct);
+        if (store is not { IsActive: true })
+        {
+            return Result<MedicineOrderDto>.Failure($"Store with ID {dto.StoreId} not found", ErrorType.Validation);
+        }
+
+        // The same medicine twice in one request becomes one line.
+        var requested = dto.Items
+            .GroupBy(i => i.MedicineId)
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+        var stock = (await unitOfWork.Stores.GetInventoryAsync(dto.StoreId, requested.Keys.ToList()))
+            .ToDictionary(i => i.MedicineId);
+
+        var problems = new List<string>();
         var order = new MedicineOrder
         {
-            PetOwnerId = dto.PetOwnerId,
-            StoreId = dto.StoreId,
-            OrderDateTime = DateTime.UtcNow,
+            PetOwnerId = owner.PetOwnerId,
+            StoreId = store.StoreId,
             Status = OrderStatus.Pending,
-            TotalAmount = totalAmount,
-            DeliveryAddress = dto.DeliveryAddress ?? owner.HomeAddress,
-            MedicineOrderDetails = orderDetails
+            OrderDateTime = clock.GetUtcNow().UtcDateTime,
+            DeliveryAddress = string.IsNullOrWhiteSpace(dto.DeliveryAddress) ? owner.HomeAddress : dto.DeliveryAddress.Trim(),
         };
 
-        await _unitOfWork.MedicineOrders.AddAsync(order, cancellationToken);
-
-        // Deduct from wallet if using wallet
-        if (dto.UseWallet)
+        foreach (var (medicineId, quantity) in requested)
         {
-            owner.Wallet -= totalAmount;
-            _unitOfWork.PetOwners.Update(owner);
+            if (!stock.TryGetValue(medicineId, out var line) || !line.Medicine.IsActive)
+            {
+                problems.Add($"Medicine {medicineId} isn't sold by this store.");
+            }
+            else if (line.Quantity < quantity)
+            {
+                problems.Add($"Only {line.Quantity} of {line.Medicine.MedicineName} in stock.");
+            }
+            else
+            {
+                order.MedicineOrderDetails.Add(new MedicineOrderDetail
+                {
+                    MedicineId = medicineId,
+                    Medicine = line.Medicine,
+                    Quantity = quantity,
+                    UnitPrice = line.Medicine.Price, // the price today, kept even if it changes later
+                });
+            }
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<MedicineOrderDto>.Success(_mapper.Map<MedicineOrderDto>(order));
-    }
-
-    public async Task<Result<MedicineOrderDto>> UpdateOrderStatusAsync(int id, UpdateOrderStatusDto dto, CancellationToken cancellationToken = default)
-    {
-        var order = await _unitOfWork.MedicineOrders.GetByIdAsync(id, cancellationToken);
-        if (order == null)
-            return Result<MedicineOrderDto>.Failure($"Order with ID {id} not found");
-
-        if (!order.Status.CanTransitionTo(dto.Status))
-            return Result<MedicineOrderDto>.Failure($"Cannot change order status from {order.Status} to {dto.Status}");
-
-        order.Status = dto.Status;
-        if (dto.Status == OrderStatus.Delivered)
-            order.DeliveredDate = DateTime.UtcNow;
-
-        _unitOfWork.MedicineOrders.Update(order);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var updated = await _unitOfWork.MedicineOrders.GetWithDetailsAsync(id);
-
-        return Result<MedicineOrderDto>.Success(_mapper.Map<MedicineOrderDto>(updated));
-    }
-
-    public async Task<Result> CancelOrderAsync(int id, CancellationToken cancellationToken = default)
-    {
-        var order = await _unitOfWork.MedicineOrders.GetByIdAsync(id, cancellationToken);
-        if (order == null)
-            return Result.Failure($"Order with ID {id} not found");
-
-        if (!order.Status.CanTransitionTo(OrderStatus.Cancelled))
-            return Result.Failure($"A {order.Status} order can't be cancelled");
-
-        // Refund to wallet
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(order.PetOwnerId, cancellationToken);
-        if (owner != null)
+        if (problems.Count > 0)
         {
-            owner.Wallet += order.TotalAmount;
-            _unitOfWork.PetOwners.Update(owner);
+            return Result<MedicineOrderDto>.Failure(problems);
         }
 
-        order.Status = OrderStatus.Cancelled;
+        order.TotalAmount = order.MedicineOrderDetails.Sum(d => d.Subtotal);
+        await unitOfWork.MedicineOrders.AddAsync(order, ct);
+        await unitOfWork.SaveChangesAsync(ct);
 
-        _unitOfWork.MedicineOrders.Update(order);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result.Success();
+        order.Store = store;
+        order.PetOwner = owner;
+        logger.LogInformation("Order {OrderId} placed by owner {OwnerId} at store {StoreId} for {Total}",
+            order.MedicineOrderId, owner.PetOwnerId, store.StoreId, order.TotalAmount);
+        return order.ToDto();
     }
 
-    // =============================================
-    // STORES
-    // =============================================
+    // ------------------------------------------------------------------ helpers
 
-    public async Task<Result<StoreDto>> GetStoreByIdAsync(int id, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Which orders the caller may list: null filters mean "all". Returns null when the caller is a pet owner or
+    /// store manager without a linked profile, who therefore may see nothing.
+    /// </summary>
+    private (int? OwnerId, int? StoreId)? Scope()
     {
-        var store = await _unitOfWork.Stores.GetByIdAsync(id, cancellationToken);
+        if (currentUser.IsAdmin())
+        {
+            return (null, null);
+        }
 
-        if (store == null)
-            return Result<StoreDto>.Failure($"Store with ID {id} not found");
+        if (currentUser.IsPetOwner())
+        {
+            return currentUser.PetOwnerId is { } ownerId ? (ownerId, null) : null;
+        }
 
-        return Result<StoreDto>.Success(_mapper.Map<StoreDto>(store));
+        if (currentUser.IsInRole(RoleNames.StoreManager))
+        {
+            return currentUser.StoreId is { } storeId ? (null, storeId) : null;
+        }
+
+        return null;
     }
 
-    public async Task<Result<PagedResult<StoreDto>>> GetStoresAsync(int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var result = await _unitOfWork.Stores.GetPagedAsync(page, pageSize, null, null, true, cancellationToken);
-
-        var dtos = new PagedResult<StoreDto>(
-            _mapper.Map<IEnumerable<StoreDto>>(result.Items),
-            result.TotalCount,
-            result.Page,
-            result.PageSize
-        );
-
-        return Result<PagedResult<StoreDto>>.Success(dtos);
-    }
-
-    public async Task<Result<IEnumerable<StoreDto>>> GetTopRatedStoresAsync(int count, CancellationToken cancellationToken = default)
-    {
-        var stores = await _unitOfWork.Stores.GetTopRatedAsync(count);
-        return Result<IEnumerable<StoreDto>>.Success(_mapper.Map<IEnumerable<StoreDto>>(stores));
-    }
-
-    // =============================================
-    // MEDICINES
-    // =============================================
-
-    public async Task<Result<IEnumerable<MedicineDto>>> GetMedicinesByStoreAsync(int storeId, CancellationToken cancellationToken = default)
-    {
-        var medicines = await _unitOfWork.Medicines.GetInStockAtStoreAsync(storeId);
-        return Result<IEnumerable<MedicineDto>>.Success(_mapper.Map<IEnumerable<MedicineDto>>(medicines));
-    }
-
-    public async Task<Result<IEnumerable<MedicineDto>>> SearchMedicinesAsync(string searchTerm, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(searchTerm))
-            return Result<IEnumerable<MedicineDto>>.Failure("Search term is required");
-
-        var medicines = await _unitOfWork.Medicines.SearchAsync(searchTerm);
-        return Result<IEnumerable<MedicineDto>>.Success(_mapper.Map<IEnumerable<MedicineDto>>(medicines));
-    }
-
-    public async Task<Result<bool>> CheckStockAvailabilityAsync(int storeId, int medicineId, int quantity, CancellationToken cancellationToken = default)
-    {
-        // IMedicineRepository doesn't have CheckStockAsync
-        // We'll check if the medicine is in stock at the store
-        var medicines = await _unitOfWork.Medicines.GetInStockAtStoreAsync(storeId);
-        var medicine = medicines.FirstOrDefault(m => m.MedicineId == medicineId);
-
-        return Result<bool>.Success(medicine != null);
-    }
+    private bool CanSee(MedicineOrder order) => Scope() is { } scope &&
+        (scope.OwnerId is null || scope.OwnerId == order.PetOwnerId) &&
+        (scope.StoreId is null || scope.StoreId == order.StoreId);
 }

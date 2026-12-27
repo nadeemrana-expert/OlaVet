@@ -43,25 +43,18 @@ export class VetListComponent implements OnInit {
     if (this.searchTerm) {
       this.vetService.search(this.searchTerm).subscribe({
         next: (vets) => {
-          this.vets = vets as VetWithRating[];
+          this.vets = vets;
           this.result = null;
           this.loading = false;
         },
         error: () => (this.loading = false),
       });
     } else {
-      this.vetService.getWithRatings().subscribe({
-        next: (vets) => {
-          this.vets = vets;
-          this.result = {
-            items: vets,
-            totalCount: vets.length,
-            page: 1,
-            pageSize: vets.length,
-            totalPages: 1,
-            hasPrevious: false,
-            hasNext: false,
-          };
+      // Paged on the server (it used to fetch every vet and fake a single page).
+      this.vetService.getAll(this.currentPage, this.pageSize).subscribe({
+        next: (page) => {
+          this.vets = page.items;
+          this.result = page;
           this.loading = false;
         },
         error: () => (this.loading = false),

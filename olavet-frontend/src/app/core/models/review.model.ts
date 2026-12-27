@@ -2,6 +2,7 @@
 // Review models — maps to OlaVet.Application.DTOs.Review
 // =============================================
 
+/** A review as listed under a vet, lab or store (mirrors ReviewDto). */
 export interface Review {
   reviewId: number;
   rating: number;
@@ -12,24 +13,6 @@ export interface Review {
   reviewType?: string;     // 'Vet' | 'Lab' | 'Store'
   entityId?: number;
   entityName?: string;
-}
-
-export interface VetReview extends Review {
-  vetReviewId: number;
-  vetId: number;
-  vetName: string;
-}
-
-export interface LabReview extends Review {
-  labReviewId: number;
-  labId: number;
-  labName: string;
-}
-
-export interface StoreReview extends Review {
-  storeReviewId: number;
-  storeId: number;
-  storeName: string;
 }
 
 export interface CreateVetReviewRequest {

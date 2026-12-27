@@ -1,57 +1,60 @@
 // =============================================
-// Vet models — maps to OlaVet.Application.DTOs.Vet
+// Vet models — mirror OlaVet.Application.DTOs.Vet
 // =============================================
 
+/** A vet with their rating, as returned by every list and lookup. */
 export interface Vet {
   vetId: number;
   vetName: string;
-  specialization: string;
-  clinicLocation: string;
+  specialization?: string;
+  clinicLocation?: string;
   fee: number;
   contactNumber: string;
   email?: string;
   yearsOfExperience?: number;
   licenseNumber?: string;
   isActive: boolean;
-}
-
-export interface VetWithRating extends Vet {
+  /** 0 when the vet has no reviews yet. */
   averageRating: number;
   reviewCount: number;
 }
 
-export interface VetDetails extends VetWithRating {
+/** @deprecated Every Vet now carries its rating; kept as an alias for existing code. */
+export type VetWithRating = Vet;
+
+/** GET /vets/{id}/details */
+export interface VetDetails extends Vet {
   qualifications: Qualification[];
-  services: VetService[];
+  services: VetServiceOffering[];
   availability: Availability[];
 }
 
 export interface Qualification {
-  educationQualificationId: number;
-  degreeName: string;
-  instituteName: string;
-  yearObtained: number;
+  qualificationName: string;
+  institute?: string;
+  yearOfDegree?: number;
 }
 
-export interface VetService {
-  serviceId: number;
-  serviceName: string;
-  description?: string;
+/** A service a vet offers (named so it doesn't clash with the Angular VetService class). */
+export interface VetServiceOffering {
+  serviceType: string;
+  serviceDescription?: string;
   serviceFee?: number;
 }
 
 export interface Availability {
-  vetAvailabilityId: number;
+  /** e.g. "Monday" */
   dayOfWeek: string;
+  /** "HH:mm", clinic local time */
   startTime: string;
   endTime: string;
-  isAvailable: boolean;
+  slotDurationMinutes: number;
 }
 
 export interface CreateVetRequest {
   vetName: string;
-  specialization: string;
-  clinicLocation: string;
+  specialization?: string;
+  clinicLocation?: string;
   fee: number;
   contactNumber: string;
   email?: string;
@@ -59,21 +62,5 @@ export interface CreateVetRequest {
   licenseNumber?: string;
 }
 
-export interface UpdateVetRequest {
-  vetName?: string;
-  specialization?: string;
-  clinicLocation?: string;
-  fee?: number;
-  contactNumber?: string;
-  email?: string;
-}
-
-export interface SearchVetsParams {
-  searchTerm?: string;
-  specialization?: string;
-  maxFee?: number;
-  minRating?: number;
-  isAvailableNow?: boolean;
-  page?: number;
-  pageSize?: number;
-}
+/** PUT replaces the vet's profile: send every field. */
+export type UpdateVetRequest = CreateVetRequest;

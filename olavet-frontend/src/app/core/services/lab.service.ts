@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Lab, LabWithRating, LabWithAppointments } from '../models';
-import { LabReview, RatingDistribution, PagedResult } from '../models';
+import { Lab, LabDetails } from '../models';
+import { Review, RatingDistribution, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class LabService {
@@ -20,17 +20,17 @@ export class LabService {
     return this.http.get<Lab>(`${this.apiUrl}/${id}`);
   }
 
-  getWithAppointments(id: number): Observable<LabWithAppointments> {
-    return this.http.get<LabWithAppointments>(`${this.apiUrl}/${id}/appointments`);
+  getWithAppointments(id: number): Observable<LabDetails> {
+    return this.http.get<LabDetails>(`${this.apiUrl}/${id}/appointments`);
   }
 
-  getWithRatings(): Observable<LabWithRating[]> {
-    return this.http.get<LabWithRating[]>(`${this.apiUrl}/with-ratings`);
+  getWithRatings(): Observable<Lab[]> {
+    return this.http.get<Lab[]>(`${this.apiUrl}/with-ratings`);
   }
 
-  getTopRated(count = 10): Observable<LabWithRating[]> {
+  getTopRated(count = 10): Observable<Lab[]> {
     const params = new HttpParams().set('count', count);
-    return this.http.get<LabWithRating[]>(`${this.apiUrl}/top-rated`, { params });
+    return this.http.get<Lab[]>(`${this.apiUrl}/top-rated`, { params });
   }
 
   search(term: string): Observable<Lab[]> {
@@ -42,8 +42,8 @@ export class LabService {
     return this.http.get<Lab[]>(`${this.apiUrl}/specialization/${specialization}`);
   }
 
-  getReviews(id: number): Observable<LabReview[]> {
-    return this.http.get<LabReview[]>(`${this.apiUrl}/${id}/reviews`);
+  getReviews(id: number): Observable<Review[]> {
+    return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }
 
   getRatingDistribution(id: number): Observable<RatingDistribution> {

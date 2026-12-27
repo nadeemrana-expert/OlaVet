@@ -1,281 +1,102 @@
 // =============================================
 // File: OlaVet.API/Controllers/VetsController.cs
-// Veterinarians API Controller
+// HTTP endpoints for vets. Rules live in IVetService.
 // =============================================
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
-using OlaVet.Domain.Entities;
-using OlaVet.Domain.Interfaces;
+using OlaVet.Application.DTOs.Review;
+using OlaVet.Application.DTOs.Vet;
+using OlaVet.Application.Security;
+using OlaVet.Application.Services.Interfaces;
+using OlaVet.Domain.Common;
 
 namespace OlaVet.API.Controllers;
 
+/// <summary>Anyone signed in can browse vets; creating, editing and deleting need the matching permission.</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class VetsController : ControllerBase
+public class VetsController(IVetService vets) : ControllerBase
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<VetsController> _logger;
-
-    public VetsController(IUnitOfWork unitOfWork, ILogger<VetsController> logger)
-    {
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Get all vets with pagination
-    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10)
-    {
-        var result = await _unitOfWork.Vets.GetPagedAsync(page, pageSize);
-        return Ok(result);
-    }
+    [ProducesResponseType<PagedResult<VetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await vets.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
 
-    /// <summary>
-    /// Get vet by ID
-    /// </summary>
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var vet = await _unitOfWork.Vets.GetByIdAsync(id);
+    [HttpGet("{id:int}")]
+    [ProducesResponseType<VetDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetByIdAsync(id, ct));
 
-        if (vet == null)
-            return NotFound(new { Message = $"Vet with ID {id} not found" });
+    [HttpGet("{id:int}/details")]
+    [ProducesResponseType<VetDetailsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetDetails(int id, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetDetailsAsync(id, ct));
 
-        return Ok(vet);
-    }
-
-    /// <summary>
-    /// Get vet with full details
-    /// </summary>
-    [HttpGet("{id}/details")]
-    public async Task<IActionResult> GetWithDetails(int id)
-    {
-        var vet = await _unitOfWork.Vets.GetWithDetailsAsync(id);
-
-        if (vet == null)
-            return NotFound(new { Message = $"Vet with ID {id} not found" });
-
-        return Ok(new
-        {
-            vet.VetId,
-            vet.VetName,
-            vet.Specialization,
-            vet.ClinicLocation,
-            vet.Fee,
-            vet.ContactNumber,
-            vet.Email,
-            vet.YearsOfExperience,
-            vet.LicenseNumber,
-            Qualifications = vet.EducationQualifications.Select(q => new
-            {
-                q.QualificationName,
-                q.Institute,
-                q.YearOfDegree
-            }),
-            Services = vet.Services.Select(s => new
-            {
-                s.ServiceType,
-                s.ServiceDescription,
-                s.ServiceFee
-            }),
-            Availabilities = vet.Availabilities.Where(a => a.IsAvailable).Select(a => new
-            {
-                a.DayOfWeek,
-                StartTime = a.StartTime.ToString("HH:mm"),
-                EndTime = a.EndTime.ToString("HH:mm"),
-                a.SlotDurationMinutes
-            })
-        });
-    }
-
-    /// <summary>
-    /// Get vets with ratings
-    /// </summary>
+    /// <summary>All active vets with ratings (unpaged).</summary>
     [HttpGet("with-ratings")]
-    public async Task<IActionResult> GetWithRatings()
-    {
-        var vets = await _unitOfWork.Vets.GetVetsWithRatingsAsync();
-        return Ok(vets);
-    }
+    [ProducesResponseType<IReadOnlyList<VetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetWithRatings(CancellationToken ct) =>
+        this.ToActionResult(await vets.GetAllAsync(ct));
 
-    /// <summary>
-    /// Get top rated vets
-    /// </summary>
     [HttpGet("top-rated")]
-    public async Task<IActionResult> GetTopRated([FromQuery] int count = 10)
-    {
-        var vets = await _unitOfWork.Vets.GetTopRatedAsync(count);
-        return Ok(vets);
-    }
+    [ProducesResponseType<IReadOnlyList<VetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTopRated([FromQuery] int count = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await vets.GetTopRatedAsync(count, ct));
 
-    /// <summary>
-    /// Search vets
-    /// </summary>
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] string term)
-    {
-        if (string.IsNullOrWhiteSpace(term))
-            return BadRequest(new { Message = "Search term is required" });
+    [ProducesResponseType<IReadOnlyList<VetDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Search([FromQuery] string? term, CancellationToken ct) =>
+        this.ToActionResult(await vets.SearchAsync(term ?? string.Empty, ct));
 
-        var vets = await _unitOfWork.Vets.SearchAsync(term);
-        return Ok(vets);
-    }
-
-    /// <summary>
-    /// Get vets by specialization
-    /// </summary>
     [HttpGet("specialization/{specialization}")]
-    public async Task<IActionResult> GetBySpecialization(string specialization)
-    {
-        var vets = await _unitOfWork.Vets.GetBySpecializationAsync(specialization);
-        return Ok(vets);
-    }
+    [ProducesResponseType<IReadOnlyList<VetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetBySpecialization(string specialization, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetBySpecializationAsync(specialization, ct));
 
-    /// <summary>
-    /// Get available vets for date/time
-    /// </summary>
+    /// <summary>Vets whose schedule covers <paramref name="dateTime"/> (send an ISO instant, e.g. 2026-01-05T05:00:00Z).</summary>
     [HttpGet("available")]
-    public async Task<IActionResult> GetAvailable([FromQuery] DateTime dateTime)
-    {
-        var vets = await _unitOfWork.Vets.GetAvailableVetsAsync(dateTime);
-        return Ok(vets);
-    }
+    [ProducesResponseType<IReadOnlyList<VetDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAvailable([FromQuery] DateTimeOffset dateTime, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetAvailableAsync(dateTime, ct));
 
-    /// <summary>
-    /// Get vet reviews
-    /// </summary>
-    [HttpGet("{id}/reviews")]
-    public async Task<IActionResult> GetReviews(int id)
-    {
-        var reviews = await _unitOfWork.Reviews.GetVetReviewsAsync(id);
-        return Ok(reviews.Select(r => new
-        {
-            r.VetReviewId,
-            r.Rating,
-            r.Comments,
-            r.ReviewDateTime,
-            OwnerName = r.PetOwner?.OwnerName
-        }));
-    }
+    [HttpGet("{id:int}/reviews")]
+    [ProducesResponseType<IReadOnlyList<ReviewDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetReviews(int id, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetReviewsAsync(id, ct));
 
-    /// <summary>
-    /// Get vet rating distribution
-    /// </summary>
-    [HttpGet("{id}/rating-distribution")]
-    public async Task<IActionResult> GetRatingDistribution(int id)
-    {
-        var distribution = await _unitOfWork.Reviews.GetRatingDistributionAsync("vet", id);
-        return Ok(distribution);
-    }
+    [HttpGet("{id:int}/rating-distribution")]
+    [ProducesResponseType<RatingDistributionDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRatingDistribution(int id, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetRatingDistributionAsync(id, ct));
 
-    /// <summary>
-    /// Create new vet
-    /// </summary>
     [HttpPost]
-    [HasPermission("vets.create")]
-    public async Task<IActionResult> Create([FromBody] CreateVetRequest request)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
+    [HasPermission(Permissions.VetsCreate)]
+    [ProducesResponseType<VetDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(CreateVetDto dto, CancellationToken ct) =>
+        this.ToActionResult(await vets.CreateAsync(dto, ct), vet => CreatedAtAction(nameof(GetById), new { id = vet.VetId }, vet));
 
-        var vet = new Vet
-        {
-            VetName = request.VetName,
-            Specialization = request.Specialization,
-            ClinicLocation = request.ClinicLocation,
-            Fee = request.Fee,
-            ContactNumber = request.ContactNumber,
-            Email = request.Email,
-            YearsOfExperience = request.YearsOfExperience,
-            LicenseNumber = request.LicenseNumber
-        };
+    /// <summary>Replaces the vet's profile. A vet may only edit their own.</summary>
+    [HttpPut("{id:int}")]
+    [HasPermission(Permissions.VetsUpdate)]
+    [ProducesResponseType<VetDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Update(int id, UpdateVetDto dto, CancellationToken ct) =>
+        this.ToActionResult(await vets.UpdateAsync(id, dto, ct));
 
-        await _unitOfWork.Vets.AddAsync(vet);
-        await _unitOfWork.SaveChangesAsync();
-
-        _logger.LogInformation("Created vet: {VetId} - {VetName}", vet.VetId, vet.VetName);
-
-        return CreatedAtAction(nameof(GetById), new { id = vet.VetId }, vet);
-    }
-
-    /// <summary>
-    /// Update vet
-    /// </summary>
-    [HttpPut("{id}")]
-    [HasPermission("vets.update")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateVetRequest request)
-    {
-        // Vet can only update their own profile
-        if (User.IsVet() && User.GetVetId() != id)
-            return Forbid();
-
-        var vet = await _unitOfWork.Vets.GetByIdAsync(id);
-
-        if (vet == null)
-            return NotFound(new { Message = $"Vet with ID {id} not found" });
-
-        vet.VetName = request.VetName ?? vet.VetName;
-        vet.Specialization = request.Specialization ?? vet.Specialization;
-        vet.ClinicLocation = request.ClinicLocation ?? vet.ClinicLocation;
-        vet.Fee = request.Fee ?? vet.Fee;
-        vet.ContactNumber = request.ContactNumber ?? vet.ContactNumber;
-        vet.Email = request.Email ?? vet.Email;
-
-        _unitOfWork.Vets.Update(vet);
-        await _unitOfWork.SaveChangesAsync();
-
-        return Ok(vet);
-    }
-
-    /// <summary>
-    /// Delete vet (soft delete)
-    /// </summary>
-    [HttpDelete("{id}")]
-    [HasPermission("vets.delete")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var vet = await _unitOfWork.Vets.GetByIdAsync(id);
-
-        if (vet == null)
-            return NotFound(new { Message = $"Vet with ID {id} not found" });
-
-        _unitOfWork.Vets.SoftDelete(vet);
-        await _unitOfWork.SaveChangesAsync();
-
-        return NoContent();
-    }
-}
-
-// =============================================
-// REQUEST MODELS
-// =============================================
-
-public class CreateVetRequest
-{
-    public required string VetName { get; set; }
-    public string? Specialization { get; set; }
-    public string? ClinicLocation { get; set; }
-    public decimal Fee { get; set; }
-    public required string ContactNumber { get; set; }
-    public string? Email { get; set; }
-    public int? YearsOfExperience { get; set; }
-    public string? LicenseNumber { get; set; }
-}
-
-public class UpdateVetRequest
-{
-    public string? VetName { get; set; }
-    public string? Specialization { get; set; }
-    public string? ClinicLocation { get; set; }
-    public decimal? Fee { get; set; }
-    public string? ContactNumber { get; set; }
-    public string? Email { get; set; }
+    [HttpDelete("{id:int}")]
+    [HasPermission(Permissions.VetsDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        this.ToActionResult(await vets.DeleteAsync(id, ct));
 }

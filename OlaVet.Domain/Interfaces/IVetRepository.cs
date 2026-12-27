@@ -36,13 +36,5 @@ public interface IVetRepository : IRepository<Vet>
     /// </summary>
     Task<IEnumerable<Vet>> GetTopRatedAsync(int count = 10);
     
-    /// <summary>
-    /// Get vets with average rating and review count
-    /// </summary>
-    Task<IEnumerable<VetWithRating>> GetVetsWithRatingsAsync();
     
-    /// <summary>
-    /// Get vets with ratings - paginated
-    /// </summary>
-    Task<PagedResult<VetWithRating>> GetVetsWithRatingsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
 }

@@ -5,6 +5,7 @@
 using OlaVet.Domain.Entities;
 
 using OlaVet.Domain.Enums;
+using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Interfaces;
 
 public interface IMedicineOrderRepository : IRepository<MedicineOrder>
@@ -13,6 +14,13 @@ public interface IMedicineOrderRepository : IRepository<MedicineOrder>
     /// Get order with all line items
     /// </summary>
     Task<MedicineOrder?> GetWithDetailsAsync(int orderId);
+
+    /// <summary>
+    /// A page of orders, newest first, with store and owner, optionally limited to one owner, one store and/or
+    /// some statuses.
+    /// </summary>
+    Task<PagedResult<MedicineOrder>> GetPagedAsync(int page, int pageSize, int? petOwnerId, int? storeId,
+        IReadOnlyCollection<OrderStatus>? statuses, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get orders by owner
