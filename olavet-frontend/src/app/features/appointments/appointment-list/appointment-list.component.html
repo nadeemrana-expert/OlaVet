@@ -3,19 +3,41 @@
     <h1>Appointments</h1>
     <p class="subtitle">Manage vet and lab appointments</p>
   </div>
-  <a routerLink="new" class="btn btn-primary">+ New Appointment</a>
+  @if (canBook()) {
+    <a routerLink="new" class="btn btn-primary">+ New Appointment</a>
+  }
 </div>
 
-<div class="tabs">
-  <button [class.active]="activeTab === 'vet'" (click)="switchTab('vet')">🏥 Vet Appointments</button>
-  <button [class.active]="activeTab === 'lab'" (click)="switchTab('lab')">🔬 Lab Appointments</button>
-</div>
+@if (showVetTab() && showLabTab()) {
+  <div class="tabs">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'vet'"
+      [attr.aria-pressed]="activeTab() === 'vet'"
+      (click)="switchTab('vet')"
+    >
+      🏥 Vet Appointments
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'lab'"
+      [attr.aria-pressed]="activeTab() === 'lab'"
+      (click)="switchTab('lab')"
+    >
+      🔬 Lab Appointments
+    </button>
+  </div>
+}
 
-@if (loading) {
+@if (loading()) {
   <app-loading-spinner message="Loading appointments…" />
-} @else if (!result || result.items.length === 0) {
-  <app-empty-state icon="📅" title="No appointments" message="No appointments found. Create a new one!" />
-} @else {
+} @else if (!result()?.items?.length) {
+  <app-empty-state
+    icon="📅"
+    title="No appointments"
+    message="No appointments found. Create a new one!"
+  />
+} @else if (result(); as page) {
   <div class="table-card">
     <table>
       <thead>
@@ -23,19 +45,21 @@
           <th>Date & Time</th>
           <th>Pet</th>
           <th>Owner</th>
-          <th>{{ activeTab === 'vet' ? 'Veterinarian' : 'Lab' }}</th>
+          <th>{{ activeTab() === 'vet' ? 'Veterinarian' : 'Lab' }}</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
-        @for (appt of result.items; track link(appt).join('/')) {
+        @for (appt of page.items; track link(appt).join('/')) {
           <tr>
-            <td>{{ appt.appointmentDateTime | date:'medium' }}</td>
+            <td>{{ appt.appointmentDateTime | date: 'medium' }}</td>
             <td>{{ appt.petName }}</td>
             <td>{{ appt.ownerName || '—' }}</td>
             <td>{{ provider(appt) || '—' }}</td>
-            <td><span [class]="appt.status | statusBadge">{{ appt.status }}</span></td>
+            <td>
+              <span [class]="appt.status | statusBadge">{{ appt.status }}</span>
+            </td>
             <td>
               <a [routerLink]="link(appt)" class="btn-sm">View</a>
             </td>
@@ -46,8 +70,9 @@
   </div>
 
   <app-pagination
-    [currentPage]="result.page"
-    [totalPages]="result.totalPages"
-    [totalCount]="result.totalCount"
-    (pageChange)="onPageChange($event)" />
+    [currentPage]="page.page"
+    [totalPages]="page.totalPages"
+    [totalCount]="page.totalCount"
+    (pageChange)="currentPage.set($event)"
+  />
 }

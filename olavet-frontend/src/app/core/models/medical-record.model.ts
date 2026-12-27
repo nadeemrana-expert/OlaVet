@@ -6,7 +6,13 @@ export interface StoredFileInfo {
   uploadedAt: string;
 }
 
-export const MEDICAL_RECORD_TYPES = ['Prescription', 'Report', 'Invoice', 'Vaccination', 'Other'] as const;
+export const MEDICAL_RECORD_TYPES = [
+  'Prescription',
+  'Report',
+  'Invoice',
+  'Vaccination',
+  'Other',
+] as const;
 export type MedicalRecordType = (typeof MEDICAL_RECORD_TYPES)[number];
 
 /** GET /medical-records/pet/{petId}, GET /medical-records/{id} */

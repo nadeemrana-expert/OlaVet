@@ -4,8 +4,16 @@
   align-items: flex-start;
   margin-bottom: 1.5rem;
 
-  h1 { margin: 0; font-size: 1.6rem; color: #1a1a2e; }
-  .subtitle { margin: 0.25rem 0 0; color: #888; font-size: 0.9rem; }
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    color: #1a1a2e;
+  }
+  .subtitle {
+    margin: 0.25rem 0 0;
+    color: #888;
+    font-size: 0.9rem;
+  }
 }
 
 .btn {
@@ -23,7 +31,9 @@
   &-primary {
     background: #667eea;
     color: #fff;
-    &:hover { background: #5a6fd6; }
+    &:hover {
+      background: #5a6fd6;
+    }
   }
 }
 
@@ -33,7 +43,9 @@
   margin-bottom: 1.25rem;
   align-items: center;
 
-  app-search-box { flex: 1; }
+  app-search-box {
+    flex: 1;
+  }
 }
 
 .species-select {
@@ -58,7 +70,9 @@
   border-radius: 12px;
   padding: 1.25rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: transform 0.15s, box-shadow 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 
   &:hover {
     transform: translateY(-2px);
@@ -88,7 +102,9 @@
       color: #333;
       text-decoration: none;
       font-size: 1.05rem;
-      &:hover { color: #667eea; }
+      &:hover {
+        color: #667eea;
+      }
     }
   }
 }
@@ -133,6 +149,10 @@
   text-decoration: none;
   transition: background 0.15s;
 
-  &:hover { background: #f0f4ff; }
-  &.danger:hover { background: #fff5f5; }
+  &:hover {
+    background: #f0f4ff;
+  }
+  &.danger:hover {
+    background: #fff5f5;
+  }
 }

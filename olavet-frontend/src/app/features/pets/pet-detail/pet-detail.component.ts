@@ -1,6 +1,16 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, of, switchMap } from 'rxjs';
@@ -8,119 +18,135 @@ import { PetService } from '../../../core/services/pet.service';
 import { MedicalRecordService } from '../../../core/services/medical-record.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import {
-  ACCEPTED_FILE_TYPES, CreateMedicalRecordRequest, MEDICAL_RECORD_TYPES, MedicalRecord, MedicalRecordType,
+  ACCEPTED_FILE_TYPES,
+  CreateMedicalRecordRequest,
+  MEDICAL_RECORD_TYPES,
+  MedicalRecord,
+  MedicalRecordType,
+  PetWithOwner,
 } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-
-interface RecordDraft {
-  recordType: MedicalRecordType;
-  /** yyyy-MM-dd from the date input; empty means now. */
-  recordDate: string;
-  diagnosis: string;
-  treatmentDescription: string;
-  file: File | null;
-}
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-pet-detail',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LoadingSpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    ReactiveFormsModule,
+    RouterLink,
+    LoadingSpinnerComponent,
+    ConfirmDialogComponent,
+  ],
   templateUrl: './pet-detail.component.html',
   styleUrl: './pet-detail.component.scss',
 })
 export class PetDetailComponent implements OnInit {
-  private route = inject(ActivatedRoute);
-  private petService = inject(PetService);
-  private records = inject(MedicalRecordService);
-  private auth = inject(AuthService);
-  private notify = inject(NotificationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly petService = inject(PetService);
+  private readonly records = inject(MedicalRecordService);
+  private readonly auth = inject(AuthService);
+  private readonly notify = inject(NotificationService);
+  private readonly fb = inject(NonNullableFormBuilder);
 
-  readonly recordTypes = MEDICAL_RECORD_TYPES;
-  readonly acceptedTypes = ACCEPTED_FILE_TYPES;
-  readonly today = localDate(new Date());
+  protected readonly recordTypes = MEDICAL_RECORD_TYPES;
+  protected readonly acceptedTypes = ACCEPTED_FILE_TYPES;
+  protected readonly today = localDate(new Date());
 
-  pet: any = null;
-  medicalHistory: MedicalRecord[] = [];
+  protected readonly pet = signal<PetWithOwner | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly medicalHistory = signal<MedicalRecord[]>([]);
   /** Set when the records can't be shown to you (e.g. a vet who hasn't seen this pet). */
-  recordsError = '';
-  loading = true;
-  saving = false;
-  activeTab: 'info' | 'medical' = 'info';
-  draft: RecordDraft = emptyDraft();
+  protected readonly recordsError = signal('');
+  protected readonly saving = signal(false);
+  protected readonly activeTab = signal<'info' | 'medical'>('info');
+  protected readonly pendingDelete = signal<MedicalRecord | null>(null);
+  private readonly draftFile = signal<File | null>(null);
+  private readonly newFileInput = viewChild<ElementRef<HTMLInputElement>>('newFile');
 
-  get canWrite(): boolean {
-    return ['Admin', 'Vet', 'PetOwner'].some((role) => this.auth.hasRole(role));
-  }
+  protected readonly recordForm = this.fb.group({
+    recordType: this.fb.control<MedicalRecordType>('Report'),
+    /** yyyy-MM-dd from the date input; empty means now. */
+    recordDate: [''],
+    diagnosis: ['', Validators.maxLength(500)],
+    treatmentDescription: ['', Validators.maxLength(2000)],
+  });
+  private readonly draft = toSignal(this.recordForm.valueChanges, {
+    initialValue: this.recordForm.getRawValue(),
+  });
+  /** A record needs a diagnosis or a treatment. */
+  protected readonly draftIsEmpty = computed(
+    () => !this.draft().diagnosis?.trim() && !this.draft().treatmentDescription?.trim(),
+  );
+
+  protected readonly canEditPet = computed(() => this.auth.hasPermission(Permissions.PetsUpdate));
+  // The owner pages are admin-only in practice: vets lack petowners.read (the API says 403) and owners
+  // aren't let into /pet-owners by its route guard.
+  protected readonly canOpenOwner = computed(() => this.auth.hasRole(RoleNames.Admin));
+  protected readonly canWrite = computed(() =>
+    [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner].some((role) => this.auth.hasRole(role)),
+  );
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.loadPet(id);
-  }
-
-  loadPet(id: number): void {
-    this.petService.getWithOwner(id).subscribe((pet) => {
-      this.pet = pet;
-      this.loading = false;
+    this.petService.getWithOwner(id).subscribe({
+      next: (pet) => {
+        this.pet.set(pet);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
     });
     this.loadRecords(id);
   }
 
-  loadRecords(petId: number): void {
-    this.records.getByPet(petId).subscribe({
-      next: (records) => {
-        this.medicalHistory = records;
-        this.recordsError = '';
-      },
-      error: (e: HttpErrorResponse) => {
-        this.recordsError = e.status === 404
-          ? "You can see this pet's records once you've had an appointment with it."
-          : 'The medical records could not be loaded.';
-      },
-    });
+  protected pickFile(event: Event): void {
+    this.draftFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
   }
 
-  pickFile(event: Event): void {
-    this.draft.file = (event.target as HTMLInputElement).files?.[0] ?? null;
-  }
-
-  get draftIsEmpty(): boolean {
-    return !this.draft.diagnosis.trim() && !this.draft.treatmentDescription.trim();
-  }
-
-  addRecord(): void {
-    if (!this.pet || this.draftIsEmpty) return;
+  protected addRecord(): void {
+    const pet = this.pet();
+    if (!pet || this.draftIsEmpty() || this.recordForm.invalid) return;
+    const v = this.recordForm.getRawValue();
     const request: CreateMedicalRecordRequest = {
-      petId: this.pet.petId,
-      recordType: this.draft.recordType,
+      petId: pet.petId,
+      recordType: v.recordType,
       // A past day is sent as local noon; today (or nothing) means "now", which can never be in the future.
-      recordDate: this.draft.recordDate && this.draft.recordDate !== this.today
-        ? new Date(`${this.draft.recordDate}T12:00`).toISOString()
-        : undefined,
-      diagnosis: this.draft.diagnosis.trim() || undefined,
-      treatmentDescription: this.draft.treatmentDescription.trim() || undefined,
+      recordDate:
+        v.recordDate && v.recordDate !== this.today
+          ? new Date(`${v.recordDate}T12:00`).toISOString()
+          : undefined,
+      diagnosis: v.diagnosis.trim() || undefined,
+      treatmentDescription: v.treatmentDescription.trim() || undefined,
     };
-    const file = this.draft.file;
+    const file = this.draftFile();
 
-    this.saving = true;
-    this.records.create(request)
-      .pipe(switchMap((record) => (file ? this.records.uploadAttachment(record.recordId, file) : of(record))))
+    this.saving.set(true);
+    this.records
+      .create(request)
+      .pipe(
+        switchMap((record) =>
+          file ? this.records.uploadAttachment(record.recordId, file) : of(record),
+        ),
+      )
       .subscribe({
         next: () => {
-          this.saving = false;
-          this.draft = emptyDraft();
+          this.saving.set(false);
+          this.resetDraft();
           this.notify.success('Record saved');
-          this.loadRecords(this.pet.petId);
+          this.loadRecords(pet.petId);
         },
         error: () => {
           // The record may have been saved even if its file was refused; show what is there now.
-          this.saving = false;
-          this.loadRecords(this.pet.petId);
+          this.saving.set(false);
+          this.loadRecords(pet.petId);
         },
       });
   }
 
-  attach(record: MedicalRecord, event: Event): void {
+  protected attach(record: MedicalRecord, event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
@@ -128,35 +154,65 @@ export class PetDetailComponent implements OnInit {
     this.run(this.records.uploadAttachment(record.recordId, file), 'File attached');
   }
 
-  download(record: MedicalRecord): void {
-    this.records.downloadAttachment(record.recordId).subscribe();
+  protected download(record: MedicalRecord): void {
+    this.records.downloadAttachment(record.recordId).subscribe({ error: () => undefined });
   }
 
   /** Owners delete what they wrote; a vet's record is corrected, not deleted. */
-  canDelete(record: MedicalRecord): boolean {
-    return this.auth.hasRole('Admin') || (record.canEdit && !record.vetId && this.auth.hasRole('PetOwner'));
+  protected canDelete(record: MedicalRecord): boolean {
+    return (
+      this.auth.hasRole(RoleNames.Admin) ||
+      (record.canEdit && !record.vetId && this.auth.hasRole(RoleNames.PetOwner))
+    );
   }
 
-  remove(record: MedicalRecord): void {
-    if (!confirm(`Delete this ${record.recordType.toLowerCase()} record${record.attachment ? ' and its attachment' : ''}?`)) return;
-    this.run(this.records.delete(record.recordId), 'Record deleted');
+  protected deleteMessage(record: MedicalRecord | null): string {
+    return record
+      ? `Delete this ${record.recordType.toLowerCase()} record${record.attachment ? ' and its attachment' : ''}?`
+      : '';
+  }
+
+  protected confirmDelete(): void {
+    const record = this.pendingDelete();
+    this.pendingDelete.set(null);
+    if (record) this.run(this.records.delete(record.recordId), 'Record deleted');
+  }
+
+  private loadRecords(petId: number): void {
+    this.records.getByPet(petId).subscribe({
+      next: (records) => {
+        this.medicalHistory.set(records);
+        this.recordsError.set('');
+      },
+      error: (e: HttpErrorResponse) =>
+        this.recordsError.set(
+          e.status === 404
+            ? "You can see this pet's records once you've had an appointment with it."
+            : 'The medical records could not be loaded.',
+        ),
+    });
+  }
+
+  private resetDraft(): void {
+    this.recordForm.reset();
+    this.draftFile.set(null);
+    const input = this.newFileInput()?.nativeElement;
+    if (input) input.value = '';
   }
 
   private run(action: Observable<unknown>, done: string): void {
-    this.saving = true;
+    const pet = this.pet();
+    if (!pet) return;
+    this.saving.set(true);
     action.subscribe({
       complete: () => {
-        this.saving = false;
+        this.saving.set(false);
         this.notify.success(done);
-        this.loadRecords(this.pet.petId);
+        this.loadRecords(pet.petId);
       },
-      error: () => (this.saving = false),
+      error: () => this.saving.set(false),
     });
   }
-}
-
-function emptyDraft(): RecordDraft {
-  return { recordType: 'Report', recordDate: '', diagnosis: '', treatmentDescription: '', file: null };
 }
 
 /** yyyy-MM-dd in the browser's time zone, as a date input uses. */

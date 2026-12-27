@@ -1,7 +1,7 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } from '../models';
 
@@ -11,6 +11,9 @@ import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } fr
  *   an XSS bug can't read a long-lived credential, and closing the tab really ends it.
  * - The refresh token is an HttpOnly cookie the browser sends to /api/auth; this code never sees it.
  * - On page load, `restoreSession()` exchanges the cookie for a fresh access token.
+ *
+ * The session is a signal, so anything showing the user (header, sidebar, role checks in templates) updates
+ * when they sign in or out; the app is zoneless and nothing else would re-render it.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -18,8 +21,12 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly apiUrl = `${environment.apiUrl}/auth`;
 
-  private readonly currentUserSubject = new BehaviorSubject<AuthResponse | null>(null);
-  readonly currentUser$ = this.currentUserSubject.asObservable();
+  private readonly session = signal<AuthResponse | null>(null);
+
+  /** The signed-in user, or null. */
+  readonly currentUser = this.session.asReadonly();
+  readonly isAuthenticated = computed(() => !!this.session()?.accessToken);
+  readonly roles = computed(() => this.session()?.roles ?? []);
 
   /** The one refresh request in flight, shared by every caller, so a burst of 401s triggers a single refresh. */
   private refreshInFlight$: Observable<AuthResponse> | null = null;
@@ -30,28 +37,16 @@ export class AuthService {
     localStorage.removeItem('olavet_user');
   }
 
-  get currentUser(): AuthResponse | null {
-    return this.currentUserSubject.value;
-  }
-
-  get isAuthenticated(): boolean {
-    return !!this.currentUser?.accessToken;
-  }
-
   get accessToken(): string | null {
-    return this.currentUser?.accessToken ?? null;
-  }
-
-  get roles(): string[] {
-    return this.currentUser?.roles ?? [];
+    return this.session()?.accessToken ?? null;
   }
 
   hasRole(role: string): boolean {
-    return this.roles.includes(role);
+    return this.roles().includes(role);
   }
 
   hasPermission(permission: string): boolean {
-    return this.currentUser?.permissions?.includes(permission) ?? false;
+    return this.session()?.permissions?.includes(permission) ?? false;
   }
 
   hasAnyPermission(...permissions: string[]): boolean {
@@ -61,13 +56,13 @@ export class AuthService {
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${this.apiUrl}/login`, credentials)
-      .pipe(tap((res) => this.currentUserSubject.next(res)));
+      .pipe(tap((res) => this.session.set(res)));
   }
 
   register(data: RegisterRequest): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${this.apiUrl}/register`, data)
-      .pipe(tap((res) => this.currentUserSubject.next(res)));
+      .pipe(tap((res) => this.session.set(res)));
   }
 
   /**
@@ -75,15 +70,17 @@ export class AuthService {
    * server rotates the cookie on every refresh, so parallel refreshes would race each other.
    */
   refresh(): Observable<AuthResponse> {
-    this.refreshInFlight$ ??= this.http.post<AuthResponse>(`${this.apiUrl}/refresh-token`, null).pipe(
-      tap((res) => this.currentUserSubject.next(res)),
-      catchError((err) => {
-        this.clearSession();
-        return throwError(() => err);
-      }),
-      finalize(() => (this.refreshInFlight$ = null)),
-      shareReplay({ bufferSize: 1, refCount: false })
-    );
+    this.refreshInFlight$ ??= this.http
+      .post<AuthResponse>(`${this.apiUrl}/refresh-token`, null)
+      .pipe(
+        tap((res) => this.session.set(res)),
+        catchError((err) => {
+          this.clearSession();
+          return throwError(() => err);
+        }),
+        finalize(() => (this.refreshInFlight$ = null)),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
     return this.refreshInFlight$;
   }
 
@@ -91,7 +88,7 @@ export class AuthService {
   restoreSession(): Observable<void> {
     return this.refresh().pipe(
       map(() => undefined),
-      catchError(() => of(undefined))
+      catchError(() => of(undefined)),
     );
   }
 
@@ -121,6 +118,6 @@ export class AuthService {
   }
 
   private clearSession(): void {
-    this.currentUserSubject.next(null);
+    this.session.set(null);
   }
 }

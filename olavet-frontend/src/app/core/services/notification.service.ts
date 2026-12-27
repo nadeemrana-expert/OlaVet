@@ -1,5 +1,4 @@
-import { Injectable, NgZone } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Injectable, signal } from '@angular/core';
 
 export interface ToastMessage {
   id: number;
@@ -9,13 +8,12 @@ export interface ToastMessage {
   duration?: number;
 }
 
+/** Toasts shown by the app-toast host. A signal, so the host re-renders when one is added or dismissed. */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private counter = 0;
-  private toastsSubject = new BehaviorSubject<ToastMessage[]>([]);
-  toasts$: Observable<ToastMessage[]> = this.toastsSubject.asObservable();
-
-  constructor(private zone: NgZone) {}
+  private readonly state = signal<ToastMessage[]>([]);
+  readonly toasts = this.state.asReadonly();
 
   success(title: string, message = ''): void {
     this.show({ type: 'success', title, message });
@@ -34,20 +32,12 @@ export class NotificationService {
   }
 
   dismiss(id: number): void {
-    this.toastsSubject.next(this.toastsSubject.value.filter((t) => t.id !== id));
+    this.state.update((toasts) => toasts.filter((t) => t.id !== id));
   }
 
   private show(toast: Omit<ToastMessage, 'id'>): void {
     const id = ++this.counter;
-    const duration = toast.duration ?? 5000;
-    const newToast: ToastMessage = { ...toast, id };
-
-    this.toastsSubject.next([...this.toastsSubject.value, newToast]);
-
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        this.zone.run(() => this.dismiss(id));
-      }, duration);
-    });
+    this.state.update((toasts) => [...toasts, { ...toast, id }]);
+    setTimeout(() => this.dismiss(id), toast.duration ?? 5000);
   }
 }

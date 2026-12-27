@@ -1,28 +1,42 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 
 import { DashboardService } from '../../core/services/dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RoleNames } from '../../core/constants/permissions';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import {
-  DashboardStats,
   AppointmentStats,
+  DashboardStats,
+  PaymentStats,
   RevenueDay,
+  Review,
   SpeciesDistribution,
   TopPerformers,
-  PaymentStats,
-} from '../../core/models/dashboard.model';
-import { Review } from '../../core/models/review.model';
+} from '../../core/models';
+
+/** A failed panel shows as empty (the error interceptor has already shown a toast) instead of blocking the rest. */
+const orElse = <T>(request: Observable<T>, fallback: T): Observable<T> =>
+  request.pipe(catchError(() => of(fallback)));
 
 @Component({
   selector: 'app-dashboard',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
+    CurrencyPipe,
+    DatePipe,
     RouterLink,
     BaseChartDirective,
     StatCardComponent,
@@ -32,22 +46,32 @@ import { Review } from '../../core/models/review.model';
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent implements OnInit {
-  private dashboardService = inject(DashboardService);
-  auth = inject(AuthService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly auth = inject(AuthService);
 
-  loading = true;
-  role = '';
-  stats: DashboardStats | null = null;
-  appointmentStats: AppointmentStats | null = null;
-  paymentStats: PaymentStats | null = null;
-  topPerformers: TopPerformers | null = null;
-  speciesDistribution: SpeciesDistribution[] = [];
-  revenueTrend: RevenueDay[] = [];
-  recentReviews: Review[] = [];
+  protected readonly loading = signal(true);
+  protected readonly stats = signal<DashboardStats | null>(null);
+  protected readonly appointmentStats = signal<AppointmentStats | null>(null);
+  protected readonly paymentStats = signal<PaymentStats | null>(null);
+  protected readonly topPerformers = signal<TopPerformers | null>(null);
+  protected readonly speciesDistribution = signal<SpeciesDistribution[]>([]);
+  protected readonly revenueTrend = signal<RevenueDay[]>([]);
+  protected readonly recentReviews = signal<Review[]>([]);
 
-  // Revenue trend chart
-  revenueChartData: ChartData<'line'> = { labels: [], datasets: [] };
-  revenueChartOptions: ChartConfiguration<'line'>['options'] = {
+  /** The reviews page is open to admins, vets and owners only. */
+  protected readonly canSeeReviews = computed(() =>
+    [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner].some((r) => this.auth.hasRole(r)),
+  );
+
+  protected readonly revenueChartData = computed(() => this.revenueChart(this.revenueTrend()));
+  protected readonly speciesChartData = computed(() =>
+    this.speciesChart(this.speciesDistribution()),
+  );
+  protected readonly appointmentChartData = computed(() =>
+    this.appointmentChart(this.appointmentStats()),
+  );
+
+  protected readonly revenueChartOptions: ChartConfiguration<'line'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: true } },
@@ -56,9 +80,7 @@ export class DashboardComponent implements OnInit {
     },
   };
 
-  // Species distribution chart
-  speciesChartData: ChartData<'doughnut'> = { labels: [], datasets: [] };
-  speciesChartOptions: ChartConfiguration<'doughnut'>['options'] = {
+  protected readonly speciesChartOptions: ChartConfiguration<'doughnut'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -66,87 +88,52 @@ export class DashboardComponent implements OnInit {
     },
   };
 
-  // Appointment status chart
-  appointmentChartData: ChartData<'bar'> = { labels: [], datasets: [] };
-  appointmentChartOptions: ChartConfiguration<'bar'>['options'] = {
+  protected readonly appointmentChartOptions: ChartConfiguration<'bar'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: false } },
   };
 
   ngOnInit(): void {
-    this.loadDashboard();
-  }
-
-  loadDashboard(): void {
-    this.loading = true;
-    this.loadedCount = 0;
-    this.role = this.auth.roles[0] ?? '';
-
-    // Stats and reviews — all roles
-    this.expectedLoads = 2;
-
-    this.dashboardService.getStats().subscribe({
-      next: (r) => { this.stats = r; this.checkLoading(); },
-      error: () => this.checkLoading(),
+    const role = this.auth.roles()[0] ?? '';
+    const isAdmin = role === RoleNames.Admin;
+    const none = of(null);
+    // Each role asks only for the panels it may see; the page appears once they have all answered.
+    forkJoin({
+      stats: orElse(this.dashboardService.getStats(), null),
+      reviews: orElse(this.dashboardService.getRecentReviews(), [] as Review[]),
+      appointments: [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner].some((r) => r === role)
+        ? orElse(this.dashboardService.getAppointmentStats(), null)
+        : none,
+      payments: isAdmin ? orElse(this.dashboardService.getPaymentStats(), null) : none,
+      top: isAdmin ? orElse(this.dashboardService.getTopPerformers(), null) : none,
+      revenue: isAdmin
+        ? orElse(this.dashboardService.getRevenueTrend(), [] as RevenueDay[])
+        : of([]),
+      species:
+        isAdmin || role === RoleNames.Vet
+          ? orElse(this.dashboardService.getSpeciesDistribution(), [] as SpeciesDistribution[])
+          : of([]),
+    }).subscribe((r) => {
+      this.stats.set(r.stats);
+      this.recentReviews.set(r.reviews);
+      this.appointmentStats.set(r.appointments);
+      this.paymentStats.set(r.payments);
+      this.topPerformers.set(r.top);
+      this.revenueTrend.set(r.revenue);
+      this.speciesDistribution.set(r.species);
+      this.loading.set(false);
     });
-
-    this.dashboardService.getRecentReviews().subscribe({
-      next: (r) => { this.recentReviews = r; this.checkLoading(); },
-      error: () => this.checkLoading(),
-    });
-
-    // Appointment stats — Admin, Vet, PetOwner
-    if (['Admin', 'Vet', 'PetOwner'].includes(this.role)) {
-      this.expectedLoads++;
-      this.dashboardService.getAppointmentStats().subscribe({
-        next: (r) => { this.appointmentStats = r; this.buildAppointmentChart(r); this.checkLoading(); },
-        error: () => this.checkLoading(),
-      });
-    }
-
-    // Admin-only endpoints
-    if (this.role === 'Admin') {
-      this.expectedLoads += 3;
-      this.dashboardService.getPaymentStats().subscribe({
-        next: (r) => { this.paymentStats = r; this.checkLoading(); },
-        error: () => this.checkLoading(),
-      });
-      this.dashboardService.getTopPerformers().subscribe({
-        next: (r) => { this.topPerformers = r; this.checkLoading(); },
-        error: () => this.checkLoading(),
-      });
-      this.dashboardService.getRevenueTrend().subscribe({
-        next: (r) => { this.revenueTrend = r; this.buildRevenueChart(r); this.checkLoading(); },
-        error: () => this.checkLoading(),
-      });
-    }
-
-    // Species — Admin and Vet
-    if (['Admin', 'Vet'].includes(this.role)) {
-      this.expectedLoads++;
-      this.dashboardService.getSpeciesDistribution().subscribe({
-        next: (r) => { this.speciesDistribution = r; this.buildSpeciesChart(r); this.checkLoading(); },
-        error: () => this.checkLoading(),
-      });
-    }
   }
 
-  private loadedCount = 0;
-  private expectedLoads = 0;
-  private checkLoading(): void {
-    this.loadedCount++;
-    if (this.loadedCount >= this.expectedLoads) this.loading = false;
-  }
-
-  private buildRevenueChart(days: RevenueDay[]): void {
+  private revenueChart(days: RevenueDay[]): ChartData<'line'> {
     // One entry per local day (yyyy-MM-dd), so the three series line up. Parse as a local date:
     // new Date('2026-01-05') would be midnight UTC and could show as the 4th in western time zones.
     const label = (d: string) => {
       const [y, m, day] = d.split('-').map(Number);
       return new Date(y, m - 1, day).toLocaleDateString('en', { month: 'short', day: 'numeric' });
     };
-    this.revenueChartData = {
+    return {
       labels: days.map((d) => label(d.date)),
       datasets: [
         {
@@ -177,26 +164,33 @@ export class DashboardComponent implements OnInit {
     };
   }
 
-  private buildSpeciesChart(data: SpeciesDistribution[]): void {
-    this.speciesChartData = {
+  private speciesChart(data: SpeciesDistribution[]): ChartData<'doughnut'> {
+    return {
       labels: data.map((d) => d.species),
       datasets: [
         {
           data: data.map((d) => d.count),
           backgroundColor: [
-            '#667eea', '#764ba2', '#f093fb', '#5ee7df',
-            '#fbc2eb', '#a8edea', '#fdcb6e', '#e17055',
+            '#667eea',
+            '#764ba2',
+            '#f093fb',
+            '#5ee7df',
+            '#fbc2eb',
+            '#a8edea',
+            '#fdcb6e',
+            '#e17055',
           ],
         },
       ],
     };
   }
 
-  private buildAppointmentChart(data: AppointmentStats): void {
+  private appointmentChart(data: AppointmentStats | null): ChartData<'bar'> {
+    if (!data) return { labels: [], datasets: [] };
     const vet = data.vetAppointments;
     const statuses = ['Scheduled', 'Completed', 'Cancelled']; // scheduled = pending or confirmed
     const counts = [vet.scheduled, vet.completed, vet.cancelled];
-    this.appointmentChartData = {
+    return {
       labels: statuses,
       datasets: [
         {

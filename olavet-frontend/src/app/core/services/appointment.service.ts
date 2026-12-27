@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -19,9 +19,9 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class AppointmentService {
-  private readonly apiUrl = `${environment.apiUrl}/appointments`;
+  private http = inject(HttpClient);
 
-  constructor(private http: HttpClient) {}
+  private readonly apiUrl = `${environment.apiUrl}/appointments`;
 
   // ── Vet Appointments ─────────────────────────
 
@@ -63,7 +63,10 @@ export class AppointmentService {
     return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request);
   }
 
-  changeVetAppointmentStatus(id: number, request: UpdateAppointmentStatusRequest): Observable<VetAppointment> {
+  changeVetAppointmentStatus(
+    id: number,
+    request: UpdateAppointmentStatusRequest,
+  ): Observable<VetAppointment> {
     return this.http.patch<VetAppointment>(`${this.apiUrl}/vet/${id}/status`, request);
   }
 
@@ -91,29 +94,54 @@ export class AppointmentService {
     return this.http.post<LabAppointment>(`${this.apiUrl}/lab`, request);
   }
 
-  changeLabAppointmentStatus(id: number, request: UpdateAppointmentStatusRequest): Observable<LabAppointment> {
+  changeLabAppointmentStatus(
+    id: number,
+    request: UpdateAppointmentStatusRequest,
+  ): Observable<LabAppointment> {
     return this.http.patch<LabAppointment>(`${this.apiUrl}/lab/${id}/status`, request);
   }
 
-  recordLabResult(id: number, labAppointmentTestId: number, request: RecordLabResultRequest): Observable<LabAppointment> {
-    return this.http.put<LabAppointment>(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result`, request);
+  recordLabResult(
+    id: number,
+    labAppointmentTestId: number,
+    request: RecordLabResultRequest,
+  ): Observable<LabAppointment> {
+    return this.http.put<LabAppointment>(
+      `${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result`,
+      request,
+    );
   }
 
   /** The lab uploads a test's report (PDF or image), replacing any earlier one. */
-  uploadLabResultFile(id: number, labAppointmentTestId: number, file: File): Observable<LabAppointment> {
-    return this.http.put<LabAppointment>(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`, fileForm(file));
+  uploadLabResultFile(
+    id: number,
+    labAppointmentTestId: number,
+    file: File,
+  ): Observable<LabAppointment> {
+    return this.http.put<LabAppointment>(
+      `${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`,
+      fileForm(file),
+    );
   }
 
   downloadLabResultFile(id: number, labAppointmentTestId: number): Observable<void> {
     return this.http
-      .get(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`, { observe: 'response', responseType: 'blob' })
+      .get(`${this.apiUrl}/lab/${id}/tests/${labAppointmentTestId}/result-file`, {
+        observe: 'response',
+        responseType: 'blob',
+      })
       .pipe(map((response) => saveDownload(response, `lab-result-${labAppointmentTestId}`)));
   }
 
   // ── Reviews (the owner, once the appointment is completed) ─────────
 
   /** Creates the review, or replaces it when the appointment already has one. */
-  saveReview(kind: 'vet' | 'lab', id: number, request: SaveReviewRequest, exists: boolean): Observable<Review> {
+  saveReview(
+    kind: 'vet' | 'lab',
+    id: number,
+    request: SaveReviewRequest,
+    exists: boolean,
+  ): Observable<Review> {
     const url = `${this.apiUrl}/${kind}/${id}/review`;
     return exists ? this.http.put<Review>(url, request) : this.http.post<Review>(url, request);
   }

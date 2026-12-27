@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -16,9 +16,9 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class PetOwnerService {
-  private readonly apiUrl = `${environment.apiUrl}/petowners`;
+  private http = inject(HttpClient);
 
-  constructor(private http: HttpClient) {}
+  private readonly apiUrl = `${environment.apiUrl}/petowners`;
 
   getAll(page = 1, pageSize = 10): Observable<PagedResult<PetOwner>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
@@ -59,8 +59,15 @@ export class PetOwnerService {
   }
 
   /** The wallet ledger, newest first (the owner or an admin). */
-  getWalletTransactions(id: number, page = 1, pageSize = 20): Observable<PagedResult<WalletTransaction>> {
+  getWalletTransactions(
+    id: number,
+    page = 1,
+    pageSize = 20,
+  ): Observable<PagedResult<WalletTransaction>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<WalletTransaction>>(`${this.apiUrl}/${id}/wallet-transactions`, { params });
+    return this.http.get<PagedResult<WalletTransaction>>(
+      `${this.apiUrl}/${id}/wallet-transactions`,
+      { params },
+    );
   }
 }

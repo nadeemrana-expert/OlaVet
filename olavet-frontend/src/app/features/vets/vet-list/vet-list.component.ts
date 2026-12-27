@@ -1,19 +1,29 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { VetService } from '../../../core/services/vet.service';
-import { VetWithRating } from '../../../core/models/vet.model';
-import { PagedResult } from '../../../core/models/common.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { Permissions } from '../../../core/constants/permissions';
+import { PagedResult, Vet } from '../../../core/models';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 
+interface VetPage {
+  vets: Vet[];
+  /** Null for search results, which aren't paged. */
+  page: PagedResult<Vet> | null;
+}
+
 @Component({
   selector: 'app-vet-list',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
+    CurrencyPipe,
+    DecimalPipe,
     RouterLink,
     PaginationComponent,
     SearchBoxComponent,
@@ -23,57 +33,52 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
   templateUrl: './vet-list.component.html',
   styleUrl: './vet-list.component.scss',
 })
-export class VetListComponent implements OnInit {
-  private vetService = inject(VetService);
+export class VetListComponent {
+  private readonly vetService = inject(VetService);
+  private readonly auth = inject(AuthService);
 
-  vets: VetWithRating[] = [];
-  result: PagedResult<VetWithRating> | null = null;
-  loading = true;
-  currentPage = 1;
-  pageSize = 10;
-  searchTerm = '';
-  viewMode: 'grid' | 'table' = 'grid';
+  protected readonly pageSize = 10;
+  protected readonly searchTerm = signal('');
+  protected readonly currentPage = signal(1);
+  protected readonly viewMode = signal<'grid' | 'table'>('grid');
 
-  ngOnInit(): void {
-    this.load();
-  }
+  protected readonly loading = signal(true);
+  protected readonly vets = signal<Vet[]>([]);
+  protected readonly result = signal<PagedResult<Vet> | null>(null);
+  protected readonly canManage = computed(() => this.auth.hasPermission(Permissions.VetsCreate));
 
-  load(): void {
-    this.loading = true;
-    if (this.searchTerm) {
-      this.vetService.search(this.searchTerm).subscribe({
-        next: (vets) => {
-          this.vets = vets;
-          this.result = null;
-          this.loading = false;
-        },
-        error: () => (this.loading = false),
+  constructor() {
+    // Reloads whenever the search or the page changes. switchMap drops the request still in flight, so a
+    // slow answer to an old query can't overwrite a newer one.
+    toObservable(computed(() => ({ term: this.searchTerm(), page: this.currentPage() })))
+      .pipe(
+        tap(() => this.loading.set(true)),
+        switchMap(({ term, page }) => this.fetch(term, page)),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ vets, page }) => {
+        this.vets.set(vets);
+        this.result.set(page);
+        this.loading.set(false);
       });
-    } else {
-      // Paged on the server (it used to fetch every vet and fake a single page).
-      this.vetService.getAll(this.currentPage, this.pageSize).subscribe({
-        next: (page) => {
-          this.vets = page.items;
-          this.result = page;
-          this.loading = false;
-        },
-        error: () => (this.loading = false),
-      });
-    }
   }
 
-  onSearch(term: string): void {
-    this.searchTerm = term;
-    this.currentPage = 1;
-    this.load();
+  protected onSearch(term: string): void {
+    this.searchTerm.set(term);
+    this.currentPage.set(1);
   }
 
-  onPageChange(page: number): void {
-    this.currentPage = page;
-    this.load();
-  }
-
-  renderStars(rating: number): string {
+  protected renderStars(rating: number): string {
     return '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
+  }
+
+  private fetch(term: string, page: number) {
+    const request = term
+      ? this.vetService.search(term).pipe(map((vets): VetPage => ({ vets, page: null })))
+      : this.vetService
+          .getAll(page, this.pageSize)
+          .pipe(map((result): VetPage => ({ vets: result.items, page: result })));
+    // The error interceptor has already shown a toast; show the empty state rather than spin forever.
+    return request.pipe(catchError(() => of<VetPage>({ vets: [], page: null })));
   }
 }

@@ -47,16 +47,18 @@ describe('AuthService', () => {
     http.expectOne('/api/auth/refresh-token').flush(session('fresh')); // exactly one request
 
     expect(results).toEqual(['fresh', 'fresh']);
-    expect(auth.isAuthenticated).toBe(true);
+    expect(auth.isAuthenticated()).toBe(true);
   });
 
   it('restoreSession completes quietly when there is no valid cookie', () => {
     let completed = false;
     auth.restoreSession().subscribe({ complete: () => (completed = true) });
 
-    http.expectOne('/api/auth/refresh-token').flush({ title: 'Not signed in' }, { status: 401, statusText: 'Unauthorized' });
+    http
+      .expectOne('/api/auth/refresh-token')
+      .flush({ title: 'Not signed in' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(completed).toBe(true);
-    expect(auth.isAuthenticated).toBe(false);
+    expect(auth.isAuthenticated()).toBe(false);
   });
 });

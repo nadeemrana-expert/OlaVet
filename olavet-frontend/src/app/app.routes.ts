@@ -8,8 +8,7 @@ export const routes: Routes = [
   {
     path: 'auth',
     canActivate: [guestGuard],
-    loadChildren: () =>
-      import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
+    loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
 
   // ── Authenticated routes inside the shell layout ───
@@ -22,66 +21,54 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         loadChildren: () =>
-          import('./features/dashboard/dashboard.routes').then(
-            (m) => m.dashboardRoutes
-          ),
+          import('./features/dashboard/dashboard.routes').then((m) => m.dashboardRoutes),
       },
       {
         path: 'pets',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner)],
-        loadChildren: () =>
-          import('./features/pets/pets.routes').then((m) => m.petsRoutes),
+        loadChildren: () => import('./features/pets/pets.routes').then((m) => m.petsRoutes),
       },
       {
         path: 'appointments',
-        canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner, RoleNames.LabTechnician)],
+        canActivate: [
+          roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner, RoleNames.LabTechnician),
+        ],
         loadChildren: () =>
-          import('./features/appointments/appointments.routes').then(
-            (m) => m.appointmentsRoutes
-          ),
+          import('./features/appointments/appointments.routes').then((m) => m.appointmentsRoutes),
       },
       {
         path: 'vets',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner)],
-        loadChildren: () =>
-          import('./features/vets/vets.routes').then((m) => m.vetsRoutes),
+        loadChildren: () => import('./features/vets/vets.routes').then((m) => m.vetsRoutes),
       },
       {
         path: 'pet-owners',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet)],
         loadChildren: () =>
-          import('./features/pet-owners/pet-owners.routes').then(
-            (m) => m.petOwnersRoutes
-          ),
+          import('./features/pet-owners/pet-owners.routes').then((m) => m.petOwnersRoutes),
       },
       {
         path: 'stores',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager)],
-        loadChildren: () =>
-          import('./features/stores/stores.routes').then(
-            (m) => m.storesRoutes
-          ),
+        loadChildren: () => import('./features/stores/stores.routes').then((m) => m.storesRoutes),
       },
       {
         path: 'labs',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician)],
-        loadChildren: () =>
-          import('./features/labs/labs.routes').then((m) => m.labsRoutes),
+        loadChildren: () => import('./features/labs/labs.routes').then((m) => m.labsRoutes),
       },
       {
         path: 'reviews',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner)],
         loadChildren: () =>
-          import('./features/reviews/reviews.routes').then(
-            (m) => m.reviewsRoutes
-          ),
+          import('./features/reviews/reviews.routes').then((m) => m.reviewsRoutes),
       },
       {
         path: 'medical-records',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner)],
         loadChildren: () =>
           import('./features/medical-records/medical-records.routes').then(
-            (m) => m.medicalRecordsRoutes
+            (m) => m.medicalRecordsRoutes,
           ),
       },
     ],

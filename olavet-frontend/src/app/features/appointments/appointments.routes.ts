@@ -5,14 +5,14 @@ export const appointmentsRoutes: Routes = [
     path: '',
     loadComponent: () =>
       import('./appointment-list/appointment-list.component').then(
-        (m) => m.AppointmentListComponent
+        (m) => m.AppointmentListComponent,
       ),
   },
   {
     path: 'new',
     loadComponent: () =>
       import('./appointment-form/appointment-form.component').then(
-        (m) => m.AppointmentFormComponent
+        (m) => m.AppointmentFormComponent,
       ),
   },
   {
@@ -20,7 +20,7 @@ export const appointmentsRoutes: Routes = [
     data: { kind: 'lab' },
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
-        (m) => m.AppointmentDetailComponent
+        (m) => m.AppointmentDetailComponent,
       ),
   },
   {
@@ -28,7 +28,7 @@ export const appointmentsRoutes: Routes = [
     data: { kind: 'vet' },
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
-        (m) => m.AppointmentDetailComponent
+        (m) => m.AppointmentDetailComponent,
       ),
   },
 ];

@@ -1,16 +1,15 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import type { AppointmentType } from '../../../core/models/appointment.model';
+import { AppointmentType, CreateVetAppointmentRequest } from '../../../core/models';
 import { AppointmentService } from '../../../core/services/appointment.service';
-import { VetService } from '../../../core/services/vet.service';
 import { NotificationService } from '../../../core/services/notification.service';
 
+// Phase 5b replaces the raw id and date-time inputs with pet, vet and slot pickers.
 @Component({
   selector: 'app-appointment-form',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
     <div class="form-page">
       <a routerLink="/appointments" class="back-link">← Back</a>
@@ -40,7 +39,11 @@ import { NotificationService } from '../../../core/services/notification.service
           </div>
           <div class="form-group">
             <label for="appointmentDateTime">Date & Time *</label>
-            <input id="appointmentDateTime" formControlName="appointmentDateTime" type="datetime-local" />
+            <input
+              id="appointmentDateTime"
+              formControlName="appointmentDateTime"
+              type="datetime-local"
+            />
           </div>
         </div>
         <div class="form-group">
@@ -53,8 +56,10 @@ import { NotificationService } from '../../../core/services/notification.service
         </div>
         <div class="form-actions">
           <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
-          <button type="submit" class="btn btn-primary" [disabled]="loading">
-            @if (loading) { <span class="spinner"></span> }
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner" aria-hidden="true"></span>
+            }
             Create Appointment
           </button>
         </div>
@@ -63,39 +68,52 @@ import { NotificationService } from '../../../core/services/notification.service
   `,
   styleUrl: './appointment-form.component.scss',
 })
-export class AppointmentFormComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private appointmentService = inject(AppointmentService);
-  private router = inject(Router);
-  private notify = inject(NotificationService);
-  form!: FormGroup;
-  loading = false;
+export class AppointmentFormComponent {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly appointmentService = inject(AppointmentService);
+  private readonly router = inject(Router);
+  private readonly notify = inject(NotificationService);
 
-  ngOnInit(): void {
-    this.form = this.fb.group({
-      petId: [null, Validators.required],
-      vetId: [null, Validators.required],
-      petOwnerId: [null, Validators.required],
-      appointmentDateTime: ['', Validators.required],
-      reason: ['', Validators.required],
-      notes: [''],
-      appointmentType: ['Clinic' as AppointmentType, Validators.required],
-    });
-  }
+  protected readonly saving = signal(false);
+  protected readonly form = this.fb.group({
+    petId: this.fb.control<number | null>(null, Validators.required),
+    vetId: this.fb.control<number | null>(null, Validators.required),
+    petOwnerId: this.fb.control<number | null>(null, Validators.required),
+    appointmentDateTime: ['', Validators.required],
+    reason: ['', Validators.required],
+    notes: [''],
+    appointmentType: this.fb.control<AppointmentType>('Clinic', Validators.required),
+  });
 
-  submit(): void {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    this.loading = true;
-    const value = this.form.value;
-    // <input type="datetime-local"> gives local time with no offset ("2026-01-05T10:00").
-    // Convert it to an ISO instant so the API stores the moment the user actually meant.
-    const request = { ...value, appointmentDateTime: new Date(value.appointmentDateTime).toISOString() };
+  protected submit(): void {
+    const value = this.form.getRawValue();
+    if (
+      this.form.invalid ||
+      value.petId === null ||
+      value.vetId === null ||
+      value.petOwnerId === null
+    ) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.saving.set(true);
+    const request: CreateVetAppointmentRequest = {
+      petId: value.petId,
+      vetId: value.vetId,
+      petOwnerId: value.petOwnerId,
+      appointmentType: value.appointmentType,
+      // <input type="datetime-local"> gives local time with no offset ("2026-01-05T10:00").
+      // Convert it to an ISO instant so the API stores the moment the user actually meant.
+      appointmentDateTime: new Date(value.appointmentDateTime).toISOString(),
+      reason: value.reason,
+      notes: value.notes || undefined,
+    };
     this.appointmentService.createVetAppointment(request).subscribe({
       next: () => {
         this.notify.success('Appointment created!');
         this.router.navigate(['/appointments']);
       },
-      error: () => (this.loading = false),
+      error: () => this.saving.set(false),
     });
   }
 }

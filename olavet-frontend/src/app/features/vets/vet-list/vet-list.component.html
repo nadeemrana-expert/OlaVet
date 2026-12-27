@@ -5,32 +5,55 @@
   </div>
   <div class="header-actions">
     <div class="view-toggle">
-      <button [class.active]="viewMode === 'grid'" (click)="viewMode = 'grid'">▦</button>
-      <button [class.active]="viewMode === 'table'" (click)="viewMode = 'table'">☰</button>
+      <button
+        type="button"
+        [class.active]="viewMode() === 'grid'"
+        [attr.aria-pressed]="viewMode() === 'grid'"
+        (click)="viewMode.set('grid')"
+        aria-label="Grid view"
+      >
+        ▦
+      </button>
+      <button
+        type="button"
+        [class.active]="viewMode() === 'table'"
+        [attr.aria-pressed]="viewMode() === 'table'"
+        (click)="viewMode.set('table')"
+        aria-label="Table view"
+      >
+        ☰
+      </button>
     </div>
-    <a routerLink="new" class="btn btn-primary">+ Add Vet</a>
+    @if (canManage()) {
+      <a routerLink="new" class="btn btn-primary">+ Add Vet</a>
+    }
   </div>
 </div>
 
 <div class="toolbar">
-  <app-search-box placeholder="Search by name or specialization…" (searchChange)="onSearch($event)" />
+  <app-search-box
+    placeholder="Search by name or specialization…"
+    (searchChange)="onSearch($event)"
+  />
 </div>
 
-@if (loading) {
+@if (loading()) {
   <app-loading-spinner message="Loading veterinarians…" />
-} @else if (vets.length === 0) {
+} @else if (vets().length === 0) {
   <app-empty-state icon="👨‍⚕️" title="No veterinarians found" message="Try adjusting your search." />
 } @else {
-  @if (viewMode === 'grid') {
+  @if (viewMode() === 'grid') {
     <div class="vet-grid">
-      @for (vet of vets; track vet.vetId) {
+      @for (vet of vets(); track vet.vetId) {
         <div class="vet-card">
           <div class="vet-avatar">👨‍⚕️</div>
-          <h3><a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a></h3>
+          <h3>
+            <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+          </h3>
           <p class="specialization">{{ vet.specialization }}</p>
           <div class="rating">
             <span class="stars">{{ renderStars(vet.averageRating) }}</span>
-            <span class="rating-num">{{ vet.averageRating | number:'1.1-1' }}</span>
+            <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
             <span class="review-count">({{ vet.reviewCount }})</span>
           </div>
           <div class="vet-meta">
@@ -51,15 +74,17 @@
             <th>Rating</th>
             <th>Fee</th>
             <th>Contact</th>
-            <th></th>
+            <th><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (vet of vets; track vet.vetId) {
+          @for (vet of vets(); track vet.vetId) {
             <tr>
-              <td><a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a></td>
+              <td>
+                <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+              </td>
               <td>{{ vet.specialization }}</td>
-              <td>⭐ {{ vet.averageRating | number:'1.1-1' }} ({{ vet.reviewCount }})</td>
+              <td>⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})</td>
               <td>{{ vet.fee | currency }}</td>
               <td>{{ vet.contactNumber }}</td>
               <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>
@@ -70,11 +95,12 @@
     </div>
   }
 
-  @if (result) {
+  @if (result(); as page) {
     <app-pagination
-      [currentPage]="result.page"
-      [totalPages]="result.totalPages"
-      [totalCount]="result.totalCount"
-      (pageChange)="onPageChange($event)" />
+      [currentPage]="page.page"
+      [totalPages]="page.totalPages"
+      [totalCount]="page.totalCount"
+      (pageChange)="currentPage.set($event)"
+    />
   }
 }
