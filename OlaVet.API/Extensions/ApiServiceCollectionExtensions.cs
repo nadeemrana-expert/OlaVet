@@ -75,10 +75,6 @@ public static class ApiServiceCollectionExtensions
         services.AddControllers(options => options.Filters.Add<FluentValidationFilter>())
             .AddJsonOptions(options =>
             {
-                // Needed while some controllers still return EF entities (navigation cycles). Goes away once
-                // every endpoint returns DTOs.
-                options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
-
                 // Enums travel as names ("Pending"), not numbers, so the API is self-describing.
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
             });

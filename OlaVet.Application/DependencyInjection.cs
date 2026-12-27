@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ILabService, LabService>();
         services.AddScoped<IStoreService, StoreService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         
         // Register Auth Services
         services.AddScoped<IAuthService, AuthService>();

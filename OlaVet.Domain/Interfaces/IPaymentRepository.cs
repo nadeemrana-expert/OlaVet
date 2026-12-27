@@ -94,7 +94,7 @@ public interface IPaymentRepository
     Task<OwnerPaymentSummary> GetOwnerPaymentSummaryAsync(int ownerId);
     
     /// <summary>
-    /// Get payment statistics
+    /// Payment totals for payments made in [startDate, endDate) (UTC; the end is exclusive).
     /// </summary>
     Task<PaymentStatistics> GetPaymentStatisticsAsync(DateTime startDate, DateTime endDate);
 }

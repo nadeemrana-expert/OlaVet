@@ -395,27 +395,27 @@ public class PaymentRepository : IPaymentRepository
     public async Task<PaymentStatistics> GetPaymentStatisticsAsync(DateTime startDate, DateTime endDate)
     {
         var vetRevenue = await _context.VetPayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
         var labRevenue = await _context.LabPayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
         var storeRevenue = await _context.StorePayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .SumAsync(p => p.Amount);
             
         var vetCount = await _context.VetPayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             
         var labCount = await _context.LabPayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             
         var storeCount = await _context.StorePayments
-            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime <= endDate)
+            .Where(p => p.PaymentDateTime >= startDate && p.PaymentDateTime < endDate)
             .CountAsync();
             
         var totalRevenue = vetRevenue + labRevenue + storeRevenue;
