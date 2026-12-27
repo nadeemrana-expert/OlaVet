@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Vet } from '../../../core/models';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { VetService } from '../../../core/services/vet.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -26,7 +27,7 @@ import { NotificationService } from '../../../core/services/notification.service
           <div class="form-group"><label>Fee *</label><input formControlName="fee" type="number" min="0" step="0.01" /></div>
           <div class="form-group"><label>Experience (years)</label><input formControlName="yearsOfExperience" type="number" min="0" /></div>
         </div>
-        <div class="form-group"><label>Address</label><input formControlName="address" /></div>
+        <div class="form-group"><label>Clinic location</label><input formControlName="clinicLocation" /></div>
         <div class="form-actions">
           <a routerLink="/vets" class="btn btn-cancel">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="loading">
@@ -64,6 +65,7 @@ export class VetFormComponent implements OnInit {
   form!: FormGroup;
   isEdit = false;
   vetId: number | null = null;
+  private loaded: Vet | null = null;
   loading = false;
 
   ngOnInit(): void {
@@ -74,13 +76,13 @@ export class VetFormComponent implements OnInit {
       contactNumber: ['', Validators.required],
       fee: [null, [Validators.required, Validators.min(0)]],
       yearsOfExperience: [null],
-      address: [''],
+      clinicLocation: [''],
     });
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEdit = true;
       this.vetId = Number(id);
-      this.vetService.getById(this.vetId).subscribe((v) => this.form.patchValue(v));
+      this.vetService.getById(this.vetId).subscribe((v) => { this.loaded = v; this.form.patchValue(v); });
     }
   }
 
@@ -88,7 +90,8 @@ export class VetFormComponent implements OnInit {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.loading = true;
     const op = this.isEdit
-      ? this.vetService.update(this.vetId!, this.form.value)
+      // PUT replaces the profile, so send back the license number this form doesn't show.
+      ? this.vetService.update(this.vetId!, { licenseNumber: this.loaded?.licenseNumber, ...this.form.value })
       : this.vetService.create(this.form.value);
     op.subscribe({
       next: () => { this.notify.success(this.isEdit ? 'Vet updated!' : 'Vet created!'); this.router.navigate(['/vets']); },

@@ -9,7 +9,7 @@ import {
   CreateOrderRequest,
   PagedResult,
 } from '../models';
-import { StoreReview } from '../models';
+import { MedicineOrderSummary, Review } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class StoreService {
@@ -55,27 +55,27 @@ export class StoreService {
     return this.http.get<Store[]>(`${this.apiUrl}/open`);
   }
 
-  getReviews(id: number): Observable<StoreReview[]> {
-    return this.http.get<StoreReview[]>(`${this.apiUrl}/${id}/reviews`);
+  getReviews(id: number): Observable<Review[]> {
+    return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }
 
   // ── Orders ───────────────────────────────────
 
-  getOrders(page = 1, pageSize = 10): Observable<PagedResult<MedicineOrder>> {
+  getOrders(page = 1, pageSize = 10): Observable<PagedResult<MedicineOrderSummary>> {
     const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<MedicineOrder>>(this.ordersUrl, { params });
+    return this.http.get<PagedResult<MedicineOrderSummary>>(this.ordersUrl, { params });
   }
 
   getOrderById(id: number): Observable<MedicineOrder> {
     return this.http.get<MedicineOrder>(`${this.ordersUrl}/${id}`);
   }
 
-  getOrdersByOwner(ownerId: number): Observable<MedicineOrder[]> {
-    return this.http.get<MedicineOrder[]>(`${this.ordersUrl}/owner/${ownerId}`);
+  getOrdersByOwner(ownerId: number): Observable<MedicineOrderSummary[]> {
+    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/owner/${ownerId}`);
   }
 
-  getPendingOrders(): Observable<MedicineOrder[]> {
-    return this.http.get<MedicineOrder[]>(`${this.ordersUrl}/pending`);
+  getPendingOrders(): Observable<MedicineOrderSummary[]> {
+    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/pending`);
   }
 
   createOrder(request: CreateOrderRequest): Observable<MedicineOrder> {

@@ -10,7 +10,7 @@ import {
   UpdateVetRequest,
   PagedResult,
 } from '../models';
-import { VetReview, RatingDistribution } from '../models';
+import { Review, RatingDistribution } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class VetService {
@@ -54,8 +54,8 @@ export class VetService {
     return this.http.get<Vet[]>(`${this.apiUrl}/available`, { params });
   }
 
-  getReviews(id: number): Observable<VetReview[]> {
-    return this.http.get<VetReview[]>(`${this.apiUrl}/${id}/reviews`);
+  getReviews(id: number): Observable<Review[]> {
+    return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }
 
   getRatingDistribution(id: number): Observable<RatingDistribution> {

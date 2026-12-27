@@ -14,7 +14,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
       <a routerLink="/stores" class="back-link">← Back</a>
       <div class="store-header">
         <h1>{{ store.storeName }}</h1>
-        <p>📍 {{ store.location }} | 📞 {{ store.contactNumber }}</p>
+        <p>📍 {{ store.storeAddress }} | 📞 {{ store.contactNumber }}</p>
       </div>
       <h3>Inventory</h3>
       <div class="inventory-grid">

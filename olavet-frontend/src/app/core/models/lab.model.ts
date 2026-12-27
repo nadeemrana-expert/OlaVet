@@ -1,27 +1,37 @@
 // =============================================
-// Lab models — maps to backend Lab entities
+// Lab models — mirror OlaVet.Application.DTOs.Lab
 // =============================================
 
 export interface Lab {
   labId: number;
   labName: string;
-  labAddress: string;
+  labAddress?: string;
+  contactNumber: string;
   specialization?: string;
-  contactNumber?: string;
-  email?: string;
+  /** Percent off test fees. */
+  discount: number;
+  /** Typical wait for results, in hours. */
+  waitTime?: number;
+  /** Years in business. */
+  experience?: number;
   isActive: boolean;
-}
-
-export interface LabWithRating extends Lab {
   averageRating: number;
   reviewCount: number;
 }
 
-export interface LabWithAppointments extends Lab {
+/** @deprecated Every Lab now carries its rating. */
+export type LabWithRating = Lab;
+
+/** GET /labs/{id}/appointments — appointments are limited to those the caller may see. */
+export interface LabDetails extends Lab {
   totalAppointments: number;
-  recentAppointments: {
-    labAppointmentId: number;
-    appointmentDateTime: string;
-    notes?: string;
-  }[];
+  appointments: LabAppointmentListItem[];
+}
+
+export interface LabAppointmentListItem {
+  labAppointmentId: number;
+  appointmentDateTime: string;
+  status: string;
+  petName?: string;
+  ownerName?: string;
 }

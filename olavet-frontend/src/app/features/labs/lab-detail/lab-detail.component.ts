@@ -17,9 +17,8 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         <h1>🔬 {{ lab.labName }}</h1>
         <div class="info-row">
           <span>{{ lab.specialization }}</span>
-          <span>📍 {{ lab.location }}</span>
+          <span>📍 {{ lab.labAddress }}</span>
           <span>📞 {{ lab.contactNumber }}</span>
-          <span>📧 {{ lab.email }}</span>
         </div>
       </div>
       <div class="tabs">
@@ -27,7 +26,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         <button [class.active]="tab === 'reviews'" (click)="tab = 'reviews'">Reviews</button>
       </div>
       @if (tab === 'appointments') {
-        @for (a of lab.appointments || []; track a) {
+        @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
             <span>{{ a.appointmentDateTime | date:'medium' }}</span>
             <span>{{ a.petName }} — {{ a.ownerName }}</span>
@@ -36,11 +35,11 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         } @empty { <p class="no-data">No appointments.</p> }
       }
       @if (tab === 'reviews') {
-        @for (r of reviews; track r.id) {
+        @for (r of reviews; track r.reviewId) {
           <div class="item-card">
             <span class="stars">⭐ {{ r.rating }}</span>
-            <p>{{ r.comment }}</p>
-            <span class="meta">{{ r.createdAt | timeAgo }}</span>
+            <p>{{ r.comments }}</p>
+            <span class="meta">{{ r.reviewDateTime | timeAgo }}</span>
           </div>
         } @empty { <p class="no-data">No reviews.</p> }
       }
