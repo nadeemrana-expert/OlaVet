@@ -1,202 +1,164 @@
 // =============================================
 // File: OlaVet.Application/Services/Implementations/PetOwnerService.cs
-// Service implementation for PetOwner business logic
 // =============================================
 
-using AutoMapper;
-using FluentValidation;
+using Microsoft.Extensions.Logging;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.PetOwner;
-using OlaVet.Application.Exceptions;
+using OlaVet.Application.Mappings;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class PetOwnerService : IPetOwnerService
+public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogger<PetOwnerService> logger)
+    : IPetOwnerService
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
-    private readonly IValidator<CreatePetOwnerDto> _createValidator;
-    private readonly IValidator<UpdatePetOwnerDto> _updateValidator;
-    private readonly IValidator<AddFundsDto> _addFundsValidator;
-
-    public PetOwnerService(
-        IUnitOfWork unitOfWork,
-        IMapper mapper,
-        IValidator<CreatePetOwnerDto> createValidator,
-        IValidator<UpdatePetOwnerDto> updateValidator,
-        IValidator<AddFundsDto> addFundsValidator)
+    public async Task<Result<PagedResult<PetOwnerDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        _unitOfWork = unitOfWork;
-        _mapper = mapper;
-        _createValidator = createValidator;
-        _updateValidator = updateValidator;
-        _addFundsValidator = addFundsValidator;
+        var paged = await unitOfWork.PetOwners.GetPagedAsync(page, pageSize,
+            predicate: o => o.IsActive, orderBy: o => o.OwnerName, cancellationToken: ct);
+
+        return new PagedResult<PetOwnerDto>(paged.Items.Select(o => o.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
-    public async Task<Result<PetOwnerDto>> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<PetOwnerDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id, cancellationToken);
-
-        if (owner == null)
-            return Result<PetOwnerDto>.Failure($"Pet owner with ID {id} not found");
-
-        return Result<PetOwnerDto>.Success(_mapper.Map<PetOwnerDto>(owner));
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        return CheckAccess(owner, id) ?? Result<PetOwnerDto>.Success(owner!.ToDto());
     }
 
-    public async Task<Result<PetOwnerDetailsDto>> GetWithDetailsAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<PetOwnerWithPetsDto>> GetWithPetsAsync(int id, CancellationToken ct = default)
     {
-        var owner = await _unitOfWork.PetOwners.GetWithPetsAsync(id);
+        var owner = await unitOfWork.PetOwners.GetWithPetsAsync(id);
+        return CheckAccess(owner, id)?.As<PetOwnerWithPetsDto>() ?? Result<PetOwnerWithPetsDto>.Success(owner!.ToWithPetsDto());
+    }
 
-        if (owner == null)
-            return Result<PetOwnerDetailsDto>.Failure($"Pet owner with ID {id} not found");
-
-        var dto = _mapper.Map<PetOwnerDetailsDto>(owner);
-
-        // Get additional stats
-        var paymentSummary = await _unitOfWork.Payments.GetOwnerPaymentSummaryAsync(id);
-
-        return Result<PetOwnerDetailsDto>.Success(dto with
+    public async Task<Result<IReadOnlyList<PetOwnerDto>>> SearchAsync(string term, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(term))
         {
-            TotalSpent = paymentSummary.GrandTotal,
-            TotalAppointments = owner.Pets.SelectMany(p => p.VetAppointments ?? Enumerable.Empty<VetAppointment>()).Count()
-        });
-    }
-
-    public async Task<Result<PagedResult<PetOwnerDto>>> GetPagedAsync(int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var result = await _unitOfWork.PetOwners.GetPagedAsync(page, pageSize, null, null, true, cancellationToken);
-
-        var dtos = new PagedResult<PetOwnerDto>(
-            _mapper.Map<IEnumerable<PetOwnerDto>>(result.Items),
-            result.TotalCount,
-            result.Page,
-            result.PageSize
-        );
-
-        return Result<PagedResult<PetOwnerDto>>.Success(dtos);
-    }
-
-    public async Task<Result<IEnumerable<PetOwnerDto>>> SearchAsync(string searchTerm, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(searchTerm))
-            return Result<IEnumerable<PetOwnerDto>>.Failure("Search term is required");
-
-        var owners = await _unitOfWork.PetOwners.SearchAsync(searchTerm);
-        return Result<IEnumerable<PetOwnerDto>>.Success(_mapper.Map<IEnumerable<PetOwnerDto>>(owners));
-    }
-
-    public async Task<Result<PetOwnerDto>> CreateAsync(CreatePetOwnerDto dto, CancellationToken cancellationToken = default)
-    {
-        // Validate
-        var validationResult = await _createValidator.ValidateAsync(dto, cancellationToken);
-        if (!validationResult.IsValid)
-            return Result<PetOwnerDto>.Failure(validationResult.Errors.Select(e => e.ErrorMessage));
-
-        // Check for duplicate email
-        var existingOwners = await _unitOfWork.PetOwners.SearchAsync(dto.Email);
-        if (existingOwners.Any(o => o.Email.Equals(dto.Email, StringComparison.OrdinalIgnoreCase)))
-            return Result<PetOwnerDto>.Failure("A pet owner with this email already exists");
-
-        // Map and create
-        var owner = _mapper.Map<PetOwner>(dto);
-
-        await _unitOfWork.PetOwners.AddAsync(owner, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<PetOwnerDto>.Success(_mapper.Map<PetOwnerDto>(owner));
-    }
-
-    public async Task<Result<PetOwnerDto>> UpdateAsync(int id, UpdatePetOwnerDto dto, CancellationToken cancellationToken = default)
-    {
-        // Validate
-        var validationResult = await _updateValidator.ValidateAsync(dto, cancellationToken);
-        if (!validationResult.IsValid)
-            return Result<PetOwnerDto>.Failure(validationResult.Errors.Select(e => e.ErrorMessage));
-
-        // Get existing
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id, cancellationToken);
-        if (owner == null)
-            return Result<PetOwnerDto>.Failure($"Pet owner with ID {id} not found");
-
-        // Check for duplicate email (if changed)
-        if (!owner.Email.Equals(dto.Email, StringComparison.OrdinalIgnoreCase))
-        {
-            var existingOwners = await _unitOfWork.PetOwners.SearchAsync(dto.Email);
-            if (existingOwners.Any(o => o.Email.Equals(dto.Email, StringComparison.OrdinalIgnoreCase) && o.PetOwnerId != id))
-                return Result<PetOwnerDto>.Failure("A pet owner with this email already exists");
+            return Result<IReadOnlyList<PetOwnerDto>>.Failure("Search term is required", ErrorType.Validation);
         }
 
-        // Update
-        owner.OwnerName = dto.OwnerName;
-        owner.Email = dto.Email;
-        owner.ContactNumber = dto.ContactNumber;
-        owner.HomeAddress = dto.HomeAddress;
-        owner.DateOfBirth = dto.DateOfBirth;
-        owner.Gender = dto.Gender;
-        owner.ModifiedDate = DateTime.UtcNow;
-
-        _unitOfWork.PetOwners.Update(owner);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<PetOwnerDto>.Success(_mapper.Map<PetOwnerDto>(owner));
+        var owners = await unitOfWork.PetOwners.SearchAsync(term.Trim());
+        return Result<IReadOnlyList<PetOwnerDto>>.Success(owners.Select(o => o.ToDto()).ToList());
     }
 
-    public async Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<PetOwnerDto>> CreateAsync(CreatePetOwnerDto dto, CancellationToken ct = default)
     {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id, cancellationToken);
-        if (owner == null)
-            return Result.Failure($"Pet owner with ID {id} not found");
+        if (await unitOfWork.PetOwners.AnyAsync(o => o.Email == dto.Email.Trim(), ct))
+        {
+            return Result<PetOwnerDto>.Conflict("A pet owner with this email already exists.");
+        }
 
-        // Soft delete
-        owner.IsActive = false;
-        owner.ModifiedDate = DateTime.UtcNow;
+        var owner = new PetOwner { RegistrationDate = DateTime.UtcNow };
+        owner.Apply(new UpdatePetOwnerDto
+        {
+            OwnerName = dto.OwnerName, Email = dto.Email, ContactNumber = dto.ContactNumber,
+            HomeAddress = dto.HomeAddress, DateOfBirth = dto.DateOfBirth, Gender = dto.Gender,
+        });
 
-        _unitOfWork.PetOwners.Update(owner);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        if (dto.InitialWalletBalance > 0)
+        {
+            Credit(owner, dto.InitialWalletBalance, "Opening balance");
+        }
 
+        await unitOfWork.PetOwners.AddAsync(owner, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Pet owner {OwnerId} created", owner.PetOwnerId);
+        return owner.ToDto();
+    }
+
+    public async Task<Result<PetOwnerDto>> UpdateAsync(int id, UpdatePetOwnerDto dto, CancellationToken ct = default)
+    {
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        if (CheckAccess(owner, id) is { } denied)
+        {
+            return denied;
+        }
+
+        var email = dto.Email.Trim();
+        if (!string.Equals(owner!.Email, email, StringComparison.OrdinalIgnoreCase) &&
+            await unitOfWork.PetOwners.AnyAsync(o => o.Email == email && o.PetOwnerId != id, ct))
+        {
+            return Result<PetOwnerDto>.Conflict("A pet owner with this email already exists.");
+        }
+
+        owner.Apply(dto);
+        await unitOfWork.SaveChangesAsync(ct);
+        return owner.ToDto();
+    }
+
+    public async Task<Result> DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        if (CheckAccess(owner, id) is { } denied)
+        {
+            return Result.Failure(denied.Error!, denied.ErrorType);
+        }
+
+        unitOfWork.PetOwners.SoftDelete(owner!);
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Pet owner {OwnerId} deleted", id);
         return Result.Success();
     }
 
-    public async Task<Result<decimal>> AddFundsAsync(int id, AddFundsDto dto, CancellationToken cancellationToken = default)
+    public async Task<Result<WalletBalanceDto>> AddFundsAsync(int id, AddFundsDto dto, CancellationToken ct = default)
     {
-        // Validate
-        var validationResult = await _addFundsValidator.ValidateAsync(dto, cancellationToken);
-        if (!validationResult.IsValid)
-            return Result<decimal>.Failure(validationResult.Errors.Select(e => e.ErrorMessage));
+        // Moving money in is an admin action until real payments exist (phase 4). Before this, an owner could
+        // top up their own wallet with any amount, for free.
+        if (!currentUser.IsAdmin())
+        {
+            return Result<WalletBalanceDto>.Forbidden("Only an administrator can add funds.");
+        }
 
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id, cancellationToken);
-        if (owner == null)
-            return Result<decimal>.Failure($"Pet owner with ID {id} not found");
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        if (owner is not { IsActive: true })
+        {
+            return Result<WalletBalanceDto>.NotFound($"Pet owner with ID {id} not found");
+        }
 
-        // Add funds
-        owner.Wallet += dto.Amount;
-        owner.ModifiedDate = DateTime.UtcNow;
-
-        _unitOfWork.PetOwners.Update(owner);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<decimal>.Success(owner.Wallet);
+        Credit(owner, dto.Amount, string.IsNullOrWhiteSpace(dto.Reference) ? "Manual top-up" : dto.Reference.Trim());
+        await unitOfWork.SaveChangesAsync(ct); // the xmin concurrency token rejects a concurrent balance change
+        logger.LogInformation("Added {Amount} to wallet of owner {OwnerId}", dto.Amount, id);
+        return new WalletBalanceDto { Wallet = owner.Wallet };
     }
 
-    public async Task<Result<OwnerPaymentSummaryDto>> GetPaymentSummaryAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<OwnerPaymentSummaryDto>> GetPaymentSummaryAsync(int id, CancellationToken ct = default)
     {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id, cancellationToken);
-        if (owner == null)
-            return Result<OwnerPaymentSummaryDto>.Failure($"Pet owner with ID {id} not found");
-
-        var summary = await _unitOfWork.Payments.GetOwnerPaymentSummaryAsync(id);
-
-        return Result<OwnerPaymentSummaryDto>.Success(new OwnerPaymentSummaryDto
+        var owner = await unitOfWork.PetOwners.GetByIdAsync(id, ct);
+        if (CheckAccess(owner, id) is { } denied)
         {
-            TotalVetPayments = summary.TotalVetPayments,
-            TotalLabPayments = summary.TotalLabPayments,
-            TotalStorePayments = summary.TotalStorePayments,
-            GrandTotal = summary.GrandTotal,
-            TotalTransactions = summary.VetPaymentCount + summary.LabPaymentCount + summary.StorePaymentCount
+            return denied.As<OwnerPaymentSummaryDto>();
+        }
+
+        var summary = await unitOfWork.Payments.GetOwnerPaymentSummaryAsync(id);
+        return summary.ToDto();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /// <summary>Null when the current user may access the profile; owners may only access their own.</summary>
+    private Result<PetOwnerDto>? CheckAccess(PetOwner? owner, int id) =>
+        owner is not { IsActive: true } || currentUser.IsOtherOwner(owner.PetOwnerId)
+            ? Result<PetOwnerDto>.NotFound($"Pet owner with ID {id} not found")
+            : null;
+
+    /// <summary>Adds money and the matching ledger row, so the balance always equals the ledger total.</summary>
+    private static void Credit(PetOwner owner, decimal amount, string reference)
+    {
+        owner.Wallet += amount;
+        owner.WalletTransactions.Add(new WalletTransaction
+        {
+            Type = WalletTransactionType.TopUp,
+            Amount = amount,
+            BalanceAfter = owner.Wallet,
+            Reference = reference,
         });
     }
 }

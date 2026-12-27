@@ -1,13 +1,10 @@
 // =============================================
 // File: OlaVet.Application/DTOs/PetOwner/PetOwnerDto.cs
-// DTOs for PetOwner operations
+// Request and response shapes for pet owners (the JSON contract the frontend uses).
 // =============================================
 
 namespace OlaVet.Application.DTOs.PetOwner;
 
-/// <summary>
-/// Response DTO for pet owner - what clients receive
-/// </summary>
 public record PetOwnerDto
 {
     public int PetOwnerId { get; init; }
@@ -15,26 +12,23 @@ public record PetOwnerDto
     public string Email { get; init; } = string.Empty;
     public string ContactNumber { get; init; } = string.Empty;
     public string? HomeAddress { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
+
+    /// <summary>Derived from <see cref="DateOfBirth"/>.</summary>
     public int? Age { get; init; }
+
     public string? Gender { get; init; }
     public decimal Wallet { get; init; }
     public bool IsActive { get; init; }
     public DateTime CreatedDate { get; init; }
 }
 
-/// <summary>
-/// Full details including pets
-/// </summary>
-public record PetOwnerDetailsDto : PetOwnerDto
+/// <summary>GET /petowners/{id}/with-pets</summary>
+public record PetOwnerWithPetsDto : PetOwnerDto
 {
-    public List<PetSummaryDto> Pets { get; init; } = new();
-    public int TotalAppointments { get; init; }
-    public decimal TotalSpent { get; init; }
+    public IReadOnlyList<PetSummaryDto> Pets { get; init; } = [];
 }
 
-/// <summary>
-/// Simple pet info for owner details
-/// </summary>
 public record PetSummaryDto
 {
     public int PetId { get; init; }
@@ -44,9 +38,7 @@ public record PetSummaryDto
     public int? Age { get; init; }
 }
 
-/// <summary>
-/// Request DTO for creating a pet owner
-/// </summary>
+/// <summary>POST /petowners (admin): creates an owner profile without a login account.</summary>
 public record CreatePetOwnerDto
 {
     public string OwnerName { get; init; } = string.Empty;
@@ -55,12 +47,12 @@ public record CreatePetOwnerDto
     public string? HomeAddress { get; init; }
     public DateOnly? DateOfBirth { get; init; }
     public string? Gender { get; init; }
+
+    /// <summary>Opening wallet balance; recorded as a top-up in the wallet ledger.</summary>
     public decimal InitialWalletBalance { get; init; }
 }
 
-/// <summary>
-/// Request DTO for updating a pet owner
-/// </summary>
+/// <summary>PUT /petowners/{id}: replaces the owner's details (send every field).</summary>
 public record UpdatePetOwnerDto
 {
     public string OwnerName { get; init; } = string.Empty;
@@ -71,19 +63,20 @@ public record UpdatePetOwnerDto
     public string? Gender { get; init; }
 }
 
-/// <summary>
-/// Request DTO for adding funds to wallet
-/// </summary>
+/// <summary>POST /petowners/{id}/add-funds (admin): a manual wallet top-up.</summary>
 public record AddFundsDto
 {
     public decimal Amount { get; init; }
-    public string? PaymentMethod { get; init; }
-    public string? TransactionReference { get; init; }
+
+    /// <summary>Why the money was added, e.g. "Cash deposit at reception".</summary>
+    public string? Reference { get; init; }
 }
 
-/// <summary>
-/// Payment summary for owner
-/// </summary>
+public record WalletBalanceDto
+{
+    public decimal Wallet { get; init; }
+}
+
 public record OwnerPaymentSummaryDto
 {
     public decimal TotalVetPayments { get; init; }

@@ -1,13 +1,12 @@
 // =============================================
 // File: OlaVet.Application/DTOs/Pet/PetDto.cs
-// DTOs for Pet operations
+// Request and response shapes for pets. Property names are the JSON contract the frontend uses
+// (camelCase on the wire), so rename with care.
 // =============================================
 
 namespace OlaVet.Application.DTOs.Pet;
 
-/// <summary>
-/// Basic pet response DTO
-/// </summary>
+/// <summary>A pet, as returned by list, get, create and update.</summary>
 public record PetDto
 {
     public int PetId { get; init; }
@@ -15,7 +14,11 @@ public record PetDto
     public string Name { get; init; } = string.Empty;
     public string Species { get; init; } = string.Empty;
     public string? Breed { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
+
+    /// <summary>Derived from <see cref="DateOfBirth"/>.</summary>
     public int? Age { get; init; }
+
     public decimal? PetWeight { get; init; }
     public string? Color { get; init; }
     public string? Gender { get; init; }
@@ -23,55 +26,42 @@ public record PetDto
     public DateTime CreatedDate { get; init; }
 }
 
-/// <summary>
-/// Pet with owner info
-/// </summary>
+/// <summary>The owner fields shown alongside a pet.</summary>
+public record PetOwnerContactDto
+{
+    public int PetOwnerId { get; init; }
+    public string OwnerName { get; init; } = string.Empty;
+    public string Email { get; init; } = string.Empty;
+    public string ContactNumber { get; init; } = string.Empty;
+}
+
+/// <summary>GET /pets/{id}/with-owner</summary>
 public record PetWithOwnerDto : PetDto
 {
-    public string OwnerName { get; init; } = string.Empty;
-    public string OwnerContactNumber { get; init; } = string.Empty;
+    public PetOwnerContactDto? Owner { get; init; }
 }
 
-/// <summary>
-/// Full pet details with medical history
-/// </summary>
-public record PetDetailsDto : PetWithOwnerDto
+/// <summary>GET /pets/{id}/medical-history</summary>
+public record PetMedicalHistoryDto
 {
-    public List<MedicalRecordDto> MedicalHistory { get; init; } = new();
-    public List<AppointmentSummaryDto> RecentAppointments { get; init; } = new();
-    public int TotalAppointments { get; init; }
+    public int PetId { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public string Species { get; init; } = string.Empty;
+    public string? Breed { get; init; }
+    public IReadOnlyList<MedicalRecordEntryDto> MedicalRecords { get; init; } = [];
 }
 
-/// <summary>
-/// Medical record summary
-/// </summary>
-public record MedicalRecordDto
+public record MedicalRecordEntryDto
 {
-    public int MedicalRecordId { get; init; }
+    public int RecordId { get; init; }
     public DateTime RecordDate { get; init; }
     public string RecordType { get; init; } = string.Empty;
     public string? Diagnosis { get; init; }
-    public string? Treatment { get; init; }
-    public string? Notes { get; init; }
+    public string? TreatmentDescription { get; init; }
     public string? VetName { get; init; }
 }
 
-/// <summary>
-/// Appointment summary
-/// </summary>
-public record AppointmentSummaryDto
-{
-    public int AppointmentId { get; init; }
-    public DateTime AppointmentDate { get; init; }
-    public string AppointmentType { get; init; } = string.Empty;
-    public string Status { get; init; } = string.Empty;
-    public string? VetName { get; init; }
-    public decimal? Fee { get; init; }
-}
-
-/// <summary>
-/// Request DTO for creating a pet
-/// </summary>
+/// <summary>POST /pets</summary>
 public record CreatePetDto
 {
     public int PetOwnerId { get; init; }
@@ -84,9 +74,7 @@ public record CreatePetDto
     public string? Gender { get; init; }
 }
 
-/// <summary>
-/// Request DTO for updating a pet
-/// </summary>
+/// <summary>PUT /pets/{id}: replaces the pet's details (send every field; omitted optional fields are cleared).</summary>
 public record UpdatePetDto
 {
     public string Name { get; init; } = string.Empty;
@@ -96,17 +84,4 @@ public record UpdatePetDto
     public decimal? PetWeight { get; init; }
     public string? Color { get; init; }
     public string? Gender { get; init; }
-}
-
-/// <summary>
-/// Request for searching pets
-/// </summary>
-public record SearchPetsDto
-{
-    public string? SearchTerm { get; init; }
-    public string? Species { get; init; }
-    public string? Breed { get; init; }
-    public int? OwnerId { get; init; }
-    public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 10;
 }

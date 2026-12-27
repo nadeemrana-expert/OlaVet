@@ -1,246 +1,89 @@
 // =============================================
 // File: OlaVet.API/Controllers/PetOwnersController.cs
-// Pet Owners API Controller
+// HTTP endpoints for pet-owner profiles. Rules and per-record access checks live in IPetOwnerService.
 // =============================================
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
 using OlaVet.API.Security;
-using OlaVet.Domain.Entities;
-using OlaVet.Domain.Interfaces;
+using OlaVet.Application.DTOs.PetOwner;
+using OlaVet.Application.Security;
+using OlaVet.Application.Services.Interfaces;
+using OlaVet.Domain.Common;
 
 namespace OlaVet.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class PetOwnersController : ControllerBase
+public class PetOwnersController(IPetOwnerService owners) : ControllerBase
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<PetOwnersController> _logger;
-
-    public PetOwnersController(IUnitOfWork unitOfWork, ILogger<PetOwnersController> logger)
-    {
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Get all pet owners with pagination
-    /// </summary>
     [HttpGet]
-    [HasPermission("petowners.read", "vets.read")]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10)
-    {
-        var result = await _unitOfWork.PetOwners.GetPagedAsync(page, pageSize);
-        return Ok(result);
-    }
+    [HasPermission(Permissions.PetOwnersRead, Permissions.VetsRead)]
+    [ProducesResponseType<PagedResult<PetOwnerDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
+        this.ToActionResult(await owners.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
 
-    /// <summary>
-    /// Get pet owner by ID
-    /// </summary>
-    [HttpGet("{id}")]
-    [HasPermission("petowners.read")]
-    [ResourceOwner("petOwnerId")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
+    [HttpGet("{id:int}")]
+    [HasPermission(Permissions.PetOwnersRead)]
+    [ProducesResponseType<PetOwnerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
+        this.ToActionResult(await owners.GetByIdAsync(id, ct));
 
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
+    [HttpGet("{id:int}/with-pets")]
+    [HasPermission(Permissions.PetOwnersRead)]
+    [ProducesResponseType<PetOwnerWithPetsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetWithPets(int id, CancellationToken ct) =>
+        this.ToActionResult(await owners.GetWithPetsAsync(id, ct));
 
-        return Ok(owner);
-    }
-
-    /// <summary>
-    /// Get pet owner with pets
-    /// </summary>
-    [HttpGet("{id}/with-pets")]
-    [HasPermission("petowners.read")]
-    [ResourceOwner("petOwnerId")]
-    public async Task<IActionResult> GetWithPets(int id)
-    {
-        var owner = await _unitOfWork.PetOwners.GetWithPetsAsync(id);
-
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-
-        return Ok(new
-        {
-            owner.PetOwnerId,
-            owner.OwnerName,
-            owner.Email,
-            owner.ContactNumber,
-            owner.Wallet,
-            Pets = owner.Pets.Select(p => new
-            {
-                p.PetId,
-                p.Name,
-                p.Species,
-                p.Breed,
-                p.Age
-            })
-        });
-    }
-
-    /// <summary>
-    /// Search pet owners
-    /// </summary>
     [HttpGet("search")]
-    [HasPermission("petowners.read", "vets.read")]
-    public async Task<IActionResult> Search([FromQuery] string term)
-    {
-        if (string.IsNullOrWhiteSpace(term))
-            return BadRequest(new { Message = "Search term is required" });
+    [HasPermission(Permissions.PetOwnersRead, Permissions.VetsRead)]
+    [ProducesResponseType<IReadOnlyList<PetOwnerDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Search([FromQuery] string term, CancellationToken ct) =>
+        this.ToActionResult(await owners.SearchAsync(term, ct));
 
-        var owners = await _unitOfWork.PetOwners.SearchAsync(term);
-        return Ok(owners);
-    }
-
-    /// <summary>
-    /// Create new pet owner
-    /// </summary>
     [HttpPost]
-    [HasPermission("petowners.create")]
-    public async Task<IActionResult> Create([FromBody] CreatePetOwnerRequest request)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
+    [HasPermission(Permissions.PetOwnersCreate)]
+    [ProducesResponseType<PetOwnerDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(CreatePetOwnerDto dto, CancellationToken ct) =>
+        this.ToActionResult(await owners.CreateAsync(dto, ct),
+            owner => CreatedAtAction(nameof(GetById), new { id = owner.PetOwnerId }, owner));
 
-        var owner = new PetOwner
-        {
-            OwnerName = request.OwnerName,
-            Email = request.Email,
-            ContactNumber = request.ContactNumber,
-            HomeAddress = request.HomeAddress,
-            DateOfBirth = request.DateOfBirth,
-            Gender = request.Gender,
-            Wallet = request.InitialWalletBalance
-        };
+    /// <summary>Replaces the owner's details.</summary>
+    [HttpPut("{id:int}")]
+    [HasPermission(Permissions.PetOwnersUpdate)]
+    [ProducesResponseType<PetOwnerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(int id, UpdatePetOwnerDto dto, CancellationToken ct) =>
+        this.ToActionResult(await owners.UpdateAsync(id, dto, ct));
 
-        await _unitOfWork.PetOwners.AddAsync(owner);
-        await _unitOfWork.SaveChangesAsync();
+    /// <summary>Admin only: a manual wallet top-up, recorded in the wallet ledger.</summary>
+    [HttpPost("{id:int}/add-funds")]
+    [Authorize(Roles = RoleNames.Admin)]
+    [ProducesResponseType<WalletBalanceDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddFunds(int id, AddFundsDto dto, CancellationToken ct) =>
+        this.ToActionResult(await owners.AddFundsAsync(id, dto, ct));
 
-        _logger.LogInformation("Created pet owner: {OwnerId} - {OwnerName}", owner.PetOwnerId, owner.OwnerName);
+    [HttpDelete("{id:int}")]
+    [HasPermission(Permissions.PetOwnersDelete)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        this.ToActionResult(await owners.DeleteAsync(id, ct));
 
-        return CreatedAtAction(nameof(GetById), new { id = owner.PetOwnerId }, owner);
-    }
-
-    /// <summary>
-    /// Update pet owner
-    /// </summary>
-    [HttpPut("{id}")]
-    [HasPermission("petowners.update")]
-    [ResourceOwner("petOwnerId")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdatePetOwnerRequest request)
-    {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-
-        owner.OwnerName = request.OwnerName ?? owner.OwnerName;
-        owner.Email = request.Email ?? owner.Email;
-        owner.ContactNumber = request.ContactNumber ?? owner.ContactNumber;
-        owner.HomeAddress = request.HomeAddress ?? owner.HomeAddress;
-        owner.DateOfBirth = request.DateOfBirth ?? owner.DateOfBirth;
-        owner.Gender = request.Gender ?? owner.Gender;
-
-        _unitOfWork.PetOwners.Update(owner);
-        await _unitOfWork.SaveChangesAsync();
-
-        return Ok(owner);
-    }
-
-    /// <summary>
-    /// Add funds to wallet
-    /// </summary>
-    [HttpPost("{id}/add-funds")]
-    [HasPermission("petowners.update")]
-    [ResourceOwner("petOwnerId")]
-    public async Task<IActionResult> AddFunds(int id, [FromBody] AddFundsRequest request)
-    {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-
-        if (request.Amount <= 0)
-            return BadRequest(new { Message = "Amount must be greater than 0" });
-
-        owner.Wallet += request.Amount;
-
-        _unitOfWork.PetOwners.Update(owner);
-        await _unitOfWork.SaveChangesAsync();
-
-        return Ok(new { owner.Wallet, Message = $"Added {request.Amount:C} to wallet" });
-    }
-
-    /// <summary>
-    /// Delete pet owner (soft delete)
-    /// </summary>
-    [HttpDelete("{id}")]
-    [HasPermission("petowners.delete")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-
-        _unitOfWork.PetOwners.SoftDelete(owner);
-        await _unitOfWork.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Get payment summary for pet owner
-    /// </summary>
-    [HttpGet("{id}/payment-summary")]
-    [HasPermission("petowners.read")]
-    [ResourceOwner("petOwnerId")]
-    public async Task<IActionResult> GetPaymentSummary(int id)
-    {
-        var owner = await _unitOfWork.PetOwners.GetByIdAsync(id);
-
-        if (owner == null)
-            return NotFound(new { Message = $"Pet owner with ID {id} not found" });
-
-        var summary = await _unitOfWork.Payments.GetOwnerPaymentSummaryAsync(id);
-        return Ok(summary);
-    }
-}
-
-// =============================================
-// REQUEST MODELS
-// =============================================
-
-public class CreatePetOwnerRequest
-{
-    public required string OwnerName { get; set; }
-    public required string Email { get; set; }
-    public required string ContactNumber { get; set; }
-    public string? HomeAddress { get; set; }
-    public DateOnly? DateOfBirth { get; set; }
-    public string? Gender { get; set; }
-    public decimal InitialWalletBalance { get; set; } = 0;
-}
-
-public class UpdatePetOwnerRequest
-{
-    public string? OwnerName { get; set; }
-    public string? Email { get; set; }
-    public string? ContactNumber { get; set; }
-    public string? HomeAddress { get; set; }
-    public DateOnly? DateOfBirth { get; set; }
-    public string? Gender { get; set; }
-}
-
-public class AddFundsRequest
-{
-    public decimal Amount { get; set; }
+    [HttpGet("{id:int}/payment-summary")]
+    [HasPermission(Permissions.PetOwnersRead)]
+    [ProducesResponseType<OwnerPaymentSummaryDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPaymentSummary(int id, CancellationToken ct) =>
+        this.ToActionResult(await owners.GetPaymentSummaryAsync(id, ct));
 }

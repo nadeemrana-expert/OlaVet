@@ -19,7 +19,7 @@ public class PetOwnerRepository : Repository<PetOwner>, IPetOwnerRepository
     public async Task<PetOwner?> GetWithPetsAsync(int ownerId)
     {
         return await _dbSet
-            .Include(o => o.Pets)
+            .Include(o => o.Pets.Where(p => p.IsActive)) // deleted pets aren't shown
             .FirstOrDefaultAsync(o => o.PetOwnerId == ownerId);
     }
 

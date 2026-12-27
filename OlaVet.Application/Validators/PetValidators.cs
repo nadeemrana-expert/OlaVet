@@ -42,7 +42,7 @@ public class CreatePetValidator : AbstractValidator<CreatePetDto>
             .MaximumLength(50).WithMessage("Color cannot exceed 50 characters");
 
         RuleFor(x => x.Gender)
-            .Must(g => g == null || new[] { "Male", "Female" }.Contains(g))
+            .Must(g => string.IsNullOrEmpty(g) || new[] { "Male", "Female" }.Contains(g))
             .WithMessage("Gender must be Male or Female");
     }
 }
@@ -72,17 +72,12 @@ public class UpdatePetValidator : AbstractValidator<UpdatePetDto>
             .WithMessage("Weight must be greater than 0")
             .LessThanOrEqualTo(500).When(x => x.PetWeight.HasValue)
             .WithMessage("Weight cannot exceed 500 kg");
-    }
-}
 
-public class SearchPetsValidator : AbstractValidator<SearchPetsDto>
-{
-    public SearchPetsValidator()
-    {
-        RuleFor(x => x.Page)
-            .GreaterThan(0).WithMessage("Page must be greater than 0");
+        RuleFor(x => x.Color)
+            .MaximumLength(50).WithMessage("Color cannot exceed 50 characters");
 
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100).WithMessage("Page size must be between 1 and 100");
+        RuleFor(x => x.Gender)
+            .Must(g => string.IsNullOrEmpty(g) || new[] { "Male", "Female" }.Contains(g))
+            .WithMessage("Gender must be Male or Female");
     }
 }
