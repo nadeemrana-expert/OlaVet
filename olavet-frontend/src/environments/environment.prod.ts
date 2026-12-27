@@ -1,6 +1,5 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://api.olavet.com/api',
-  socketUrl: 'https://api.olavet.com',
-  tokenRefreshIntervalMs: 5 * 60 * 1000,
+  // Same-origin: the hosting platform (Vercel rewrites) proxies /api to the API. See docs/auth.md.
+  apiUrl: '/api',
 };

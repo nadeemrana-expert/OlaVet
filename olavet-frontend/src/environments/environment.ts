@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:5027/api',
-  socketUrl: 'http://localhost:5027',
-  tokenRefreshIntervalMs: 5 * 60 * 1000, // 5 minutes
+  // Same-origin: the dev server proxies /api to the API on localhost:5027 (proxy.conf.json), so the refresh
+  // cookie is first-party and no CORS is involved. See docs/auth.md.
+  apiUrl: '/api',
 };

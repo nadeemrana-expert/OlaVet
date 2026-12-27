@@ -1,42 +1,39 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
-/** Attaches JWT bearer token to outgoing requests */
+/** Auth endpoints authenticate with the body or the refresh cookie, never with the bearer token. */
+const isAuthEndpoint = (req: HttpRequest<unknown>) => /\/auth\/(login|register|refresh-token|logout)$/.test(req.url);
+
+const withToken = (req: HttpRequest<unknown>, token: string | null) =>
+  token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+
+/**
+ * Attaches the in-memory access token. When the API answers 401 (usually an expired access token), it refreshes
+ * once, using the shared in-flight refresh, and retries the original request. If the refresh fails too, the
+ * session is over: the user is sent to the login page.
+ */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const token = authService.accessToken;
+  const auth = inject(AuthService);
 
-  // Skip auth header for login/register/refresh endpoints
-  const isAuthEndpoint = req.url.includes('/auth/login') ||
-                         req.url.includes('/auth/register') ||
-                         req.url.includes('/auth/refresh-token');
-
-  if (token && !isAuthEndpoint) {
-    req = req.clone({
-      setHeaders: { Authorization: `Bearer ${token}` },
-    });
+  if (isAuthEndpoint(req)) {
+    return next(req);
   }
 
-  return next(req).pipe(
-    catchError((error: HttpErrorResponse) => {
-      // If 401 and not already a refresh request, try refreshing the token
-      if (error.status === 401 && !req.url.includes('/auth/')) {
-        return authService.refreshToken().pipe(
-          switchMap((res) => {
-            const newReq = req.clone({
-              setHeaders: { Authorization: `Bearer ${res.accessToken}` },
-            });
-            return next(newReq);
-          }),
-          catchError(() => {
-            authService.logout();
-            return throwError(() => error);
-          })
-        );
+  return next(withToken(req, auth.accessToken)).pipe(
+    catchError((error: unknown) => {
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !auth.isAuthenticated) {
+        return throwError(() => error);
       }
-      return throwError(() => error);
+
+      return auth.refresh().pipe(
+        switchMap((session) => next(withToken(req, session.accessToken))),
+        catchError((refreshError: unknown) => {
+          auth.endSession();
+          return throwError(() => refreshError);
+        })
+      );
     })
   );
 };
