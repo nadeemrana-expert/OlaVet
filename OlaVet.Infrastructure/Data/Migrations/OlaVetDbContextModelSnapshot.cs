@@ -1574,7 +1574,6 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasName("pk_pet_owners");
 
                     b.HasIndex("ContactNumber")
-                        .IsUnique()
                         .HasDatabaseName("ix_pet_owners_contact_number");
 
                     b.HasIndex("Email")

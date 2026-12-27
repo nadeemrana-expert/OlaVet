@@ -1,0 +1,17 @@
+# Only the API's sources go into the build context; everything else stays out (smaller, faster, no secrets).
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/appsettings.Development.json
+.git/
+.github/
+.claude/
+.qodo/
+.vs/
+docs/
+olavet-frontend/
+OlaVet.Tests/
+OlaVet.DataSeeder/
+TestResults/
+*.md

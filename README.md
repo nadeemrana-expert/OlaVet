@@ -167,6 +167,11 @@ dotnet test OlaVet.slnx                      # backend
 cd olavet-frontend && npm test -- --watch=false   # frontend
 ```
 
+The backend's PostgreSQL integration tests run when Docker is available, or when `OLAVET_TEST_POSTGRES`
+points at a throwaway server; otherwise they are skipped and say why. See [docs/testing.md](docs/testing.md).
+
+The API also builds as a container image: `docker build -t olavet-api .` (see the [Dockerfile](Dockerfile)).
+
 ## Configuration
 
 ASP.NET Core reads configuration in layers, and each layer overrides the one before it:
@@ -197,7 +202,10 @@ for a section separator:
 `main`:
 
 - **Backend:** a locked-mode restore, a Release build, a check that the EF Core model has no
-  changes missing a migration, and tests. Test results and coverage are uploaded as an artifact.
+  changes missing a migration, and tests, including the PostgreSQL integration tests (Testcontainers).
+  Test results and coverage are uploaded as an artifact.
+- **API image:** builds the Docker image, starts it against a PostgreSQL service, and checks both
+  health endpoints and that it runs as a non-root user.
 - **Frontend:** `npm ci`, Prettier and ESLint checks, the unit tests, and a production build.
 
 NuGet lock files (`packages.lock.json`) are committed. After adding or upgrading a package,
@@ -211,5 +219,5 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 2 | Data model reconciled with the design docs; PostgreSQL; a single EF Core migration and code-based seeding; SQL scripts retired | done |
 | 3 | Backend: (a) platform: problem details, validation, health checks, security headers, CORS, packages; (b) auth hardening; (c) thin controllers over services and DTOs | done |
 | 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | done |
-| 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | 5a done, 5b in progress |
-| 6 | Integration tests, Docker image, deployment to Vercel, Render and Neon, continuous deployment | planned |
+| 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | done |
+| 6 | (a) PostgreSQL integration tests and the API's Docker image; (b) deployment to Vercel, Render and Neon, continuous deployment | 6a in progress |
