@@ -25,10 +25,12 @@ permissions:
 jobs:
   deploy:
     name: Deploy to production
-    # Only after a successful CI run of a push to main (not of a pull request), or when started by hand.
+    # Started by hand, or automatically after a successful CI run of a push to main (not of a pull request) once
+    # the repository variable DEPLOY_ENABLED is "true", i.e. after the one-time setup in docs/deployment.md.
     if: >
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      (vars.DEPLOY_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     environment:
       name: production

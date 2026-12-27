@@ -102,10 +102,14 @@ Keep production apart from the development database:
 2. Then go to **Actions → Seed production → Run workflow** and choose `admin`. To add the demo data
    as well, choose `all`.
 3. Open the site and sign in as the admin.
+4. Turn on automatic deployments: in **Settings → Secrets and variables → Actions → Variables**, add
+   the **repository** variable `DEPLOY_ENABLED` = `true`. Until it is set, merges to `main` don't
+   deploy, so the workflow can't fail before the setup is done; you can still run it by hand.
 
 ## Day to day
 
-- **Deploying:** merge a pull request into `main`. CI runs, then Deploy runs automatically. To
+- **Deploying:** merge a pull request into `main`. CI runs, then Deploy runs automatically (once
+  `DEPLOY_ENABLED` is `true`). To
   re-run a deployment, start Deploy from the Actions tab.
 - **Migrations:**
   - They must be **backward compatible**, because the old API keeps running against the new schema
