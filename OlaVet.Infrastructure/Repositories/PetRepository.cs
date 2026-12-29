@@ -23,28 +23,31 @@ public class PetRepository : Repository<Pet>, IPetRepository
             .FirstOrDefaultAsync(p => p.PetId == petId);
     }
     
-    public async Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId)
+    public async Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId, CareScope scope)
     {
         return await _dbSet
+            .Where(scope.Pets)
             .Where(p => p.PetOwnerId == ownerId && p.IsActive)
             .OrderBy(p => p.Name)
             .ToListAsync();
     }
     
-    public async Task<IEnumerable<Pet>> GetBySpeciesAsync(string species)
+    public async Task<IEnumerable<Pet>> GetBySpeciesAsync(string species, CareScope scope)
     {
         return await _dbSet
+            .Where(scope.Pets)
             .Where(p => p.IsActive && p.Species.ToLower() == species.ToLower())
             .OrderBy(p => p.Name)
             .ToListAsync();
     }
     
-    public async Task<IEnumerable<Pet>> GetDueForCheckupAsync(int daysThreshold = 180)
+    public async Task<IEnumerable<Pet>> GetDueForCheckupAsync(int daysThreshold, CareScope scope)
     {
         var thresholdDate = DateTime.UtcNow.AddDays(-daysThreshold);
         
         return await _dbSet
             .Include(p => p.PetOwner)
+            .Where(scope.Pets)
             .Where(p => p.IsActive &&
                        !p.VetAppointments.Any(a => a.AppointmentDateTime > thresholdDate))
             .OrderBy(p => p.PetOwner.OwnerName)

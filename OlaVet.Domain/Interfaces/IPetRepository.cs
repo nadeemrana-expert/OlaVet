@@ -15,18 +15,12 @@ public interface IPetRepository : IRepository<Pet>
     /// </summary>
     Task<Pet?> GetWithOwnerAsync(int petId);
     
-    /// <summary>
-    /// Get all pets for an owner
-    /// </summary>
-    Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId);
-    
-    /// <summary>
-    /// Get pets by species
-    /// </summary>
-    Task<IEnumerable<Pet>> GetBySpeciesAsync(string species);
-    
-    /// <summary>
-    /// Get pets due for checkup (no appointment in X days)
-    /// </summary>
-    Task<IEnumerable<Pet>> GetDueForCheckupAsync(int daysThreshold = 180);
+    /// <summary>An owner's active pets, limited to those in <paramref name="scope"/>.</summary>
+    Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId, CareScope scope);
+
+    /// <summary>Active pets of a species, limited to those in <paramref name="scope"/>.</summary>
+    Task<IEnumerable<Pet>> GetBySpeciesAsync(string species, CareScope scope);
+
+    /// <summary>Active pets in <paramref name="scope"/> with no vet appointment in the last <paramref name="daysThreshold"/> days.</summary>
+    Task<IEnumerable<Pet>> GetDueForCheckupAsync(int daysThreshold, CareScope scope);
 }

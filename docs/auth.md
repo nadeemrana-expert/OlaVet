@@ -104,6 +104,37 @@ the cookie is first-party, so it can use the strictest setting.
   `POST /api/auth/create-staff-account`, linked to an existing vet, lab or store (`EntityId`).
   Staff roles can read other people's data, so nobody can grant themselves one.
 
+### Who sees what: permissions, then need to know
+
+Authorization happens in two layers:
+
+1. **Permission:** the controller's `[HasPermission]` decides whether a role may use an endpoint at all. The
+   grants are in `RoleDefinitions`; a role gets only permissions that some endpoint uses.
+2. **Scope:** the service decides which records come back. For pets and pet owners this is the
+   `CareScope`, which is based on appointments:
+
+| Signed in as | Pets | Pet owners |
+|---|---|---|
+| Pet owner | their own | themselves |
+| Vet | pets they have an appointment with, in any status (their patients) | those pets' owners (their clients) |
+| Lab technician | pets booked at their lab | (no directory) |
+| Store manager | none | none |
+| Admin | all | all |
+
+- **Applies everywhere pets and owners are read:** lists, search, by id, by owner, by species, and
+  the dashboard's species chart. The same appointment rule decides which medical records a vet may
+  read ([data-model.md §14](data-model.md#14-medical-records-and-who-may-see-them)).
+- **What a vet sees of a client:** the client's profile, and only the client's pets that are the
+  vet's patients.
+- **Money stays private:** the wallet balance, wallet history and payment summary are shown only to
+  the owner and to admins.
+- **Reviews:**
+  - an admin's recent reviews cover every vet, lab and pharmacy;
+  - a vet, lab technician or store manager sees the reviews about their own practice;
+  - a pet owner sees the reviews they wrote.
+- **Out of scope looks like missing:** a record outside your scope answers **404**, as if it didn't
+  exist, so ids can't be probed.
+
 ### Other protections
 
 - **Passwords:** BCrypt (cost 12). The policy is at least 8 characters, with upper case, lower case, a

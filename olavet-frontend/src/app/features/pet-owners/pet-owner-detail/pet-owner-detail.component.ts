@@ -40,9 +40,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           <div class="info">
             <span>Address</span><strong>{{ owner.homeAddress || '—' }}</strong>
           </div>
-          <div class="info">
-            <span>Wallet Balance</span><strong>{{ owner.wallet | currency }}</strong>
-          </div>
+          <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
+          @if (owner.wallet !== null && owner.wallet !== undefined) {
+            <div class="info">
+              <span>Wallet Balance</span><strong>{{ owner.wallet | currency }}</strong>
+            </div>
+          }
         </div>
       </div>
       @if (owner.pets.length) {

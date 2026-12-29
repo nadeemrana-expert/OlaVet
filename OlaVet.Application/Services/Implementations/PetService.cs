@@ -18,10 +18,9 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
 {
     public async Task<Result<PagedResult<PetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        // Pet owners get the same paged shape as staff, filtered to their own pets.
-        var ownerFilter = currentUser.IsPetOwner() && !currentUser.IsAdmin() ? currentUser.PetOwnerId ?? -1 : (int?)null;
+        // Everyone gets the same paged shape, filtered to the pets they're connected to (CareScope).
         var paged = await unitOfWork.Pets.GetPagedAsync(page, pageSize,
-            predicate: p => p.IsActive && (ownerFilter == null || p.PetOwnerId == ownerFilter),
+            predicate: currentUser.ToCareScope().Pets.And(p => p.IsActive),
             orderBy: p => p.Name,
             cancellationToken: ct);
 
@@ -31,13 +30,13 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
     public async Task<Result<PetDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var pet = await unitOfWork.Pets.GetByIdAsync(id, ct);
-        return CheckAccess(pet, id) ?? Result<PetDto>.Success(pet!.ToDto());
+        return await CheckReadAccessAsync(pet, id, ct) ?? Result<PetDto>.Success(pet!.ToDto());
     }
 
     public async Task<Result<PetWithOwnerDto>> GetWithOwnerAsync(int id, CancellationToken ct = default)
     {
         var pet = await unitOfWork.Pets.GetWithOwnerAsync(id);
-        return CheckAccess(pet, id)?.As<PetWithOwnerDto>() ?? Result<PetWithOwnerDto>.Success(pet!.ToWithOwnerDto());
+        return (await CheckReadAccessAsync(pet, id, ct))?.As<PetWithOwnerDto>() ?? Result<PetWithOwnerDto>.Success(pet!.ToWithOwnerDto());
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default)
@@ -47,20 +46,21 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
             return Result<IReadOnlyList<PetDto>>.Forbidden();
         }
 
-        var pets = await unitOfWork.Pets.GetByOwnerIdAsync(ownerId);
+        // A vet or lab technician gets only this owner's pets they're connected to (often fewer than all).
+        var pets = await unitOfWork.Pets.GetByOwnerIdAsync(ownerId, currentUser.ToCareScope());
         return ToList(pets);
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetBySpeciesAsync(string species, CancellationToken ct = default)
     {
-        var pets = await unitOfWork.Pets.GetBySpeciesAsync(species);
-        return ToList(VisibleToCurrentUser(pets));
+        var pets = await unitOfWork.Pets.GetBySpeciesAsync(species, currentUser.ToCareScope());
+        return ToList(pets);
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetDueForCheckupAsync(int daysThreshold, CancellationToken ct = default)
     {
-        var pets = await unitOfWork.Pets.GetDueForCheckupAsync(daysThreshold);
-        return ToList(VisibleToCurrentUser(pets));
+        var pets = await unitOfWork.Pets.GetDueForCheckupAsync(daysThreshold, currentUser.ToCareScope());
+        return ToList(pets);
     }
 
     public async Task<Result<PetDto>> CreateAsync(CreatePetDto dto, CancellationToken ct = default)
@@ -120,18 +120,30 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
     // ------------------------------------------------------------------ helpers
 
     /// <summary>
-    /// Null when the current user may access the pet. Deleted pets count as not found. Another owner's pet is
-    /// also reported as not found rather than forbidden, so ids can't be probed to learn which pets exist.
+    /// Null when the current user may change the pet: its owner, or an admin (the permission check keeps everyone
+    /// else out). Deleted pets count as not found. Another owner's pet is also reported as not found rather than
+    /// forbidden, so ids can't be probed to learn which pets exist.
     /// </summary>
     private Result<PetDto>? CheckAccess(Pet? pet, int id) =>
         pet is not { IsActive: true } || currentUser.IsOtherOwner(pet.PetOwnerId)
             ? Result<PetDto>.NotFound($"Pet with ID {id} not found")
             : null;
 
-    private IEnumerable<Pet> VisibleToCurrentUser(IEnumerable<Pet> pets) =>
-        currentUser.IsPetOwner() && !currentUser.IsAdmin()
-            ? pets.Where(p => p.PetOwnerId == currentUser.PetOwnerId)
-            : pets;
+    /// <summary>
+    /// Null when the current user may see the pet: it is in their <see cref="CareScope"/>. Pets outside it are
+    /// reported as not found, like another owner's.
+    /// </summary>
+    private async Task<Result<PetDto>?> CheckReadAccessAsync(Pet? pet, int id, CancellationToken ct)
+    {
+        if (CheckAccess(pet, id) is { } denied)
+        {
+            return denied;
+        }
+
+        var scope = currentUser.ToCareScope();
+        var visible = scope.All || await unitOfWork.Pets.AnyAsync(scope.Pets.And(p => p.PetId == id), ct);
+        return visible ? null : Result<PetDto>.NotFound($"Pet with ID {id} not found");
+    }
 
     private static Result<IReadOnlyList<PetDto>> ToList(IEnumerable<Pet> pets) =>
         Result<IReadOnlyList<PetDto>>.Success(pets.Select(p => p.ToDto()).ToList());

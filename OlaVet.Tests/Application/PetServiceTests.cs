@@ -47,11 +47,21 @@ public sealed class PetServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Staff_SeeAllPets()
+    public async Task Admins_SeeAllPets()
     {
-        var page = (await As(FakeCurrentUser.Vet()).GetPagedAsync(1, 10)).Data!;
+        var page = (await As(FakeCurrentUser.Admin()).GetPagedAsync(1, 10)).Data!;
 
         page.TotalCount.Should().Be(2);
+    }
+
+    // Vets see the pets they have an appointment with: covered on PostgreSQL by Integration/CareScopeTests.
+    [Fact]
+    public async Task AVetWithNoAppointments_SeesNoPets()
+    {
+        var vet = As(FakeCurrentUser.Vet());
+
+        (await vet.GetPagedAsync(1, 10)).Data!.TotalCount.Should().Be(0);
+        (await vet.GetByIdAsync(_annsDog.PetId)).ErrorType.Should().Be(ErrorType.NotFound);
     }
 
     [Fact]

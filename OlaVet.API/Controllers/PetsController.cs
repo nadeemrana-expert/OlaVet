@@ -54,7 +54,7 @@ public class PetsController(IPetService pets) : ControllerBase
         this.ToActionResult(await pets.GetBySpeciesAsync(species, ct));
 
     [HttpGet("due-for-checkup")]
-    [HasPermission(Permissions.PetsRead, Permissions.VetsRead)]
+    [HasPermission(Permissions.PetsRead)]
     [ProducesResponseType<IReadOnlyList<PetDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDueForCheckup([FromQuery] int daysThreshold = 180, CancellationToken ct = default) =>
         this.ToActionResult(await pets.GetDueForCheckupAsync(daysThreshold, ct));

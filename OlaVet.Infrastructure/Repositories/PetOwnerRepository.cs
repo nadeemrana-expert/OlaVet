@@ -33,11 +33,12 @@ public class PetOwnerRepository : Repository<PetOwner>, IPetOwnerRepository
             .FirstOrDefaultAsync(o => o.PetOwnerId == ownerId);
     }
 
-    public async Task<IEnumerable<PetOwner>> SearchAsync(string searchTerm)
+    public async Task<IEnumerable<PetOwner>> SearchAsync(string searchTerm, CareScope scope)
     {
         var lowerSearchTerm = searchTerm.ToLower();
 
         return await _dbSet
+            .Where(scope.Owners)
             .Where(o => o.IsActive &&
                        (o.OwnerName.ToLower().Contains(lowerSearchTerm) ||
                         o.Email.ToLower().Contains(lowerSearchTerm)))

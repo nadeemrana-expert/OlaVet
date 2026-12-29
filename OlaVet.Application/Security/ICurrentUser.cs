@@ -1,3 +1,5 @@
+using OlaVet.Domain.Interfaces;
+
 namespace OlaVet.Application.Security;
 
 /// <summary>
@@ -31,4 +33,19 @@ public static class CurrentUserExtensions
     /// </summary>
     public static bool IsOtherOwner(this ICurrentUser user, int petOwnerId) =>
         user.IsPetOwner() && !user.IsAdmin() && user.PetOwnerId != petOwnerId;
+
+    /// <summary>True for an admin, or for the pet owner whose own account this is: wallets, payments, profile edits.</summary>
+    public static bool IsSelfOrAdmin(this ICurrentUser user, int petOwnerId) =>
+        user.IsAdmin() || (user.IsPetOwner() && user.PetOwnerId == petOwnerId);
+
+    /// <summary>The pets and owners this user is connected to; see <see cref="CareScope"/>.</summary>
+    public static CareScope ToCareScope(this ICurrentUser user) =>
+        user.IsAdmin()
+            ? CareScope.Everyone
+            : new CareScope
+            {
+                PetOwnerId = user.IsPetOwner() ? user.PetOwnerId : null,
+                VetId = user.IsInRole(RoleNames.Vet) ? user.VetId : null,
+                LabId = user.IsInRole(RoleNames.LabTechnician) ? user.LabId : null,
+            };
 }

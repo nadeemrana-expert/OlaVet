@@ -26,7 +26,7 @@ public interface IPetOwnerRepository : IRepository<PetOwner>
     /// <summary>
     /// Search pet owners by name or email
     /// </summary>
-    Task<IEnumerable<PetOwner>> SearchAsync(string searchTerm);
+    Task<IEnumerable<PetOwner>> SearchAsync(string searchTerm, CareScope scope);
     
     /// <summary>
     /// Get owners registered within date range

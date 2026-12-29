@@ -1979,6 +1979,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         new
                         {
                             RoleId = 2,
+                            PermissionId = 1
+                        },
+                        new
+                        {
+                            RoleId = 2,
                             PermissionId = 5
                         },
                         new
@@ -2129,16 +2134,6 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         new
                         {
                             RoleId = 4,
-                            PermissionId = 27
-                        },
-                        new
-                        {
-                            RoleId = 4,
-                            PermissionId = 28
-                        },
-                        new
-                        {
-                            RoleId = 4,
                             PermissionId = 5
                         },
                         new
@@ -2160,21 +2155,6 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             RoleId = 5,
                             PermissionId = 30
-                        },
-                        new
-                        {
-                            RoleId = 5,
-                            PermissionId = 31
-                        },
-                        new
-                        {
-                            RoleId = 5,
-                            PermissionId = 32
-                        },
-                        new
-                        {
-                            RoleId = 5,
-                            PermissionId = 33
                         },
                         new
                         {
