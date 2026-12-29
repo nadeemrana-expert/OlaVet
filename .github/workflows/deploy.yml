@@ -1,12 +1,12 @@
 name: Deploy
 
-# Production deployment, after CI has passed on main (or by hand). In order:
-#   1. apply the EF Core migrations to the production database (Neon);
+# Deploys the live site after CI has passed on main (or by hand). In order:
+#   1. apply the EF Core migrations to the database (Neon);
 #   2. deploy that commit of the API to Render and wait until it is the version answering;
-#   3. deploy the frontend to Vercel;
+#   3. build the frontend and deploy it to Vercel;
 #   4. smoke-test the site and the API through Vercel's /api rewrite.
 # Migrations go first and must be backward compatible: for a moment the old API runs against the new schema.
-# See docs/deployment.md for the one-time setup (secrets, variables, the Render and Vercel projects).
+# See docs/deployment.md for how the Render and Vercel projects and these secrets were set up.
 on:
   workflow_run:
     workflows: [CI]
@@ -24,9 +24,9 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy to production
-    # Started by hand, or automatically after a successful CI run of a push to main (not of a pull request) once
-    # the repository variable DEPLOY_ENABLED is "true", i.e. after the one-time setup in docs/deployment.md.
+    name: Deploy
+    # Started by hand, or automatically after a successful CI run of a push to main (not of a pull request) while
+    # the repository variable DEPLOY_ENABLED is "true". Set it to anything else to pause automatic deploys.
     if: >
       github.event_name == 'workflow_dispatch' ||
       (vars.DEPLOY_ENABLED == 'true' &&
@@ -40,14 +40,19 @@ jobs:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       API_URL: ${{ vars.API_URL }}
       APP_URL: ${{ vars.APP_URL }}
-      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-      VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # The Vercel CLI reads these two to know which project it deploys.
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
       - name: Check the configuration
         run: |
           missing=0
-          for name in API_URL APP_URL DATABASE_URL RENDER_DEPLOY_HOOK_URL VERCEL_DEPLOY_HOOK_URL; do
+          for name in API_URL APP_URL DATABASE_URL RENDER_API_KEY RENDER_SERVICE_ID \
+                      VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
             [ -n "${!name}" ] || { echo "::error::$name is not configured for the production environment (docs/deployment.md)"; missing=1; }
           done
           exit $missing
@@ -71,10 +76,14 @@ jobs:
             --connection "$DATABASE_URL"
         env:
           # The API's startup code reads it while EF builds the design-time service container.
-          ConnectionStrings__DefaultConnection: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          ConnectionStrings__DefaultConnection: ${{ secrets.DATABASE_URL }}
 
+      # Render builds the Dockerfile at exactly this commit.
       - name: Deploy the API (Render)
-        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$SHA" > /dev/null
+        run: |
+          curl -fsS -X POST "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
+            -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
+            -d "{\"commitId\": \"$SHA\"}" | jq -r '"Render deploy \(.id): \(.status)"'
 
       # The free plan builds slowly and the instance may be asleep: allow up to 20 minutes.
       - name: Wait for the new API version
@@ -92,8 +101,20 @@ jobs:
           echo "::error::The API did not start running $SHA within 20 minutes. Check the deploy in the Render dashboard."
           exit 1
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: olavet-frontend/package-lock.json
+
+      # Built here, from the checked-out commit, and uploaded ready-made: Vercel needs no access to the repository.
+      # vercel.json supplies the install and build commands, the output folder, the rewrites and the headers.
       - name: Deploy the frontend (Vercel)
-        run: curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null
+        working-directory: olavet-frontend
+        run: |
+          npx --yes vercel@69.10.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.10.0 build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.10.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
       - name: Smoke test through Vercel
         run: |
