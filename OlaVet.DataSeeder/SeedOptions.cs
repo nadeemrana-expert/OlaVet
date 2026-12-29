@@ -14,6 +14,7 @@ public sealed class SeedOptions
     /// <summary>Password given to every generated demo account (owners, vets, lab and store staff).</summary>
     public string? DemoUserPassword { get; set; }
 
+    // How many of each to take from DemoPeople, from the top; the defaults are all of them.
     public int Owners { get; set; } = 40;
     public int Vets { get; set; } = 12;
     public int Labs { get; set; } = 4;

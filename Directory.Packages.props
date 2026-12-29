@@ -39,7 +39,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Data seeding">
-    <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
   </ItemGroup>
 

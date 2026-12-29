@@ -1,43 +1,61 @@
 // =============================================
 // File: OlaVet.DataSeeder/DemoDataSeeder.cs
-// Generates a small, internally consistent demo dataset for development and demos.
+// Fills an empty database with a small clinic world that has a past, a today and a next few weeks.
 // =============================================
 
-using Bogus;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OlaVet.Application.Common;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Enums;
 using OlaVet.Infrastructure.Data;
-using static OlaVet.DataSeeder.DemoDictionaries;
 
 namespace OlaVet.DataSeeder;
 
 /// <summary>
-/// Fills an empty database with demo data that obeys the same rules as the real application:
+/// Demo data that obeys the same rules as the application:
 /// <list type="bullet">
-///   <item>past appointments are Completed/Cancelled/NoShow, future ones Pending/Confirmed;</item>
-///   <item>a vet is never double-booked (matches the partial unique index);</item>
-///   <item>fees and prices are snapshotted on line items;</item>
-///   <item>each owner's wallet balance equals the sum of their wallet ledger.</item>
+///   <item>visits start on one of the vet's slots, in the clinic's time zone, and never two at once;</item>
+///   <item>fees and prices are copied onto the visit or order, and paid from the wallet when booking;</item>
+///   <item>whatever is cancelled or rejected is refunded;</item>
+///   <item>a wallet's balance is the sum of its ledger.</item>
 /// </list>
-/// Runs only on a database without pet owners, so it can't duplicate data.
+/// Who and what is in <see cref="DemoPeople"/> and <see cref="DemoCare"/>; this class decides when. Runs only on a
+/// database without pet owners, so it can't duplicate data.
 /// </summary>
 public sealed class DemoDataSeeder(
     OlaVetDbContext db,
     IPasswordHasher passwordHasher,
     IOptions<SeedOptions> options,
+    IOptions<ClinicSettings> clinic,
     ILogger<DemoDataSeeder> logger)
 {
-    private static readonly string[] Species = ["Dog", "Cat", "Bird", "Rabbit"];
-    private static readonly string[] LabSpecializations = ["Pathology", "Radiology", "Microbiology", "Biochemistry"];
+    private sealed record VetOnDuty(DemoVet Demo, Vet Vet, HashSet<DateTime> Booked);
+    private sealed record OpenLab(DemoLab Demo, Lab Lab);
+    private sealed record Patient(DemoPet Demo, Pet Pet, PetOwner Owner);
+
+    /// <summary>Money in or out of a wallet. Replayed in order of time once everything is planned.</summary>
+    private sealed record WalletEvent(DateTime At, PetOwner Owner, string Reference, IWalletPayment Payment, bool IsRefund);
 
     private readonly SeedOptions _seed = options.Value;
+    private readonly TimeZoneInfo _zone = clinic.Value.TimeZoneInfo;
+    private readonly Random _random = new(options.Value.RandomSeed);
     private readonly DateTime _now = DateTime.UtcNow;
-    private Faker _f = null!;
+    private readonly List<WalletEvent> _wallets = [];
+
+    private List<VetOnDuty> _vets = [];
+    private List<OpenLab> _labs = [];
+    private List<Store> _stores = [];
+    private List<Patient> _patients = [];
+    private Dictionary<string, LabTest> _tests = [];
+    private Dictionary<string, Medicine> _medicines = [];
+    private Queue<(int Stars, string Text)> _vetReviews = new(), _labReviews = new(), _storeReviews = new();
+
+    private DateOnly Today => ClinicTime.LocalDate(_now, _zone);
 
     public async Task RunAsync()
     {
@@ -54,34 +72,37 @@ public sealed class DemoDataSeeder(
                 "  dotnet user-secrets set \"Seed:DemoUserPassword\" \"<password>\" --project OlaVet.API");
         }
 
-        Randomizer.Seed = new Random(_seed.RandomSeed);
-        _f = new Faker("en");
+        var medicineTypes = await db.MedicineTypes.ToDictionaryAsync(t => t.TypeName, t => t.MedicineTypeId);
+        _tests = DemoCare.LabTests.ToDictionary(t => t.Name, t => new LabTest
+        {
+            LabTestName = t.Name, LabTestType = t.Type, LabTestDescription = t.Description, TestFee = t.Fee, TurnaroundTimeHours = t.Hours,
+        });
+        _medicines = DemoCare.Medicines.ToDictionary(m => m.Name, m => new Medicine
+        {
+            MedicineName = m.Name, MG = m.Mg, Price = m.Price, MedicineTypeId = medicineTypes[m.Type], Manufacturer = m.Maker,
+            Description = m.Description, RequiresPrescription = m.Prescription,
+        });
+        db.AddRange(_tests.Values);
+        db.AddRange(_medicines.Values);
 
-        // BCrypt is deliberately slow; hash once and reuse for all demo accounts.
-        var demoPasswordHash = passwordHasher.HashPassword(_seed.DemoUserPassword);
-        var roleIds = await db.Roles.ToDictionaryAsync(r => r.Name, r => r.RoleId);
-        var medicineTypeIds = await db.MedicineTypes.Select(t => t.MedicineTypeId).ToListAsync();
+        _vets = DemoPeople.Vets.Take(_seed.Vets).Select((v, i) => new VetOnDuty(v, CreateVet(v, i + 1), [])).ToList();
+        _labs = DemoPeople.Labs.Take(_seed.Labs).Select((l, i) => new OpenLab(l, CreateLab(l, i + 1))).ToList();
+        _stores = DemoPeople.Stores.Take(_seed.Stores).Select((s, i) => CreateStore(s, i + 1)).ToList();
+        var owners = DemoPeople.Households.Take(_seed.Owners).Select((h, i) => CreateHousehold(h, i + 1)).ToList();
+        (_vetReviews, _labReviews, _storeReviews) = (new(DemoCare.VetReviews), new(DemoCare.LabReviews), new(DemoCare.StoreReviews));
 
-        var vets = CreateVets(_seed.Vets);
-        var labs = CreateLabs(_seed.Labs);
-        var labTests = CreateLabTests();
-        var medicines = CreateMedicines(medicineTypeIds);
-        var stores = CreateStores(_seed.Stores, medicines);
-        var owners = CreateOwnersWithPets(_seed.Owners);
-
-        db.AddRange(vets);
-        db.AddRange(labs);
-        db.AddRange(labTests);
-        db.AddRange(medicines);
-        db.AddRange(stores);
+        db.AddRange(_vets.Select(v => v.Vet));
+        db.AddRange(_stores);
         db.AddRange(owners);
 
-        CreateVetAppointments(owners, vets);
-        CreateLabAppointments(owners, labs, labTests);
-        CreateOrders(owners, stores);
-        BuildWalletLedgers(owners);
+        foreach (var patient in _patients)
+        {
+            LiveThrough(patient);
+        }
 
-        CreateUsers(owners, vets, labs, stores, demoPasswordHash, roleIds);
+        KeepStaffBusy();
+        SettleWallets(owners);
+        await CreateAccountsAsync(owners);
 
         // One SaveChanges = one database transaction: either all demo data is written or none is.
         // (An explicit BeginTransaction isn't allowed with the retrying execution strategy, and isn't needed.)
@@ -91,483 +112,446 @@ public sealed class DemoDataSeeder(
             "Demo data created: {Owners} owners, {Pets} pets, {Vets} vets, {Labs} labs, {Stores} stores, " +
             "{VetAppts} vet appointments, {LabAppts} lab appointments, {Orders} orders. " +
             "Demo accounts use the email shown on each profile and Seed:DemoUserPassword.",
-            owners.Count, owners.Sum(o => o.Pets.Count), vets.Count, labs.Count, stores.Count,
+            owners.Count, owners.Sum(o => o.Pets.Count), _vets.Count, _labs.Count, _stores.Count,
             owners.Sum(o => o.VetAppointments.Count), owners.Sum(o => o.LabAppointments.Count),
             owners.Sum(o => o.MedicineOrders.Count));
     }
 
-    // ------------------------------------------------------------------ providers
+    // ------------------------------------------------------------------ people and places
 
-    private List<Vet> CreateVets(int count) => Enumerable.Range(1, count).Select(i =>
+    private Vet CreateVet(DemoVet demo, int number)
     {
-        var name = $"Dr. {PersonName(out _)}";
         var vet = new Vet
         {
-            VetName = name,
-            Specialization = _f.PickRandom(VetSpecializations),
-            ClinicLocation = $"{_f.PickRandom(LahoreLocalities)}, Lahore",
-            Fee = _f.Random.Int(15, 60) * 100m, // PKR 1,500 - 6,000
-            ContactNumber = Phone(),
-            Email = $"vet{i}@demo.olavet.local",
-            YearsOfExperience = _f.Random.Int(2, 25),
-            LicenseNumber = $"PVMC-{_f.Random.Int(10000, 99999)}",
+            VetName = demo.Name, Specialization = demo.Specialization, ClinicLocation = demo.Clinic, Fee = demo.Fee,
+            ContactNumber = $"+92 42 0000 0{100 + number}", Email = $"vet{number}@demo.olavet.local",
+            YearsOfExperience = demo.Years, LicenseNumber = $"PVMC-DEMO-{number:000}",
         };
-
-        vet.EducationQualifications.Add(new EducationQualification
+        foreach (var (degree, institute, yearsAgo) in demo.Degrees)
         {
-            QualificationName = _f.PickRandom(VetEducationQualifications),
-            Institute = _f.PickRandom(VetEducationInstitutes),
-            YearOfDegree = _now.Year - vet.YearsOfExperience!.Value,
-        });
-
-        foreach (var service in _f.PickRandom(VetServices, 3))
-        {
-            vet.Services.Add(new Service { ServiceType = service, ServiceFee = vet.Fee });
+            vet.EducationQualifications.Add(new EducationQualification
+            {
+                QualificationName = degree, Institute = institute, YearOfDegree = Today.Year - yearsAgo,
+            });
         }
 
-        // Monday to Friday, 09:00-17:00, 30-minute slots; some vets also work Saturday mornings.
-        foreach (var day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday })
+        foreach (var (name, description, fee) in demo.Services)
         {
-            vet.Availabilities.Add(new VetAvailability { DayOfWeek = day, StartTime = new(9, 0), EndTime = new(17, 0) });
+            vet.Services.Add(new Service { ServiceType = name, ServiceDescription = description, ServiceFee = fee });
         }
 
-        if (_f.Random.Bool())
+        foreach (var hours in demo.Hours)
+        foreach (var day in hours.Days)
         {
-            vet.Availabilities.Add(new VetAvailability { DayOfWeek = DayOfWeek.Saturday, StartTime = new(9, 0), EndTime = new(13, 0) });
+            vet.Availabilities.Add(new VetAvailability
+            {
+                DayOfWeek = day, StartTime = new TimeOnly(hours.From, 0), EndTime = new TimeOnly(hours.To, 0),
+                SlotDurationMinutes = demo.SlotMinutes,
+            });
         }
 
         return vet;
-    }).ToList();
+    }
 
-    private List<Lab> CreateLabs(int count) => _f.PickRandom(LahoreLocalities, count).Select(locality => new Lab // one per locality, so names differ
+    private Lab CreateLab(DemoLab demo, int number)
     {
-        LabName = $"{locality} Veterinary Diagnostics",
-        LabAddress = $"{_f.Random.Int(1, 200)} {_f.PickRandom(StreetNames)}, Lahore",
-        WaitTime = _f.Random.Int(1, 48),
-        Experience = _f.Random.Int(1, 20),
-        ContactNumber = Phone(),
-        Discount = _f.PickRandom(0m, 5m, 10m, 15m),
-        Specialization = _f.PickRandom(LabSpecializations),
-    }).ToList();
+        var lab = new Lab
+        {
+            LabName = demo.Name, LabAddress = demo.Address, Specialization = demo.Specialization, Discount = demo.Discount,
+            WaitTime = demo.WaitHours, Experience = demo.Years, ContactNumber = $"+92 42 0000 0{200 + number}",
+        };
+        db.Labs.Add(lab);
+        db.LabTestSettings.AddRange(demo.NotOffered.Select(t => new LabTestSetting { Lab = lab, LabTest = _tests[t], IsOffered = false }));
+        db.LabTestSettings.AddRange(demo.Prices.Select(p => new LabTestSetting { Lab = lab, LabTest = _tests[p.Test], Fee = p.Fee }));
+        return lab;
+    }
 
-    private static List<LabTest> CreateLabTests() =>
-    [
-        new() { LabTestName = "Complete Blood Count", LabTestType = "Haematology", TestFee = 2500, TurnaroundTimeHours = 24 },
-        new() { LabTestName = "Liver Function Test", LabTestType = "Biochemistry", TestFee = 3500, TurnaroundTimeHours = 24 },
-        new() { LabTestName = "Kidney Function Test", LabTestType = "Biochemistry", TestFee = 3500, TurnaroundTimeHours = 24 },
-        new() { LabTestName = "Urinalysis", LabTestType = "Pathology", TestFee = 1500, TurnaroundTimeHours = 12 },
-        new() { LabTestName = "Faecal Examination", LabTestType = "Parasitology", TestFee = 1200, TurnaroundTimeHours = 12 },
-        new() { LabTestName = "Skin Scraping", LabTestType = "Dermatology", TestFee = 1800, TurnaroundTimeHours = 48 },
-        new() { LabTestName = "Thoracic X-Ray", LabTestType = "Radiology", TestFee = 5000, TurnaroundTimeHours = 4 },
-        new() { LabTestName = "Abdominal Ultrasound", LabTestType = "Radiology", TestFee = 6000, TurnaroundTimeHours = 4 },
-        new() { LabTestName = "Thyroid Panel (T4)", LabTestType = "Endocrinology", TestFee = 4500, TurnaroundTimeHours = 72 },
-        new() { LabTestName = "Bacterial Culture & Sensitivity", LabTestType = "Microbiology", TestFee = 5500, TurnaroundTimeHours = 72 },
-    ];
-
-    private List<Medicine> CreateMedicines(List<int> medicineTypeIds) => MedicineNames.Select(name => new Medicine
-    {
-        MedicineName = name,
-        MG = _f.PickRandom(5, 10, 25, 50, 100, 250, 500),
-        Price = _f.Random.Int(3, 60) * 50m, // PKR 150 - 3,000
-        MedicineTypeId = _f.PickRandom(medicineTypeIds),
-        Manufacturer = _f.PickRandom(Manufacturers),
-        RequiresPrescription = _f.Random.Bool(0.6f),
-    }).ToList();
-
-    private List<Store> CreateStores(int count, List<Medicine> medicines) => _f.PickRandom(LahoreLocalities, count).Select(locality =>
+    private Store CreateStore(DemoStore demo, int number)
     {
         var store = new Store
         {
-            StoreName = $"{locality} Pet Pharmacy",
-            StoreAddress = $"{_f.Random.Int(1, 200)} {_f.PickRandom(StreetNames)}, Lahore",
-            Since = DateOnly.FromDateTime(_now.AddYears(-_f.Random.Int(1, 15))),
-            OpeningTime = new TimeOnly(_f.PickRandom(8, 9, 10), 0),
-            ClosingTime = new TimeOnly(_f.PickRandom(20, 21, 22), 0),
-            ContactNumber = Phone(),
+            StoreName = demo.Name, StoreAddress = demo.Address, Since = Today.AddYears(-demo.YearsOpen).AddDays(-_random.Next(300)),
+            OpeningTime = new TimeOnly(demo.Opens, 0), ClosingTime = new TimeOnly(demo.Closes, 0),
+            ContactNumber = $"+92 42 0000 0{300 + number}",
         };
 
-        foreach (var medicine in _f.PickRandom(medicines, medicines.Count * 2 / 3))
+        // Most of the catalogue, with a few shelves nearly empty and now and then a price of its own.
+        foreach (var medicine in _medicines.Values.Where(_ => Chance(0.85)))
         {
             store.Inventories.Add(new Inventory
             {
                 Medicine = medicine,
-                Quantity = _f.Random.Int(0, 200),
-                LastRestocked = _now.AddDays(-_f.Random.Int(1, 60)),
+                Quantity = Chance(0.15) ? _random.Next(0, 6) : _random.Next(12, 90),
+                LastRestocked = _now.AddDays(-_random.Next(2, 45)),
+                Price = Chance(0.12) ? Math.Round(medicine.Price * 0.095m) * 10 : null, // about 5% less, in tens
             });
         }
 
         return store;
-    }).ToList();
+    }
 
-    // ------------------------------------------------------------------ owners
-
-    private List<PetOwner> CreateOwnersWithPets(int count) => Enumerable.Range(1, count).Select(i =>
+    private PetOwner CreateHousehold(DemoHousehold demo, int number)
     {
+        var joined = AtLocal(Today.AddDays(-_random.Next(330, 700)), _random.Next(9, 22), _random.Next(60));
         var owner = new PetOwner
         {
-            OwnerName = PersonName(out var gender),
-            Gender = gender,
-            Email = $"owner{i}@demo.olavet.local",
-            ContactNumber = Phone(),
-            HomeAddress = $"House {_f.Random.Int(1, 500)}, {_f.PickRandom(StreetNames)}, {_f.PickRandom(LahoreLocalities)}, Lahore",
-            DateOfBirth = DateOnly.FromDateTime(_now.AddYears(-_f.Random.Int(19, 70)).AddDays(-_f.Random.Int(0, 364))),
-            CreatedDate = _now.AddDays(-_f.Random.Int(200, 720)),
+            OwnerName = demo.Owner, Gender = demo.Gender, Email = $"owner{number}@demo.olavet.local",
+            ContactNumber = $"+92 300 0000{100 + number}", HomeAddress = demo.Address,
+            DateOfBirth = Today.AddYears(-demo.Age).AddDays(-_random.Next(10, 350)), CreatedDate = joined, RegistrationDate = joined,
         };
-        owner.RegistrationDate = owner.CreatedDate;
 
-        for (var p = 0; p < _f.Random.WeightedRandom([1, 2, 3], [0.55f, 0.3f, 0.15f]); p++)
+        foreach (var pet in demo.Pets)
         {
-            var species = _f.PickRandom(Species);
-            owner.Pets.Add(new Pet
+            var born = Today.AddDays(-(int)(pet.Age * 365.25));
+            var registered = Later(joined, AtLocal(born.AddDays(60), 12)); // a young pet joined after its owner did
+            var entity = new Pet
             {
-                Name = _f.Name.FirstName(),
-                Species = species,
-                Breed = species switch
-                {
-                    "Dog" => _f.PickRandom(DogBreeds),
-                    "Cat" => _f.PickRandom(CatBreeds),
-                    "Bird" => _f.PickRandom(BirdTypes),
-                    _ => null,
-                },
-                Gender = _f.PickRandom("Male", "Female"),
-                Color = _f.PickRandom(PetColors),
-                PetWeight = species switch
-                {
-                    "Dog" => Math.Round(_f.Random.Decimal(4, 40), 1),
-                    "Cat" => Math.Round(_f.Random.Decimal(2, 7), 1),
-                    "Bird" => Math.Round(_f.Random.Decimal(0.05m, 1.5m), 2),
-                    _ => Math.Round(_f.Random.Decimal(1, 4), 1),
-                },
-                DateOfBirth = DateOnly.FromDateTime(_now.AddDays(-_f.Random.Int(60, 365 * 14))),
-                RegistrationDate = owner.CreatedDate,
-                CreatedDate = owner.CreatedDate,
-            });
+                Name = pet.Name, Species = pet.Species, Breed = pet.Breed, Gender = pet.Gender, Color = pet.Color, PetWeight = pet.Weight,
+                DateOfBirth = born, CreatedDate = registered, RegistrationDate = registered,
+            };
+            owner.Pets.Add(entity);
+            _patients.Add(new Patient(pet, entity, owner));
         }
 
         return owner;
-    }).ToList();
+    }
 
-    // ------------------------------------------------------------------ vet appointments
+    // ------------------------------------------------------------------ a pet's story
 
-    private void CreateVetAppointments(List<PetOwner> owners, List<Vet> vets)
+    /// <summary>Two or three visits over the past ten months, what followed from each, and for some the next one.</summary>
+    private void LiveThrough(Patient patient)
     {
-        var booked = new HashSet<(Vet, DateTime)>();
-
-        foreach (var owner in owners)
-        foreach (var pet in owner.Pets)
-        foreach (var _ in Enumerable.Range(0, _f.Random.Int(1, 4)))
+        if (Chance(0.2))
         {
-            var vet = _f.PickRandom(vets);
-            if (NextFreeSlot(vet, booked) is not { } when)
+            patient.Pet.MedicalRecords.Add(new MedicalRecord // kept by the owner: no vet wrote it
             {
-                continue;
-            }
-
-            var isPast = when < _now;
-            var status = isPast
-                ? _f.Random.WeightedRandom(
-                    [AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.NoShow, AppointmentStatus.Rejected],
-                    [0.8f, 0.1f, 0.05f, 0.05f])
-                : _f.Random.WeightedRandom([AppointmentStatus.Pending, AppointmentStatus.Confirmed], [0.4f, 0.6f]);
-
-            if (status.IsActive())
-            {
-                booked.Add((vet, when));
-            }
-
-            var appointment = new VetAppointment
-            {
-                Pet = pet,
-                PetOwner = owner,
-                Vet = vet,
-                AppointmentType = _f.Random.WeightedRandom([AppointmentType.Clinic, AppointmentType.Video], [0.75f, 0.25f]),
-                Status = status,
-                AppointmentDateTime = when,
-                Reason = _f.PickRandom(AppointmentReasons),
-                CreatedDate = when.AddDays(-_f.Random.Int(1, 14)),
-                CompletedDate = status == AppointmentStatus.Completed ? when.AddMinutes(30) : null,
-            };
-            owner.VetAppointments.Add(appointment);
-
-            if (status != AppointmentStatus.Completed)
-            {
-                continue;
-            }
-
-            appointment.VetPayment = new VetPayment
-            {
-                PetOwner = owner,
-                Vet = vet,
-                Amount = vet.Fee,
-                PaymentMethod = PaymentMethod.Wallet,
-                PaymentDateTime = when.AddMinutes(30),
-                TransactionId = TransactionId(),
-            };
-
-            pet.MedicalRecords.Add(new MedicalRecord
-            {
-                PetOwner = owner,
-                Vet = vet,
-                RecordType = _f.Random.WeightedRandom(
-                    [MedicalRecordType.Report, MedicalRecordType.Prescription, MedicalRecordType.Vaccination, MedicalRecordType.Invoice],
-                    [0.4f, 0.35f, 0.2f, 0.05f]),
-                RecordDate = when.AddMinutes(30),
-                Diagnosis = _f.PickRandom(Diagnoses),
-                TreatmentDescription = _f.PickRandom(Treatments),
+                PetOwner = patient.Owner, RecordType = MedicalRecordType.Vaccination, RecordDate = patient.Pet.CreatedDate.AddHours(1),
+                Diagnosis = "Vaccination card from our previous clinic", TreatmentDescription = "First vaccinations and boosters, all complete.",
             });
-
-            if (_f.Random.Bool(0.6f))
-            {
-                appointment.VetReview = new VetReview
-                {
-                    PetOwner = owner,
-                    Vet = vet,
-                    Rating = Rating(),
-                    Comments = _f.PickRandom(ReviewComments),
-                    ReviewDateTime = when.AddDays(_f.Random.Int(0, 3)).AddHours(2),
-                };
-            }
         }
-    }
 
-    /// <summary>A random 30-minute slot within the vet's working hours, 120 days back to 30 days ahead.</summary>
-    private DateTime? NextFreeSlot(Vet vet, HashSet<(Vet, DateTime)> booked)
-    {
-        for (var attempt = 0; attempt < 20; attempt++)
+        var stories = Shuffle(DemoCare.Visits.Where(v => Fits(v, patient) && VetsFor(v).Count > 0)).ToList();
+        foreach (var daysAgo in new[] { _random.Next(200, 300), _random.Next(90, 170), _random.Next(3, 70) })
         {
-            var day = _now.Date.AddDays(_f.Random.Int(-120, 30));
-            var availability = vet.Availabilities.FirstOrDefault(a => a.DayOfWeek == day.DayOfWeek);
-            if (availability is null)
+            if (stories.FirstOrDefault(s => AgeFits(s, patient, daysAgo)) is { } story && (daysAgo < 200 || Chance(0.6)))
             {
-                continue;
-            }
-
-            var slots = (int)((availability.EndTime - availability.StartTime).TotalMinutes / availability.SlotDurationMinutes);
-            var slot = DateTime.SpecifyKind(
-                day + availability.StartTime.ToTimeSpan() + TimeSpan.FromMinutes(_f.Random.Int(0, slots - 1) * availability.SlotDurationMinutes),
-                DateTimeKind.Utc);
-
-            if (!booked.Contains((vet, slot)))
-            {
-                return slot;
+                Visit(patient, story, Today.AddDays(-daysAgo));
+                stories.RemoveAll(s => s == story || WasSeenFor(patient, s));
             }
         }
 
-        return null;
-    }
-
-    // ------------------------------------------------------------------ lab appointments
-
-    private void CreateLabAppointments(List<PetOwner> owners, List<Lab> labs, List<LabTest> tests)
-    {
-        foreach (var owner in _f.PickRandom(owners, owners.Count / 2))
+        if (stories.FirstOrDefault(s => AgeFits(s, patient, 0)) is { } next && Chance(0.3))
         {
-            var pet = _f.PickRandom(owner.Pets.ToList());
-            var lab = _f.PickRandom(labs);
-            var when = _now.Date.AddDays(_f.Random.Int(-90, 14)).AddHours(_f.Random.Int(9, 16));
-            when = DateTime.SpecifyKind(when, DateTimeKind.Utc);
-            var isPast = when < _now;
-            var status = isPast
-                ? _f.Random.WeightedRandom([AppointmentStatus.Completed, AppointmentStatus.Cancelled], [0.85f, 0.15f])
-                : _f.Random.WeightedRandom([AppointmentStatus.Pending, AppointmentStatus.Confirmed], [0.5f, 0.5f]);
-
-            var appointment = new LabAppointment
-            {
-                Pet = pet,
-                PetOwner = owner,
-                Lab = lab,
-                Status = status,
-                AppointmentDateTime = when,
-                CreatedDate = when.AddDays(-_f.Random.Int(1, 7)),
-                CompletedDate = status == AppointmentStatus.Completed ? when.AddHours(4) : null,
-            };
-
-            foreach (var test in _f.PickRandom(tests, _f.Random.Int(1, 3)))
-            {
-                appointment.LabAppointmentTests.Add(new LabAppointmentTest
-                {
-                    LabTest = test,
-                    Fee = Math.Round(test.TestFee * (1 - lab.Discount / 100m), 2),
-                    TestResult = status == AppointmentStatus.Completed ? "Within normal reference range." : null,
-                    ResultDate = status == AppointmentStatus.Completed ? when.AddHours(test.TurnaroundTimeHours ?? 24) : null,
-                });
-            }
-
-            owner.LabAppointments.Add(appointment);
-
-            if (status != AppointmentStatus.Completed)
-            {
-                continue;
-            }
-
-            appointment.LabPayment = new LabPayment
-            {
-                PetOwner = owner,
-                Lab = lab,
-                Amount = appointment.LabAppointmentTests.Sum(t => t.Fee),
-                PaymentMethod = PaymentMethod.Wallet,
-                PaymentDateTime = when,
-                TransactionId = TransactionId(),
-            };
-
-            if (_f.Random.Bool(0.5f))
-            {
-                appointment.LabReview = new LabReview
-                {
-                    PetOwner = owner,
-                    Lab = lab,
-                    Rating = Rating(),
-                    Comments = _f.PickRandom(ReviewComments),
-                    ReviewDateTime = when.AddDays(1),
-                };
-            }
+            Visit(patient, next, Today.AddDays(_random.Next(1, 16)));
         }
     }
 
-    // ------------------------------------------------------------------ medicine orders
-
-    private void CreateOrders(List<PetOwner> owners, List<Store> stores)
+    /// <summary>Books a visit on the first free day from <paramref name="day"/> on. If it took place, its consequences follow.</summary>
+    private void Visit(Patient patient, DemoVisit story, DateOnly day, VetOnDuty? with = null)
     {
-        foreach (var owner in _f.PickRandom(owners, owners.Count * 3 / 4))
-        foreach (var _ in Enumerable.Range(0, _f.Random.Int(1, 2)))
+        var vet = with ?? Pick(VetsFor(story));
+        if (Book(patient, vet, story.Reason, day, story.ByVideo && Chance(0.8)) is not { Status: AppointmentStatus.Completed } visit)
         {
-            var store = _f.PickRandom(stores);
-            var inStock = store.Inventories.Where(i => i.Quantity > 0).ToList();
-            if (inStock.Count == 0)
+            return;
+        }
+
+        Record(patient, vet, visit, story.Record, story.Finding, story.Advice);
+        if (story.Tests.Length > 0)
+        {
+            Test(patient, story.Tests, ClinicTime.LocalDate(visit.AppointmentDateTime, _zone).AddDays(_random.Next(1, 3)), after: visit.CompletedDate);
+        }
+
+        for (var orderAt = visit.CompletedDate!.Value.AddHours(_random.Next(1, 20)); orderAt < _now; orderAt = orderAt.AddDays(_random.Next(27, 32)))
+        {
+            Order(patient.Owner, story.Medicines, orderAt);
+            if (!story.Monthly)
             {
-                continue;
+                break;
             }
+        }
 
-            var placed = DateTime.SpecifyKind(_now.AddDays(-_f.Random.Int(0, 90)).AddHours(-_f.Random.Int(0, 12)), DateTimeKind.Utc);
-            var ageDays = (_now - placed).TotalDays;
-            var status = ageDays > 7
-                ? _f.Random.WeightedRandom([OrderStatus.Delivered, OrderStatus.Cancelled], [0.9f, 0.1f])
-                : _f.PickRandom(OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Dispatched, OrderStatus.Delivered);
+        if (story.Again is not { } again)
+        {
+            return;
+        }
 
-            var order = new MedicineOrder
-            {
-                PetOwner = owner,
-                Store = store,
-                Status = status,
-                OrderDateTime = placed,
-                DeliveryAddress = owner.HomeAddress,
-                DeliveredDate = status == OrderStatus.Delivered ? placed.AddDays(_f.Random.Int(1, 3)) : null,
-            };
-
-            foreach (var line in _f.PickRandom(inStock, Math.Min(inStock.Count, _f.Random.Int(1, 3))))
-            {
-                var quantity = Math.Min(line.Quantity, _f.Random.Int(1, 3));
-                order.MedicineOrderDetails.Add(new MedicineOrderDetail
-                {
-                    Medicine = line.Medicine,
-                    Quantity = quantity,
-                    UnitPrice = line.Medicine.Price, // price snapshot at order time
-                });
-
-                if (status != OrderStatus.Cancelled)
-                {
-                    line.Quantity -= quantity; // stock leaves the shelf once the order is accepted
-                }
-            }
-
-            order.TotalAmount = order.MedicineOrderDetails.Sum(d => d.Subtotal);
-            owner.MedicineOrders.Add(order);
-
-            if (status == OrderStatus.Delivered)
-            {
-                order.StorePayment = new StorePayment
-                {
-                    PetOwner = owner,
-                    Store = store,
-                    Amount = order.TotalAmount,
-                    PaymentMethod = PaymentMethod.Wallet,
-                    PaymentDateTime = placed,
-                    TransactionId = TransactionId(),
-                };
-
-                if (_f.Random.Bool(0.4f))
-                {
-                    order.StoreReview = new StoreReview
-                    {
-                        PetOwner = owner,
-                        Store = store,
-                        Rating = Rating(),
-                        Comments = _f.PickRandom(ReviewComments),
-                        ReviewDateTime = order.DeliveredDate!.Value.AddHours(5),
-                    };
-                }
-            }
+        var back = ClinicTime.LocalDate(visit.AppointmentDateTime, _zone).AddDays(again.DaysLater);
+        if (back <= Today.AddDays(30) && Book(patient, vet, again.Reason, back, byVideo: false, after: visit.CompletedDate) is { Status: AppointmentStatus.Completed } second)
+        {
+            Record(patient, vet, second, MedicalRecordType.Report, again.Finding, again.Advice);
         }
     }
 
-    // ------------------------------------------------------------------ wallet
-
-    /// <summary>
-    /// Replays each owner's payments in time order, topping the wallet up whenever a payment would make it
-    /// negative, then sets <see cref="PetOwner.Wallet"/> to the final running total.
-    /// </summary>
-    private void BuildWalletLedgers(List<PetOwner> owners)
+    private VetAppointment? Book(Patient patient, VetOnDuty vet, string reason, DateOnly day, bool byVideo, DateTime? after = null)
     {
+        if (FreeSlot(vet, day) is not { } at)
+        {
+            return null;
+        }
+
+        vet.Booked.Add(at);
+        var (booked, status, closed) = Outcome(at, takes: TimeSpan.FromMinutes(vet.Demo.SlotMinutes), after);
+        var appointment = new VetAppointment
+        {
+            Pet = patient.Pet, PetOwner = patient.Owner, Vet = vet.Vet, AppointmentDateTime = at, Reason = reason, Status = status,
+            AppointmentType = byVideo ? AppointmentType.Video : AppointmentType.Clinic, CreatedDate = booked,
+            CompletedDate = status == AppointmentStatus.Completed ? closed : null,
+            Notes = status switch
+            {
+                AppointmentStatus.Cancelled => $"Cancelled: {Pick(["We are out of town that day.", "Feeling better, thank you.", "Something came up at work."])}",
+                AppointmentStatus.Rejected => "Rejected: I am away that day. Please pick another time.",
+                _ => null,
+            },
+            VetPayment = new VetPayment
+            {
+                PetOwner = patient.Owner, Vet = vet.Vet, Amount = vet.Vet.Fee, PaymentMethod = PaymentMethod.Wallet,
+                PaymentDateTime = booked, TransactionId = TransactionId("VET"),
+            },
+        };
+        patient.Owner.VetAppointments.Add(appointment);
+        Settle(patient.Owner, appointment.VetPayment, $"Vet appointment: {patient.Pet.Name} with {vet.Vet.VetName}, {Local(at).ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture)}",
+            booked, refundedAt: status.IsRefunded() ? closed : null);
+
+        if (status == AppointmentStatus.Completed && Chance(0.6) && Review(_vetReviews, patient.Pet, closed) is { } review)
+        {
+            appointment.VetReview = new VetReview
+            {
+                PetOwner = patient.Owner, Vet = vet.Vet, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
+            };
+        }
+
+        return appointment;
+    }
+
+    private static void Record(Patient patient, VetOnDuty vet, VetAppointment visit, MedicalRecordType type, string finding, string advice) =>
+        patient.Pet.MedicalRecords.Add(new MedicalRecord
+        {
+            PetOwner = patient.Owner, Vet = vet.Vet, RecordType = type, RecordDate = visit.CompletedDate!.Value,
+            Diagnosis = finding, TreatmentDescription = advice,
+        });
+
+    // ------------------------------------------------------------------ labs
+
+    private void Test(Patient patient, (string Test, string? Result)[] tests, DateOnly day, OpenLab? at = null, string? notes = null, DateTime? after = null)
+    {
+        var able = _labs.Where(l => !tests.Any(t => l.Demo.NotOffered.Contains(t.Test))).ToList();
+        if (able.Count == 0)
+        {
+            return; // a small demo may have no lab that does X-rays
+        }
+
+        var lab = at ?? Pick(able);
+        var when = AtLocal(day, _random.Next(9, 18), Pick([0, 30]));
+        var hours = tests.Max(t => _tests[t.Test].TurnaroundTimeHours ?? 24);
+        var (booked, status, closed) = Outcome(when, takes: TimeSpan.FromHours(hours), after);
+
+        var appointment = new LabAppointment
+        {
+            Pet = patient.Pet, PetOwner = patient.Owner, Lab = lab.Lab, AppointmentDateTime = when, Status = status, Notes = notes,
+            CreatedDate = booked, CompletedDate = status == AppointmentStatus.Completed ? closed : null,
+        };
+        foreach (var (name, result) in tests)
+        {
+            var test = _tests[name];
+            var fee = lab.Demo.Prices.Where(p => p.Test == name).Select(p => (decimal?)p.Fee).FirstOrDefault() ?? test.TestFee;
+
+            // Quick tests may be done while the visit still waits for a slow one.
+            var ready = when.AddHours(test.TurnaroundTimeHours ?? 24);
+            var known = status == AppointmentStatus.Completed || (status == AppointmentStatus.Confirmed && ready < _now);
+            appointment.LabAppointmentTests.Add(new LabAppointmentTest
+            {
+                LabTest = test, Fee = Math.Round(fee * (1 - (lab.Lab.Discount / 100m)), 2),
+                TestResult = known ? result ?? DemoCare.LabTests.Single(t => t.Name == name).Normal : null,
+                ResultDate = known ? ready : null,
+            });
+        }
+
+        appointment.LabPayment = new LabPayment
+        {
+            PetOwner = patient.Owner, Lab = lab.Lab, Amount = appointment.LabAppointmentTests.Sum(t => t.Fee),
+            PaymentMethod = PaymentMethod.Wallet, PaymentDateTime = booked, TransactionId = TransactionId("LAB"),
+        };
+        patient.Owner.LabAppointments.Add(appointment);
+        Settle(patient.Owner, appointment.LabPayment, $"Lab tests for {patient.Pet.Name} at {lab.Lab.LabName} ({tests.Length})", booked,
+            refundedAt: status.IsRefunded() ? closed : null);
+
+        if (status == AppointmentStatus.Completed && Chance(0.5) && Review(_labReviews, patient.Pet, closed) is { } review)
+        {
+            appointment.LabReview = new LabReview
+            {
+                PetOwner = patient.Owner, Lab = lab.Lab, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
+            };
+        }
+    }
+
+    // ------------------------------------------------------------------ medicines
+
+    private void Order(PetOwner owner, string[] medicines, DateTime placed, Store? from = null)
+    {
+        // Whichever pharmacy has most of the list; what it doesn't have, the owner finds elsewhere.
+        List<Inventory> OnShelf(Store s) => s.Inventories.Where(i => i.Quantity > 0 && medicines.Contains(i.Medicine.MedicineName)).ToList();
+        var store = from ?? Shuffle(_stores).MaxBy(s => OnShelf(s).Count)!;
+        var lines = OnShelf(store);
+        if (lines.Count == 0 || placed > _now)
+        {
+            return;
+        }
+
+        var age = _now - placed;
+        var status = age.TotalDays switch
+        {
+            > 4 => Chance(0.94) ? OrderStatus.Delivered : OrderStatus.Cancelled,
+            > 2 => Pick([OrderStatus.Dispatched, OrderStatus.Delivered]),
+            > 1 => Pick([OrderStatus.Confirmed, OrderStatus.Dispatched]),
+            _ => Pick([OrderStatus.Pending, OrderStatus.Pending, OrderStatus.Confirmed]),
+        };
+        var delivered = status == OrderStatus.Delivered ? Earlier(placed.AddHours(_random.Next(16, 60)), _now) : (DateTime?)null;
+
+        var order = new MedicineOrder
+        {
+            PetOwner = owner, Store = store, Status = status, OrderDateTime = placed, DeliveryAddress = owner.HomeAddress, DeliveredDate = delivered,
+        };
+        foreach (var line in lines)
+        {
+            order.MedicineOrderDetails.Add(new MedicineOrderDetail
+            {
+                Medicine = line.Medicine, Quantity = Chance(0.75) ? 1 : 2, UnitPrice = line.SellingPrice,
+            });
+        }
+
+        order.TotalAmount = order.MedicineOrderDetails.Sum(d => d.Subtotal);
+        order.StorePayment = new StorePayment
+        {
+            PetOwner = owner, Store = store, Amount = order.TotalAmount, PaymentMethod = PaymentMethod.Wallet,
+            PaymentDateTime = placed, TransactionId = TransactionId("ORD"),
+        };
+        owner.MedicineOrders.Add(order);
+        Settle(owner, order.StorePayment, $"Medicine order at {store.StoreName}", placed,
+            refundedAt: status == OrderStatus.Cancelled ? placed.AddHours(3) : null);
+
+        if (delivered is { } received && Chance(0.4) && Review(_storeReviews, owner.Pets.First(), received) is { } review)
+        {
+            order.StoreReview = new StoreReview
+            {
+                PetOwner = owner, Store = store, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
+            };
+        }
+    }
+
+    // ------------------------------------------------------------------ today
+
+    /// <summary>Whoever signs in as staff finds something to do: visits today, requests to answer and orders to pack.</summary>
+    private void KeepStaffBusy()
+    {
+        foreach (var vet in _vets.Take(4))
+        foreach (var daysAhead in new[] { -1, 0, 0, 0, 1, 2, 3, 5 })
+        {
+            // Someone without a visit coming up, for something they haven't been seen for: as far as possible.
+            var (patient, story) = Shuffle(_patients)
+                .SelectMany(p => DemoCare.Visits.Where(v => vet.Demo.Fields.Contains(v.Field) && Fits(v, p) && AgeFits(v, p, 0)).Select(v => (Patient: p, Story: v)))
+                .MinBy(v => (WasSeenFor(v.Patient, v.Story) ? 2 : 0) +
+                    (v.Patient.Owner.VetAppointments.Any(a => a.Pet == v.Patient.Pet && a.Status.IsActive()) ? 1 : 0));
+            Visit(patient, story, Today.AddDays(daysAhead), vet);
+        }
+
+        // Two requests each, at least, that nobody has answered yet.
+        foreach (var vet in _vets.Take(4))
+        {
+            var ahead = _patients.Select(p => p.Owner).Distinct().SelectMany(o => o.VetAppointments).Where(a => a.Vet == vet.Vet && a.AppointmentDateTime > _now.AddDays(1));
+            foreach (var visit in ahead.OrderByDescending(a => a.Status == AppointmentStatus.Pending).ThenByDescending(a => a.CreatedDate).Take(2))
+            {
+                visit.Status = AppointmentStatus.Pending;
+            }
+        }
+
+        (string[] Tests, string Note)[] routine =
+        [
+            (["Complete blood count"], "Before an operation. No food since midnight."), (["Faecal examination"], "Sample from this morning."),
+            (["Urinalysis"], "Sample in the fridge since 8:00."), (["Kidney function", "Complete blood count"], "Yearly check for an older pet."),
+        ];
+        foreach (var lab in _labs)
+        foreach (var (daysAhead, i) in new[] { -1, 0, 0, 1, 2, 4 }.Select((d, i) => (d, i)))
+        {
+            var (tests, note) = routine[i % routine.Length];
+            var patient = Shuffle(_patients.Where(p => p.Demo.Species is "Dog" or "Cat")).MinBy(p => p.Owner.LabAppointments.Count(a => a.Status.IsActive()))!;
+            Test(patient, tests.Select(t => (t, (string?)null)).ToArray(), Today.AddDays(daysAhead), lab, note);
+        }
+
+        (string Species, string[] Items)[] baskets =
+        [
+            ("Dog", ["Flea and tick spot-on, dogs", "Fenbendazole"]), ("Cat", ["Flea and tick spot-on, cats"]),
+            ("Dog", ["Omega-3 fish oil", "Glucosamine and chondroitin"]), ("Bird", ["Bird multivitamin drops"]), ("Dog", ["Chlorhexidine shampoo", "Cetirizine"]),
+        ];
+        foreach (var store in _stores)
+        foreach (var (species, items) in baskets)
+        {
+            var patient = Shuffle(_patients.Where(p => p.Demo.Species == species)).MinBy(p => p.Owner.MedicineOrders.Count(o => o.DeliveredDate is null))!;
+            Order(patient.Owner, items, _now.AddHours(-_random.Next(1, 47)), store); // under two days old: none delivered yet
+        }
+    }
+
+    // ------------------------------------------------------------------ wallets
+
+    private void Settle(PetOwner owner, IWalletPayment payment, string reference, DateTime paidAt, DateTime? refundedAt)
+    {
+        _wallets.Add(new WalletEvent(paidAt, owner, reference, payment, IsRefund: false));
+        if (refundedAt is { } at)
+        {
+            _wallets.Add(new WalletEvent(at, owner, $"Refund: {char.ToLowerInvariant(reference[0])}{reference[1..]}", payment, IsRefund: true));
+        }
+    }
+
+    /// <summary>Replays each owner's payments and refunds in the order they happened, topping up whenever the balance would run out.</summary>
+    private void SettleWallets(List<PetOwner> owners)
+    {
+        const string byTransfer = "Top-up by bank transfer";
+        var byOwner = _wallets.ToLookup(e => e.Owner);
+
         foreach (var owner in owners)
         {
-            var payments = owner.VetAppointments.Where(a => a.VetPayment != null)
-                .Select(a => (When: a.VetPayment!.PaymentDateTime, a.VetPayment.Amount, Reference: $"Vet appointment on {a.AppointmentDateTime:yyyy-MM-dd}"))
-                .Concat(owner.LabAppointments.Where(a => a.LabPayment != null)
-                    .Select(a => (When: a.LabPayment!.PaymentDateTime, a.LabPayment.Amount, Reference: $"Lab tests at {a.Lab.LabName}")))
-                .Concat(owner.MedicineOrders.Where(o => o.StorePayment != null)
-                    .Select(o => (When: o.StorePayment!.PaymentDateTime, o.StorePayment.Amount, Reference: $"Medicine order from {o.Store.StoreName}")))
-                .OrderBy(p => p.When)
-                .ToList();
+            var events = byOwner[owner].OrderBy(e => e.At).ToList();
+            owner.TopUp(_random.Next(2, 6) * 5000, byTransfer, Earlier(owner.CreatedDate.AddHours(1), events.FirstOrDefault()?.At.AddMinutes(-30) ?? _now));
 
-            var balance = 0m;
-            void TopUp(DateTime when, decimal amount)
+            foreach (var e in events)
             {
-                balance += amount;
-                owner.WalletTransactions.Add(new WalletTransaction
+                if (e.IsRefund)
                 {
-                    Type = WalletTransactionType.TopUp, Amount = amount, BalanceAfter = balance,
-                    Reference = "Wallet top-up", CreatedAt = when,
-                });
-            }
-
-            TopUp(owner.CreatedDate, _f.Random.Int(10, 40) * 1000m);
-
-            foreach (var payment in payments)
-            {
-                if (balance < payment.Amount)
-                {
-                    TopUp(payment.When.AddMinutes(-5), Math.Ceiling((payment.Amount - balance) / 1000m) * 1000m + 5000m);
+                    owner.Refund(e.Payment, e.Reference, e.At);
+                    continue;
                 }
 
-                balance -= payment.Amount;
-                owner.WalletTransactions.Add(new WalletTransaction
+                if (!owner.CanAfford(e.Payment.Amount))
                 {
-                    Type = WalletTransactionType.Payment, Amount = -payment.Amount, BalanceAfter = balance,
-                    Reference = payment.Reference, CreatedAt = payment.When,
-                });
+                    var missing = e.Payment.Amount - owner.Wallet;
+                    owner.TopUp((Math.Ceiling(missing / 5000m) * 5000m) + 5000m, byTransfer, e.At.AddMinutes(-10));
+                }
+
+                owner.Pay(e.Payment.Amount, e.Reference, e.At);
             }
 
-            owner.Wallet = balance;
+            if (owner.Wallet < 6000)
+            {
+                owner.TopUp(10000, byTransfer, Later(events.LastOrDefault()?.At.AddMinutes(1) ?? owner.CreatedDate, _now.AddDays(-_random.Next(1, 4))));
+            }
         }
     }
 
     // ------------------------------------------------------------------ user accounts
 
-    private void CreateUsers(List<PetOwner> owners, List<Vet> vets, List<Lab> labs, List<Store> stores,
-        string passwordHash, Dictionary<string, int> roleIds)
+    private async Task CreateAccountsAsync(List<PetOwner> owners)
     {
-        ApplicationUser User(string email, string fullName, string role)
+        // BCrypt is deliberately slow; hash once and reuse for all demo accounts.
+        var passwordHash = passwordHasher.HashPassword(_seed.DemoUserPassword!);
+        var roleIds = await db.Roles.ToDictionaryAsync(r => r.Name, r => r.RoleId);
+
+        ApplicationUser Account(string email, string fullName, string role)
         {
             var parts = fullName.Replace("Dr. ", "").Split(' ', 2);
             var user = new ApplicationUser
             {
-                Email = email,
-                PasswordHash = passwordHash,
-                FirstName = parts[0],
-                LastName = parts.Length > 1 ? parts[1] : "",
-                EmailConfirmed = true,
-                GdprConsentGiven = true,
-                GdprConsentDate = _now,
+                Email = email, PasswordHash = passwordHash, FirstName = parts[0], LastName = parts.ElementAtOrDefault(1) ?? "",
+                EmailConfirmed = true, GdprConsentGiven = true, GdprConsentDate = _now,
+                LastLoginDate = Chance(0.85) ? _now.AddMinutes(-_random.Next(20, 9000)) : null,
             };
             user.UserRoles.Add(new UserRole { RoleId = roleIds[role] });
             db.Users.Add(user);
@@ -576,37 +560,128 @@ public sealed class DemoDataSeeder(
 
         foreach (var owner in owners)
         {
-            User(owner.Email, owner.OwnerName, RoleNames.PetOwner).PetOwner = owner;
+            Account(owner.Email, owner.OwnerName, RoleNames.PetOwner).PetOwner = owner;
         }
 
-        foreach (var vet in vets)
+        foreach (var (_, vet, _) in _vets)
         {
-            User(vet.Email!, vet.VetName, RoleNames.Vet).Vet = vet;
+            Account(vet.Email!, vet.VetName, RoleNames.Vet).Vet = vet;
         }
 
-        for (var i = 0; i < labs.Count; i++)
+        foreach (var (lab, i) in _labs.Select((l, i) => (l, i + 1)))
         {
-            User($"lab{i + 1}@demo.olavet.local", PersonName(out _), RoleNames.LabTechnician).Lab = labs[i];
+            Account($"lab{i}@demo.olavet.local", lab.Demo.Technician, RoleNames.LabTechnician).Lab = lab.Lab;
         }
 
-        for (var i = 0; i < stores.Count; i++)
+        foreach (var (store, i) in _stores.Select((s, i) => (s, i + 1)))
         {
-            User($"store{i + 1}@demo.olavet.local", PersonName(out _), RoleNames.StoreManager).Store = stores[i];
+            Account($"store{i}@demo.olavet.local", DemoPeople.Stores[i - 1].Manager, RoleNames.StoreManager).Store = store;
         }
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private string PersonName(out string gender)
+    private List<VetOnDuty> VetsFor(DemoVisit story) => _vets.Where(v => v.Demo.Fields.Contains(story.Field)).ToList();
+
+    private static bool Fits(DemoVisit story, Patient patient) =>
+        story.Species == patient.Demo.Species && (story.Gender is null || story.Gender == patient.Demo.Gender);
+
+    /// <summary>The same complaint, or a vaccination while the last one still counts.</summary>
+    private static bool WasSeenFor(Patient patient, DemoVisit story) =>
+        patient.Owner.VetAppointments.Any(a => a.Pet == patient.Pet && a.Reason == story.Reason && !a.Status.IsRefunded())
+        || (story.Record == MedicalRecordType.Vaccination && patient.Pet.MedicalRecords.Any(m => m.RecordType == MedicalRecordType.Vaccination && m.Vet is not null));
+
+    private static bool AgeFits(DemoVisit story, Patient patient, int daysAgo)
     {
-        gender = _f.PickRandom("Male", "Female");
-        var first = gender == "Male" ? _f.PickRandom(PakistaniMaleFirstNames) : _f.PickRandom(PakistaniFemaleFirstNames);
-        return $"{first} {_f.PickRandom(PakistaniLastNames)}";
+        var age = patient.Demo.Age - (daysAgo / 365.25);
+        return age > 0.3 && age >= story.MinAge && age <= story.MaxAge;
     }
 
-    private string Phone() => $"+92-3{_f.Random.Int(0, 4)}{_f.Random.Int(0, 9)}-{_f.Random.Int(1000000, 9999999)}";
+    /// <summary>A free slot on the first day from <paramref name="day"/> on that has one, on the same side of now as the day itself.</summary>
+    private DateTime? FreeSlot(VetOnDuty vet, DateOnly day)
+    {
+        var past = day < Today;
+        for (var d = day; d < day.AddDays(14); d = d.AddDays(1))
+        {
+            var free = ClinicTime.VetSlots(vet.Vet.Availabilities, d, _zone)
+                .Select(s => s.StartUtc)
+                .Where(s => !vet.Booked.Contains(s) && (!past || s < _now))
+                .ToList();
+            if (free.Count > 0)
+            {
+                return Pick(free);
+            }
+        }
 
-    private string TransactionId() => $"TXN-{_f.Random.AlphaNumeric(12).ToUpperInvariant()}";
+        return null;
+    }
 
-    private int Rating() => _f.Random.WeightedRandom([5, 4, 3, 2, 1], [0.45f, 0.3f, 0.15f, 0.06f, 0.04f]);
+    /// <summary>
+    /// When a visit was booked, how it stands now, and when that was decided. One that has just taken place may still
+    /// be waiting for the vet or lab to close it, and a lab's until the results are in.
+    /// </summary>
+    /// <param name="takes">From the start until it can be closed.</param>
+    /// <param name="after">What it follows from: nobody books a check-up before the visit it is for.</param>
+    private (DateTime Booked, AppointmentStatus Status, DateTime Closed) Outcome(DateTime at, TimeSpan takes, DateTime? after)
+    {
+        var booked = Earlier(at, _now).AddMinutes(-_random.Next(180, 7800));
+        booked = Local(booked).Hour < 8 ? booked.AddHours(-9) : booked; // the evening before, not in the middle of the night
+        booked = after is { } earliest ? Later(booked, earliest.AddMinutes(_random.Next(5, 60))) : booked;
+        if (at > _now)
+        {
+            return (booked, at < _now.AddDays(1) || Chance(0.6) ? AppointmentStatus.Confirmed : AppointmentStatus.Pending, at);
+        }
+
+        var over = at + takes;
+        if (over > _now || (at > _now.AddDays(-2) && Chance(0.3)))
+        {
+            return (booked, AppointmentStatus.Confirmed, at);
+        }
+
+        var status = _random.NextDouble() switch
+        {
+            < 0.06 => AppointmentStatus.Cancelled,
+            < 0.09 => AppointmentStatus.Rejected,
+            < 0.12 when takes < TimeSpan.FromHours(2) => AppointmentStatus.NoShow, // a vet's; labs just wait
+            _ => AppointmentStatus.Completed,
+        };
+        return (booked, status, status.IsRefunded() ? booked + ((at - booked) / 2) : over);
+    }
+
+    /// <summary>The next thing someone has to say, or just stars once everything has been said.</summary>
+    private (int Stars, string? Text, DateTime At)? Review(Queue<(int Stars, string Text)> comments, Pet pet, DateTime after)
+    {
+        var at = after.AddHours(_random.Next(2, 40));
+        if (at > _now)
+        {
+            return null;
+        }
+
+        return comments.TryDequeue(out var comment)
+            ? (comment.Stars, comment.Text.Replace("{pet}", pet.Name), at)
+            : (Pick([5, 5, 5, 4, 4, 3]), null, at);
+    }
+
+    private DateTime AtLocal(DateOnly day, int hour, int minute = 0) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), _zone);
+    private DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, _zone);
+    private static DateTime Earlier(DateTime a, DateTime b) => a < b ? a : b;
+    private static DateTime Later(DateTime a, DateTime b) => a > b ? a : b;
+
+    private bool Chance(double probability) => _random.NextDouble() < probability;
+    private T Pick<T>(IReadOnlyList<T> items) => items[_random.Next(items.Count)];
+    private T Pick<T>(T[] items) => items[_random.Next(items.Length)];
+    private IEnumerable<T> Shuffle<T>(IEnumerable<T> items) => items.OrderBy(_ => _random.Next());
+
+    private string TransactionId(string prefix)
+    {
+        var bytes = new byte[16];
+        _random.NextBytes(bytes);
+        return $"{prefix}-{new Guid(bytes):N}";
+    }
+}
+
+internal static class AppointmentStatusExtensions
+{
+    /// <summary>The statuses that send the money back.</summary>
+    public static bool IsRefunded(this AppointmentStatus status) => status is AppointmentStatus.Cancelled or AppointmentStatus.Rejected;
 }

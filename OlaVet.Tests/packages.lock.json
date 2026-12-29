@@ -640,7 +640,6 @@
       "olavet.dataseeder": {
         "type": "Project",
         "dependencies": {
-          "Bogus": "[35.6.5, )",
           "Microsoft.Extensions.Hosting": "[10.0.16, )",
           "OlaVet.Infrastructure": "[1.0.0, )"
         }
@@ -666,12 +665,6 @@
         "requested": "[4.0.3, )",
         "resolved": "4.0.3",
         "contentHash": "W+U9WvmZQgi5cX6FS5GDtDoPzUCV4LkBLkywq/kRZhuDwcbavOzcDAr3LXJFqHUi952Yj3LEYoWW0jbEUQChsA=="
-      },
-      "Bogus": {
-        "type": "CentralTransitive",
-        "requested": "[35.6.5, )",
-        "resolved": "35.6.5",
-        "contentHash": "2FGZn+aAVHjmCgClgmGkTDBVZk0zkLvAKGaxEf5JL6b3i9JbHTE4wnuY4vHCuzlCmJdU6VZjgDfHwmYkQF8VAA=="
       },
       "EFCore.NamingConventions": {
         "type": "CentralTransitive",

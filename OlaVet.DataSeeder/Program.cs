@@ -15,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using OlaVet.Application.Common;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.DataSeeder;
 using OlaVet.Infrastructure;
@@ -40,6 +41,7 @@ builder.Configuration.AddEnvironmentVariables();
 builder.Services.AddOlaVetDbContext(builder.Configuration, isDevelopment: false);
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddOptions<SeedOptions>().Bind(builder.Configuration.GetSection(SeedOptions.SectionName));
+builder.Services.AddOptions<ClinicSettings>().Bind(builder.Configuration.GetSection(ClinicSettings.SectionName));
 builder.Services.AddTransient<AdminSeeder>();
 builder.Services.AddTransient<DemoDataSeeder>();
 

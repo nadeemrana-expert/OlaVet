@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using OlaVet.Application.Common;
 using OlaVet.Infrastructure;
 using OlaVet.Infrastructure.Data;
 using OlaVet.Infrastructure.Security;
@@ -72,7 +73,7 @@ public class PostgresDatabase : IAsyncLifetime
             });
             var hasher = new PasswordHasher();
             await new AdminSeeder(db, hasher, options, NullLogger<AdminSeeder>.Instance).RunAsync();
-            await new DemoDataSeeder(db, hasher, options, NullLogger<DemoDataSeeder>.Instance).RunAsync();
+            await new DemoDataSeeder(db, hasher, options, Options.Create(new ClinicSettings()), NullLogger<DemoDataSeeder>.Instance).RunAsync();
         }
     }
 
