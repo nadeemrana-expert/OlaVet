@@ -112,7 +112,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
                     MedicineId = medicineId,
                     Medicine = line.Medicine,
                     Quantity = quantity,
-                    UnitPrice = line.Medicine.Price, // the price today, kept even if it changes later
+                    UnitPrice = line.SellingPrice, // this store's price today, kept even if it changes later
                 });
             }
         }

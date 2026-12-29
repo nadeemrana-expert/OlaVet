@@ -7,12 +7,14 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ROLE_LABELS } from '../../core/constants/permissions';
 
 @Component({
   selector: 'app-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink],
   host: { '(document:keydown.escape)': 'userMenuOpen.set(false)' },
   template: `
     <header class="app-header">
@@ -44,6 +46,13 @@ import { ROLE_LABELS } from '../../core/constants/permissions';
 
         @if (userMenuOpen()) {
           <div class="dropdown-menu" role="menu">
+            <a
+              routerLink="/account/password"
+              role="menuitem"
+              class="dropdown-item"
+              (click)="userMenuOpen.set(false)"
+              >🔑 Change password</a
+            >
             <button type="button" role="menuitem" class="dropdown-item logout" (click)="logout()">
               🚪 Logout
             </button>

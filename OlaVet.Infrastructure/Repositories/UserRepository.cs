@@ -86,6 +86,18 @@ public class UserRepository : IUserRepository
     public Task<bool> IsVetLinkedAsync(int vetId) =>
         _context.Users.AnyAsync(u => u.VetId == vetId);
 
+    public async Task<IReadOnlyList<ApplicationUser>> GetStaffAsync(CancellationToken cancellationToken = default) =>
+        await Staff().AsNoTracking().OrderBy(u => u.LastName).ThenBy(u => u.FirstName).ThenBy(u => u.UserId).ToListAsync(cancellationToken);
+
+    public Task<ApplicationUser?> GetStaffByIdAsync(int userId, CancellationToken cancellationToken = default) =>
+        Staff().Include(u => u.RefreshTokens).FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
+
+    /// <summary>Accounts linked to a vet, lab or store. Admins and pet owners are linked to none of them.</summary>
+    private IQueryable<ApplicationUser> Staff() => _context.Users
+        .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+        .Include(u => u.Vet).Include(u => u.Lab).Include(u => u.Store)
+        .Where(u => u.VetId != null || u.LabId != null || u.StoreId != null);
+
     private IQueryable<ApplicationUser> WithRolesAndTokens() => _context.Users
         .Include(u => u.UserRoles)
             .ThenInclude(ur => ur.Role)

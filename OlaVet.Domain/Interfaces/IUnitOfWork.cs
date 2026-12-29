@@ -32,6 +32,7 @@ public interface IUnitOfWork : IDisposable
     IUserRepository Users { get; }
     IRoleRepository Roles { get; }
     IRepository<LabTest> LabTests { get; }
+    IRepository<LabTestSetting> LabTestSettings { get; }
     IRepository<WalletTransaction> WalletTransactions { get; }
     IStoredFileRepository Files { get; }
     

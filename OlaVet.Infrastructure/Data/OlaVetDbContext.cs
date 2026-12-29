@@ -70,6 +70,7 @@ public class OlaVetDbContext : DbContext
     /// Lab Tests catalog
     /// </summary>
     public DbSet<LabTest> LabTests => Set<LabTest>();
+    public DbSet<LabTestSetting> LabTestSettings => Set<LabTestSetting>();
 
     /// <summary>
     /// Stores (Pharmacies)

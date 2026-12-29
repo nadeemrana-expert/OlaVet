@@ -8,6 +8,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { passwordRules } from '../../../shared/password-rules';
 import { NotificationService } from '../../../core/services/notification.service';
 
 /**
@@ -39,15 +40,7 @@ export class RegisterComponent {
       lastName: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
       phoneNumber: [''],
-      password: [
-        '',
-        [
-          Validators.required,
-          Validators.minLength(8),
-          Validators.maxLength(72),
-          Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/),
-        ],
-      ],
+      password: ['', passwordRules],
       confirmPassword: ['', [Validators.required]],
       gdprConsent: [false, [Validators.requiredTrue]],
     },

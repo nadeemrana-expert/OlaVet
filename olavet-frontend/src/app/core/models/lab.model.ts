@@ -35,3 +35,22 @@ export interface LabAppointmentListItem {
   petName?: string;
   ownerName?: string;
 }
+
+/** GET /labs/{id}/test-settings: a catalogue test and what the lab decided about it. */
+export interface LabTestSetting {
+  labTestId: number;
+  labTestName: string;
+  labTestType?: string | null;
+  isOffered: boolean;
+  listPrice: number;
+  /** The lab's own fee before its discount; null when it uses the list price. */
+  fee?: number | null;
+  /** What an owner pays, after the lab's discount. */
+  price: number;
+}
+
+/** PUT /labs/{id}/test-settings/{testId} */
+export interface UpdateLabTestSettingRequest {
+  isOffered: boolean;
+  fee: number | null;
+}

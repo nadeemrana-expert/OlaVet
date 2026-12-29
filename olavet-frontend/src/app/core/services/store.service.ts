@@ -3,8 +3,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  InventoryItem,
+  MedicineOption,
   Store,
   StoreWithInventory,
+  UpdateInventoryRequest,
   MedicineOrder,
   CreateOrderRequest,
   PagedResult,
@@ -36,6 +39,21 @@ export class StoreService {
 
   getWithInventory(id: number): Observable<StoreWithInventory> {
     return this.http.get<StoreWithInventory>(`${this.apiUrl}/${id}/inventory`);
+  }
+
+  /** Catalogue medicines the store doesn't stock yet (its manager or an admin). */
+  getMedicinesToAdd(id: number, search = ''): Observable<MedicineOption[]> {
+    const params = search ? new HttpParams().set('search', search) : undefined;
+    return this.http.get<MedicineOption[]>(`${this.apiUrl}/${id}/medicines-to-add`, { params });
+  }
+
+  /** Sets the stock and price of one medicine, adding it if it's new to the store. */
+  updateInventory(
+    id: number,
+    medicineId: number,
+    request: UpdateInventoryRequest,
+  ): Observable<InventoryItem> {
+    return this.http.put<InventoryItem>(`${this.apiUrl}/${id}/inventory/${medicineId}`, request);
   }
 
   getWithRatings(): Observable<Store[]> {

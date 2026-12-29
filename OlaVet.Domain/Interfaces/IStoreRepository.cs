@@ -37,6 +37,9 @@ public interface IStoreRepository : IRepository<Store>
     /// </summary>
     Task<IEnumerable<Store>> GetOpenStoresAsync(TimeOnly localTime);
 
+    /// <summary>Catalogue medicines the store doesn't stock yet, by name; <paramref name="search"/> matches name or maker.</summary>
+    Task<IReadOnlyList<Medicine>> GetMedicinesNotStockedAsync(int storeId, string? search, int count, CancellationToken cancellationToken = default);
+
     /// <summary>The store's inventory rows (with medicine) for the given medicines, tracked for updates.</summary>
     Task<IReadOnlyList<Inventory>> GetInventoryAsync(int storeId, IReadOnlyCollection<int> medicineIds);
 }

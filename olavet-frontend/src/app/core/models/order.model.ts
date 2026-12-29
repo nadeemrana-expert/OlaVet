@@ -28,10 +28,32 @@ export interface InventoryItem {
   medicineId: number;
   medicineName: string;
   mg?: number;
+  /** What an owner pays per unit at this store. */
   price: number;
+  /** The catalogue price, which applies unless the store set its own. */
+  listPrice: number;
   quantity: number;
   requiresPrescription: boolean;
   lastRestocked?: string;
+}
+
+/** PUT /stores/{id}/inventory/{medicineId} (its manager or an admin). */
+export interface UpdateInventoryRequest {
+  quantity: number;
+  /** The quantity shown when editing began (null when adding): the API answers 409 if orders changed it since. */
+  expectedQuantity: number | null;
+  /** The store's own price; null sells at the catalogue price. */
+  price: number | null;
+}
+
+/** A catalogue medicine a store could start stocking. */
+export interface MedicineOption {
+  medicineId: number;
+  medicineName: string;
+  mg?: number | null;
+  manufacturer?: string | null;
+  listPrice: number;
+  requiresPrescription: boolean;
 }
 
 /** An order as listed (no lines). */

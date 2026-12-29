@@ -1,0 +1,129 @@
+<div class="bar">
+  <app-search-box placeholder="Find in your stock…" (searchChange)="filter.set($event)" />
+  <label class="low-only">
+    <input type="checkbox" [checked]="lowOnly()" (change)="lowOnly.set(!lowOnly())" />
+    Low stock only ({{ lowCount() }})
+  </label>
+  <button
+    type="button"
+    class="btn btn-primary"
+    [attr.aria-expanded]="adding()"
+    (click)="adding.set(!adding())"
+  >
+    {{ adding() ? 'Done adding' : '+ Add medicine' }}
+  </button>
+</div>
+
+@if (adding()) {
+  <section class="add" aria-label="Add a medicine">
+    <app-search-box placeholder="Search the catalogue…" (searchChange)="search.set($event)" />
+    <ul>
+      @for (option of options(); track option.medicineId) {
+        <li>
+          <span>
+            <strong>{{ option.medicineName }}</strong>
+            {{ option.mg ? option.mg + ' mg' : '' }}
+            <small>{{ option.manufacturer }}</small>
+          </span>
+          <span>{{ option.listPrice | money }}</span>
+          <button
+            type="button"
+            class="btn-sm"
+            [disabled]="saving() !== null"
+            [attr.aria-label]="'Add ' + option.medicineName"
+            (click)="add(option)"
+          >
+            Add
+          </button>
+        </li>
+      } @empty {
+        <li class="none">
+          {{ search() ? 'Nothing in the catalogue matches.' : 'You stock the whole catalogue.' }}
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<div class="table-card">
+  <table>
+    <thead>
+      <tr>
+        <th>Medicine</th>
+        <th class="num">Catalogue price</th>
+        <th>Your price</th>
+        <th>In stock</th>
+        <th><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.item.medicineId) {
+        <tr>
+          <td>
+            {{ row.item.medicineName }}
+            <small>{{ row.item.mg ? row.item.mg + ' mg' : '' }}</small>
+            @if (row.item.quantity === 0) {
+              <span class="badge badge-danger">Out of stock</span>
+            } @else if (row.item.quantity < lowStock) {
+              <span class="badge badge-warning">Low</span>
+            }
+          </td>
+          <td class="num">{{ row.item.listPrice | money }}</td>
+          <td>
+            <input
+              #price
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="Same"
+              [value]="row.draft.price"
+              [attr.aria-label]="'Your price for ' + row.item.medicineName"
+              (input)="edit(row.item, { price: price.value })"
+            />
+          </td>
+          <td>
+            <input
+              #quantity
+              type="number"
+              inputmode="numeric"
+              min="0"
+              step="1"
+              [value]="row.draft.quantity"
+              [attr.aria-label]="'Stock of ' + row.item.medicineName"
+              (input)="edit(row.item, { quantity: quantity.value })"
+            />
+          </td>
+          <td>
+            @if (row.changed) {
+              <button
+                type="button"
+                class="btn-sm"
+                [disabled]="!!row.problem || saving() !== null"
+                [attr.aria-label]="'Save ' + row.item.medicineName"
+                (click)="save(row.item, row.draft)"
+              >
+                Save
+              </button>
+              @if (row.problem) {
+                <p class="problem" role="alert">{{ row.problem }}</p>
+              }
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="none">
+            {{
+              items().length ? 'Nothing matches.' : 'No medicines yet: add some from the catalogue.'
+            }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<p class="note">
+  Leave “Your price” empty to follow the catalogue. New prices apply to new orders; orders already
+  placed keep theirs.
+</p>

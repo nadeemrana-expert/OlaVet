@@ -139,9 +139,9 @@ public sealed class DemoDataSeeder(
         return vet;
     }).ToList();
 
-    private List<Lab> CreateLabs(int count) => Enumerable.Range(1, count).Select(_ => new Lab
+    private List<Lab> CreateLabs(int count) => _f.PickRandom(LahoreLocalities, count).Select(locality => new Lab // one per locality, so names differ
     {
-        LabName = $"{_f.PickRandom(LahoreLocalities)} Veterinary Diagnostics",
+        LabName = $"{locality} Veterinary Diagnostics",
         LabAddress = $"{_f.Random.Int(1, 200)} {_f.PickRandom(StreetNames)}, Lahore",
         WaitTime = _f.Random.Int(1, 48),
         Experience = _f.Random.Int(1, 20),
@@ -174,11 +174,11 @@ public sealed class DemoDataSeeder(
         RequiresPrescription = _f.Random.Bool(0.6f),
     }).ToList();
 
-    private List<Store> CreateStores(int count, List<Medicine> medicines) => Enumerable.Range(1, count).Select(_ =>
+    private List<Store> CreateStores(int count, List<Medicine> medicines) => _f.PickRandom(LahoreLocalities, count).Select(locality =>
     {
         var store = new Store
         {
-            StoreName = $"{_f.PickRandom(LahoreLocalities)} Pet Pharmacy",
+            StoreName = $"{locality} Pet Pharmacy",
             StoreAddress = $"{_f.Random.Int(1, 200)} {_f.PickRandom(StreetNames)}, Lahore",
             Since = DateOnly.FromDateTime(_now.AddYears(-_f.Random.Int(1, 15))),
             OpeningTime = new TimeOnly(_f.PickRandom(8, 9, 10), 0),

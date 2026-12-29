@@ -116,7 +116,7 @@ public static class RoleDefinitions
 
         [RoleNames.LabTechnician] =
         [
-            Permissions.LabsRead,
+            Permissions.LabsRead, Permissions.LabsUpdate, // which tests their lab offers, and at what fee
             Permissions.PetsRead, // the pets booked at their lab
             Permissions.AppointmentsRead, Permissions.AppointmentsUpdate, // confirm and complete their lab's appointments
             Permissions.ReviewsRead,
@@ -124,7 +124,7 @@ public static class RoleDefinitions
 
         [RoleNames.StoreManager] =
         [
-            Permissions.StoresRead,
+            Permissions.StoresRead, Permissions.StoresUpdate, // their pharmacy's stock and prices
             Permissions.OrdersRead, Permissions.OrdersUpdate,
             Permissions.ReviewsRead,
         ],

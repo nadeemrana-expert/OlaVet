@@ -1,0 +1,68 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+
+  app-search-box {
+    flex: 1 1 220px;
+  }
+}
+.low-only {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+.add {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow);
+
+  ul {
+    list-style: none;
+    margin-top: 0.75rem;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+}
+small {
+  color: #666;
+}
+td input {
+  width: 7rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+.badge {
+  margin-left: 0.35rem;
+}
+.btn-sm:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.problem {
+  color: #c53030;
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+}
+.none,
+.note {
+  color: #666;
+  font-size: 0.85rem;
+}
+.note {
+  margin-top: 0.75rem;
+}

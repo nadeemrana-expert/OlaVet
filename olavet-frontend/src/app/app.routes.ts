@@ -1,7 +1,13 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, ownPageGuard, roleGuard } from './core/guards/auth.guard';
+import {
+  authGuard,
+  guestGuard,
+  ownPageGuard,
+  permissionGuard,
+  roleGuard,
+} from './core/guards/auth.guard';
 import { ShellComponent } from './layout/shell/shell.component';
-import { RoleNames } from './core/constants/permissions';
+import { Permissions, RoleNames } from './core/constants/permissions';
 
 export const routes: Routes = [
   // ── Public / Guest routes ──────────────────────────
@@ -71,6 +77,16 @@ export const routes: Routes = [
         path: 'orders',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager)],
         loadChildren: () => import('./features/orders/orders.routes').then((m) => m.ordersRoutes),
+      },
+      {
+        path: 'staff',
+        canActivate: [permissionGuard(Permissions.AdminUserManagement)],
+        loadChildren: () => import('./features/staff/staff.routes').then((m) => m.staffRoutes),
+      },
+      {
+        path: 'account',
+        loadChildren: () =>
+          import('./features/account/account.routes').then((m) => m.accountRoutes),
       },
       {
         path: 'wallet',

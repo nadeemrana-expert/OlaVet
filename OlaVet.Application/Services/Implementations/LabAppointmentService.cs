@@ -119,6 +119,15 @@ public class LabAppointmentService(
                 ErrorType.Validation);
         }
 
+        var settings = (await unitOfWork.LabTestSettings.FindAsync(s => s.LabId == lab.LabId && testIds.Contains(s.LabTestId), ct))
+            .ToDictionary(s => s.LabTestId);
+        var notOffered = testIds.Where(id => settings.GetValueOrDefault(id) is { IsOffered: false }).ToList();
+        if (notOffered.Count > 0)
+        {
+            return Result<LabAppointmentDto>.Failure(
+                $"{lab.LabName} doesn't offer: {string.Join(", ", notOffered.Select(id => tests[id].LabTestName))}", ErrorType.Validation);
+        }
+
         var appointment = new LabAppointment
         {
             PetId = pet.PetId,
@@ -136,7 +145,7 @@ public class LabAppointmentService(
             {
                 LabTestId = id,
                 LabTest = tests[id],
-                Fee = DiscountedFee(tests[id].TestFee, lab.Discount), // today's price, kept if the list price changes
+                Fee = FeeAt(tests[id], settings.GetValueOrDefault(id), lab.Discount), // today's price, kept if it changes later
             });
         }
 
@@ -309,6 +318,10 @@ public class LabAppointmentService(
         await unitOfWork.SaveChangesAsync(ct);
         return Result.Success();
     }
+
+    /// <summary>What a lab charges for a test: its own fee, or the catalogue's list price, less the lab's discount.</summary>
+    public static decimal FeeAt(LabTest test, LabTestSetting? setting, decimal discountPercent) =>
+        DiscountedFee(setting?.Fee ?? test.TestFee, discountPercent);
 
     /// <summary>The list price less the lab's percentage discount, to the paisa.</summary>
     public static decimal DiscountedFee(decimal listPrice, decimal discountPercent) =>

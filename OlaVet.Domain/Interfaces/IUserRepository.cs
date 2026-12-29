@@ -24,6 +24,13 @@ public interface IUserRepository
 
     /// <summary>Whether a user account is already linked to this vet profile.</summary>
     Task<bool> IsVetLinkedAsync(int vetId);
+
+    /// <summary>Vet, lab technician and store manager accounts, active or not, with role and linked profile.</summary>
+    Task<IReadOnlyList<ApplicationUser>> GetStaffAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>One staff account, active or not, with role, linked profile and refresh tokens; null for anyone else.</summary>
+    Task<ApplicationUser?> GetStaffByIdAsync(int userId, CancellationToken cancellationToken = default);
+
     Task<ApplicationUser> AddAsync(ApplicationUser user);
     void Update(ApplicationUser user);
 }

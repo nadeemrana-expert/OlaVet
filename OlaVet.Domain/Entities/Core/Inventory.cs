@@ -19,6 +19,12 @@ public class Inventory
     
     public int Quantity { get; set; } = 0;
     public DateTime? LastRestocked { get; set; }
+
+    /// <summary>The store's own price; null sells at the catalogue price.</summary>
+    public decimal? Price { get; set; }
+
+    /// <summary>What an owner pays per unit here. Needs <see cref="Medicine"/> loaded.</summary>
+    public decimal SellingPrice => Price ?? Medicine.Price;
     
     // =============================================
     // NAVIGATION PROPERTIES

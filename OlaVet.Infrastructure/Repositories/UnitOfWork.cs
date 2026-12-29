@@ -37,6 +37,7 @@ public class UnitOfWork : IUnitOfWork
     private IUserRepository? _users;
     private IRoleRepository? _roles;
     private IRepository<LabTest>? _labTests;
+    private IRepository<LabTestSetting>? _labTestSettings;
     private IRepository<WalletTransaction>? _walletTransactions;
     private IStoredFileRepository? _files;
     
@@ -94,6 +95,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IRepository<LabTest> LabTests =>
         _labTests ??= new Repository<LabTest>(_context);
+
+    public IRepository<LabTestSetting> LabTestSettings =>
+        _labTestSettings ??= new Repository<LabTestSetting>(_context);
 
     public IRepository<WalletTransaction> WalletTransactions =>
         _walletTransactions ??= new Repository<WalletTransaction>(_context);

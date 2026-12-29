@@ -27,7 +27,8 @@ public sealed class ProviderServiceTests : IDisposable
 
     private VetService Vets(ICurrentUser user) => new(new UnitOfWork(_db), user, Karachi, NullLogger<VetService>.Instance);
     private LabService Labs(ICurrentUser user) => new(new UnitOfWork(_db), user);
-    private StoreService Stores(DateTimeOffset now) => new(new UnitOfWork(_db), Karachi, new FixedClock(now));
+    private StoreService Stores(DateTimeOffset now) =>
+        new(new UnitOfWork(_db), FakeCurrentUser.Admin(), Karachi, new FixedClock(now), NullLogger<StoreService>.Instance);
 
     private Vet AddVet(string name, params int[] ratings)
     {
