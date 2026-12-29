@@ -285,3 +285,37 @@ textarea {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+// On phones a table people edit becomes one card per row, so its fields and Save button are all on screen.
+// Cells name their column with data-label. Read-only tables scroll sideways instead.
+@media (max-width: 640px) {
+  .table-card.stack {
+    thead {
+      display: none;
+    }
+    tr {
+      display: block;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    td {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.25rem 1rem;
+      padding: 0.3rem 0;
+      border: none;
+      text-align: left;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        color: #666;
+        font-size: 0.85rem;
+      }
+      &:empty {
+        display: none;
+      }
+    }
+  }
+}

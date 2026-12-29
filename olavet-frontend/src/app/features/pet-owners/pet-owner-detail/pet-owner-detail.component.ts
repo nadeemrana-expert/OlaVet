@@ -79,7 +79,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                   <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
                   <td>{{ t.reference || t.type }}</td>
                   <td class="num" [class.out]="t.amount < 0" [class.in]="t.amount > 0">
-                    {{ t.amount | money }}
+                    {{ t.amount > 0 ? '+' : '' }}{{ t.amount | money }}
                   </td>
                   <td class="num">{{ t.balanceAfter | money }}</td>
                 </tr>

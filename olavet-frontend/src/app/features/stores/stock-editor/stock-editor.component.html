@@ -15,7 +15,8 @@
 </div>
 
 @if (adding()) {
-  <section class="add" aria-label="Add a medicine">
+  <section class="add" aria-labelledby="add-title">
+    <h3 id="add-title">Add from the catalogue</h3>
     <app-search-box placeholder="Search the catalogue…" (searchChange)="search.set($event)" />
     <ul>
       @for (option of options(); track option.medicineId) {
@@ -45,7 +46,7 @@
   </section>
 }
 
-<div class="table-card">
+<div class="table-card stack">
   <table>
     <thead>
       <tr>
@@ -68,8 +69,8 @@
               <span class="badge badge-warning">Low</span>
             }
           </td>
-          <td class="num">{{ row.item.listPrice | money }}</td>
-          <td>
+          <td class="num" data-label="Catalogue price">{{ row.item.listPrice | money }}</td>
+          <td data-label="Your price">
             <input
               #price
               type="number"
@@ -82,7 +83,7 @@
               (input)="edit(row.item, { price: price.value })"
             />
           </td>
-          <td>
+          <td data-label="In stock">
             <input
               #quantity
               type="number"

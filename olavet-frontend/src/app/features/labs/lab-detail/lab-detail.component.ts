@@ -38,7 +38,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         <a routerLink="/labs" class="back-link">← Back</a>
       }
       <div class="detail-card">
-        <h1>🔬 {{ lab.labName }}</h1>
+        <h1>{{ lab.labName }}</h1>
         <div class="info-row">
           <span>{{ lab.specialization }}</span>
           <span>📍 {{ lab.labAddress }}</span>

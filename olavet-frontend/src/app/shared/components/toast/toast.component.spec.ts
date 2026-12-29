@@ -21,6 +21,17 @@ describe('ToastComponent', () => {
     expect(el.querySelector('.toast')).toBeNull();
   });
 
+  it('replaces the last success but keeps an error on screen', () => {
+    vi.useFakeTimers();
+    const notify = TestBed.inject(NotificationService);
+
+    notify.error('Not saved');
+    notify.success('First saved');
+    notify.success('Second saved');
+
+    expect(notify.toasts().map((t) => t.title)).toEqual(['Not saved', 'Second saved']);
+  });
+
   it('dismisses a toast by itself after its duration', () => {
     vi.useFakeTimers();
     const notify = TestBed.inject(NotificationService);

@@ -14,7 +14,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     @if (loading()) {
       <app-loading-spinner message="Loading tests…" />
     } @else {
-      <div class="table-card">
+      <div class="table-card stack">
         <table>
           <thead>
             <tr>
@@ -22,13 +22,13 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
               <th>Test</th>
               <th class="num">Catalogue fee</th>
               <th>Your fee</th>
-              <th class="num">Owners pay</th>
+              <th class="num">Owners pay{{ discount() ? ' (' + discount() + '% off)' : '' }}</th>
             </tr>
           </thead>
           <tbody>
             @for (test of tests(); track test.labTestId) {
               <tr [class.off]="!test.isOffered">
-                <td>
+                <td data-label="Offered">
                   <input
                     type="checkbox"
                     [checked]="test.isOffered"
@@ -40,8 +40,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                 <td>
                   {{ test.labTestName }} <small>{{ test.labTestType }}</small>
                 </td>
-                <td class="num">{{ test.listPrice | money }}</td>
-                <td>
+                <td class="num" data-label="Catalogue fee">{{ test.listPrice | money }}</td>
+                <td data-label="Your fee">
                   <input
                     #fee
                     type="number"
@@ -55,7 +55,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
                     (change)="saveFee(test, fee)"
                   />
                 </td>
-                <td class="num">{{ test.isOffered ? (test.price | money) : '—' }}</td>
+                <td class="num" data-label="Owners pay">
+                  {{ test.isOffered ? (test.price | money) : '—' }}
+                </td>
               </tr>
             }
           </tbody>
