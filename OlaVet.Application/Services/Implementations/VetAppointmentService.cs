@@ -27,14 +27,22 @@ public class VetAppointmentService(
 
     private TimeZoneInfo Zone => clinic.Value.TimeZoneInfo;
 
-    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, int? vetId = null,
+        bool upcoming = false, CancellationToken ct = default)
     {
-        if (Scope() is not { } scope)
+        // A filter narrows what you may see, never replaces it: a vet can't ask for a colleague's list.
+        if (Scope() is not { } scope || (vetId is not null && scope.VetId is not null && scope.VetId != vetId))
         {
             return Result<PagedResult<VetAppointmentDto>>.Forbidden();
         }
 
-        var paged = await unitOfWork.VetAppointments.GetPagedAsync(scope, page, pageSize, newestFirst: true, ct);
+        var filter = scope with
+        {
+            VetId = scope.VetId ?? vetId,
+            FromUtc = upcoming ? clock.GetUtcNow().UtcDateTime : null,
+            Statuses = upcoming ? Active : null,
+        };
+        var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, page, pageSize, newestFirst: !upcoming, ct);
         return new PagedResult<VetAppointmentDto>(paged.Items.Select(a => a.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
@@ -121,6 +129,11 @@ public class VetAppointmentService(
             return Result<IReadOnlyList<TimeSlotDto>>.NotFound($"Vet with ID {vetId} not found");
         }
 
+        if (!await TakesBookingsAsync(vetId, ct))
+        {
+            return Result<IReadOnlyList<TimeSlotDto>>.Failure(NotTakingBookings(vet), ErrorType.Validation);
+        }
+
         var (fromUtc, toUtc) = ClinicTime.DayRangeUtc(date, Zone);
         var booked = (await unitOfWork.VetAppointments.ListAsync(
                 new VetAppointmentFilter { VetId = vetId, FromUtc = fromUtc, ToUtc = toUtc, Statuses = Active }, ct))
@@ -163,6 +176,11 @@ public class VetAppointmentService(
         if (vet is not { IsActive: true })
         {
             return Result<VetAppointmentDto>.Failure($"Vet with ID {dto.VetId} not found", ErrorType.Validation);
+        }
+
+        if (!await TakesBookingsAsync(vet.VetId, ct))
+        {
+            return Result<VetAppointmentDto>.Failure(NotTakingBookings(vet), ErrorType.Validation);
         }
 
         var at = dto.AppointmentDateTime.UtcDateTime;
@@ -306,6 +324,11 @@ public class VetAppointmentService(
 
         return null;
     }
+
+    private async Task<bool> TakesBookingsAsync(int vetId, CancellationToken ct) =>
+        (await unitOfWork.Vets.GetTakingBookingsAsync([vetId], ct)).Contains(vetId);
+
+    private static string NotTakingBookings(Vet vet) => $"{vet.VetName} is no longer taking bookings. Please choose another vet.";
 
     private bool CanSee(VetAppointment a) => Scope() is { } scope &&
         (scope.PetOwnerId is null || scope.PetOwnerId == a.PetOwnerId) &&

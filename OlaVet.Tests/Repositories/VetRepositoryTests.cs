@@ -85,7 +85,7 @@ public class VetRepositoryTests : RepositoryTestBase
         await Context.SaveChangesAsync();
 
         // Act
-        var result = await _repository.GetBySpecializationAsync("Surgery");
+        var result = await _repository.GetBySpecializationAsync("Surgery", bookableOnly: false);
 
         // Assert
         result.Should().HaveCount(2);
@@ -104,7 +104,7 @@ public class VetRepositoryTests : RepositoryTestBase
         await Context.SaveChangesAsync();
 
         // Act
-        var result = await _repository.SearchAsync("Ahmed");
+        var result = await _repository.SearchAsync("Ahmed", bookableOnly: false);
 
         // Assert
         result.Should().HaveCount(2);

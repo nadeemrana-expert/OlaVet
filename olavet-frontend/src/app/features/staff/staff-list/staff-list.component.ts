@@ -75,6 +75,15 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
                   <span [class]="a.isActive ? 'badge badge-success' : 'badge badge-default'">
                     {{ a.isActive ? 'Active' : 'Deactivated' }}
                   </span>
+                  @if (!a.isActive && a.upcomingVisits) {
+                    <a
+                      class="visits"
+                      routerLink="/appointments"
+                      [queryParams]="{ vetId: a.entityId }"
+                    >
+                      {{ visits(a.upcomingVisits) }} still booked →
+                    </a>
+                  }
                 </td>
                 <td>
                   <button
@@ -110,6 +119,11 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
       .toolbar {
         margin-bottom: 1.25rem;
       }
+      .visits {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.8rem;
+      }
     `,
   ],
 })
@@ -136,10 +150,22 @@ export class StaffListComponent implements OnInit {
 
   protected readonly deactivateMessage = computed(() => {
     const a = this.pending();
-    return a
-      ? `${a.firstName} ${a.lastName} will be signed out and can't sign in until you reactivate the account. Nothing they did is removed.`
-      : '';
+    if (!a) return '';
+    const parts = [
+      `${a.firstName} ${a.lastName} will be signed out and can't sign in until you reactivate the account. Nothing they did is removed.`,
+    ];
+    if (a.role === 'Vet') parts.push('Owners can no longer book them.');
+    if (a.upcomingVisits) {
+      parts.push(
+        `They still have ${this.visits(a.upcomingVisits)} booked and paid for: cancel those to refund the owners. This list will link to them.`,
+      );
+    }
+    return parts.join(' ');
   });
+
+  protected visits(count: number): string {
+    return count === 1 ? '1 visit' : `${count} visits`;
+  }
 
   ngOnInit(): void {
     this.staff.getAll().subscribe({

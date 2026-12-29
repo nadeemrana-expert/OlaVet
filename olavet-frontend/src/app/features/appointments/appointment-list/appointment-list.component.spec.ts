@@ -82,6 +82,22 @@ describe('AppointmentListComponent', () => {
     expect(el.textContent).not.toContain('Loading appointments');
   });
 
+  it("shows only one vet's upcoming visits when asked to", async () => {
+    signIn(['Admin'], ['appointments.read']);
+    const fixture = TestBed.createComponent(AppointmentListComponent);
+    fixture.componentRef.setInput('vetId', '2');
+    await fixture.whenStable();
+    const request = http.expectOne((r) => r.url === '/api/appointments/vet');
+    expect(request.request.params.get('vetId')).toBe('2');
+    expect(request.request.params.get('upcoming')).toBe('true');
+    request.flush(page([vetAppointment]));
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Upcoming visits with Dr. Ayesha Khan',
+    );
+  });
+
   it('loads the lab appointments when the lab tab is chosen', async () => {
     const fixture = TestBed.createComponent(AppointmentListComponent);
     await fixture.whenStable();

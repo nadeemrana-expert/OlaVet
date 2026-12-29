@@ -19,22 +19,26 @@ public interface IVetRepository : IRepository<Vet>
     /// <summary>
     /// Search vets by name or specialization
     /// </summary>
-    Task<IEnumerable<Vet>> SearchAsync(string searchTerm);
+    /// <param name="bookableOnly">Leave out vets who don't take bookings (<see cref="Vet.TakesBookings"/>).</param>
+    Task<IEnumerable<Vet>> SearchAsync(string searchTerm, bool bookableOnly);
     
     /// <summary>
     /// Get vets by specialization
     /// </summary>
-    Task<IEnumerable<Vet>> GetBySpecializationAsync(string specialization);
+    Task<IEnumerable<Vet>> GetBySpecializationAsync(string specialization, bool bookableOnly);
     
     /// <summary>
-    /// Get available vets for a specific date/time
+    /// Vets taking bookings whose schedule covers a local date and time
     /// </summary>
     Task<IEnumerable<Vet>> GetAvailableVetsAsync(DateTime dateTime);
     
     /// <summary>
-    /// Get top rated vets
+    /// The best rated vets who take bookings
     /// </summary>
     Task<IEnumerable<Vet>> GetTopRatedAsync(int count = 10);
+
+    /// <summary>Which of these vets take bookings (<see cref="Vet.TakesBookings"/>).</summary>
+    Task<IReadOnlySet<int>> GetTakingBookingsAsync(IReadOnlyCollection<int> vetIds, CancellationToken cancellationToken = default);
     
     
 }

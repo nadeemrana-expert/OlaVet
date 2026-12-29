@@ -13,6 +13,8 @@ export interface StaffAccount {
   /** False: the account can't sign in. */
   isActive: boolean;
   lastLoginDate?: string | null;
+  /** Vets only: visits still pending or confirmed. Deactivating keeps them. */
+  upcomingVisits: number;
 }
 
 /** POST /auth/create-staff-account */

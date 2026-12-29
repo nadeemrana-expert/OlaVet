@@ -16,6 +16,12 @@ public record StaffAccountDto
     /// <summary>False: the account can't sign in.</summary>
     public bool IsActive { get; init; }
     public DateTime? LastLoginDate { get; init; }
+
+    /// <summary>
+    /// Vets only: visits still pending or confirmed. Deactivating a vet stops new bookings but keeps these, already
+    /// paid for, until someone cancels (and so refunds) them.
+    /// </summary>
+    public int UpcomingVisits { get; init; }
 }
 
 /// <summary>PATCH /staff/{id}</summary>

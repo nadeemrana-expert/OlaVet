@@ -17,6 +17,7 @@ const details = (availability: Availability[]): VetDetails => ({
   fee: 2500,
   contactNumber: '0300-0000000',
   isActive: true,
+  takesBookings: true,
   averageRating: 0,
   reviewCount: 0,
   qualifications: [],

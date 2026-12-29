@@ -54,7 +54,7 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(u => u.Vet)
-            .WithMany()
+            .WithMany(v => v.Accounts)
             .HasForeignKey(u => u.VetId)
             .OnDelete(DeleteBehavior.SetNull);
 

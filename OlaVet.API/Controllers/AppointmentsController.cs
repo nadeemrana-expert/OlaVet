@@ -31,12 +31,16 @@ public class AppointmentsController(
     // VET APPOINTMENTS
     // =============================================
 
-    /// <summary>Your appointments (pet owner or vet) or all of them (admin), newest first.</summary>
+    /// <summary>
+    /// Your appointments (pet owner or vet) or all of them (admin), newest first. <c>vetId</c> narrows to one vet;
+    /// <c>upcoming</c> to pending and confirmed ones from now on, soonest first.
+    /// </summary>
     [HttpGet("vet")]
     [HasPermission(Permissions.AppointmentsRead)]
     [ProducesResponseType<PagedResult<VetAppointmentDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetVetAppointments([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
-        this.ToActionResult(await vetAppointments.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
+    public async Task<IActionResult> GetVetAppointments([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] int? vetId = null, [FromQuery] bool upcoming = false, CancellationToken ct = default) =>
+        this.ToActionResult(await vetAppointments.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), vetId, upcoming, ct));
 
     [HttpGet("vet/{id:int}")]
     [HasPermission(Permissions.AppointmentsRead)]
