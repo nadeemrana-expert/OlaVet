@@ -5,6 +5,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Entities.Lookups;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
@@ -36,6 +37,7 @@ public class UnitOfWork : IUnitOfWork
     private IReviewRepository? _reviews;
     private IUserRepository? _users;
     private IRoleRepository? _roles;
+    private IRepository<MedicineType>? _medicineTypes;
     private IRepository<LabTest>? _labTests;
     private IRepository<LabTestSetting>? _labTestSettings;
     private IRepository<WalletTransaction>? _walletTransactions;
@@ -92,6 +94,9 @@ public class UnitOfWork : IUnitOfWork
     
     public IRoleRepository Roles => 
         _roles ??= new RoleRepository(_context);
+
+    public IRepository<MedicineType> MedicineTypes =>
+        _medicineTypes ??= new Repository<MedicineType>(_context);
 
     public IRepository<LabTest> LabTests =>
         _labTests ??= new Repository<LabTest>(_context);

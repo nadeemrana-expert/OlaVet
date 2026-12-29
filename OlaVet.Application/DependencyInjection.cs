@@ -40,6 +40,7 @@ public static class DependencyInjection
         // Register Auth Services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<ICatalogueService, CatalogueService>();
         
         return services;
     }

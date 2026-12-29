@@ -1,0 +1,83 @@
+<div class="page-header">
+  <div>
+    <h1>Catalogue</h1>
+    <p class="subtitle">What pharmacies can stock and labs can offer, with the standard prices</p>
+  </div>
+  <a [routerLink]="['/catalogue', kind(), 'new']" class="btn btn-primary">
+    {{ isMedicines() ? '+ Add Medicine' : '+ Add Lab Test' }}
+  </a>
+</div>
+
+<nav class="tabs" aria-label="Catalogue">
+  <a routerLink="/catalogue/medicines" routerLinkActive="active" ariaCurrentWhenActive="page">
+    Medicines
+  </a>
+  <a routerLink="/catalogue/lab-tests" routerLinkActive="active" ariaCurrentWhenActive="page">
+    Lab Tests
+  </a>
+</nav>
+
+<div class="toolbar">
+  <app-search-box
+    [placeholder]="isMedicines() ? 'Search by name or manufacturer…' : 'Search by name or type…'"
+    (searchChange)="onSearch($event)"
+  />
+  <label>
+    <input type="checkbox" [checked]="includeRetired()" (change)="toggleRetired()" />
+    Show retired
+  </label>
+</div>
+
+@if (loading()) {
+  <app-loading-spinner message="Loading the catalogue…" />
+} @else if (!result()?.items?.length) {
+  <app-empty-state
+    icon="📚"
+    title="Nothing found"
+    message="Try another search, or show retired ones too."
+  />
+} @else if (result(); as page) {
+  <div class="table-card stack">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>{{ isMedicines() ? 'Prescription' : 'Result in' }}</th>
+          <th class="num">{{ isMedicines() ? 'Price' : 'Fee' }}</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of page.items; track row.id) {
+          <tr>
+            <td>
+              {{ row.name }} <small>{{ row.extra }}</small>
+              @if (!row.isActive) {
+                <span class="badge badge-default">Retired</span>
+              }
+            </td>
+            <td data-label="Type">{{ row.type || '—' }}</td>
+            <td [attr.data-label]="isMedicines() ? 'Prescription' : 'Result in'">
+              {{ row.detail || '—' }}
+            </td>
+            <td class="num" [attr.data-label]="isMedicines() ? 'Price' : 'Fee'">
+              {{ row.price | money }}
+            </td>
+            <td>
+              <a [routerLink]="['/catalogue', kind(), row.id]" class="btn-sm"
+                >Edit<span class="sr-only"> {{ row.name }} {{ row.extra }}</span></a
+              >
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    [currentPage]="page.page"
+    [totalPages]="page.totalPages"
+    [totalCount]="page.totalCount"
+    (pageChange)="currentPage.set($event)"
+  />
+}

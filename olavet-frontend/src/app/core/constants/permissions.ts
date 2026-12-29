@@ -45,6 +45,7 @@ export const Permissions = {
   AdminUserManagement: 'admin.users',
   AdminRoleManagement: 'admin.roles',
   AdminReports: 'admin.reports',
+  CatalogueManage: 'catalogue.manage',
 
   // Labs
   LabsRead: 'labs.read',

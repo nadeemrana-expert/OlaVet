@@ -228,4 +228,4 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 4 | Missing features: (a) appointment and order status flows with wallet payments and refunds; (b) reviews, lab test catalogue and results, vet availability; (c) medical records and file storage with ownership | done |
 | 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | done |
 | 6 | (a) PostgreSQL integration tests and the API's Docker image; (b) deployment to Vercel, Render and Neon, continuous deployment | done |
-| 7 | Roles: (a) each role sees only the data connected to it; (b) menus, pages and dashboards per role; (c) stock and prices for pharmacies, tests and fees for labs, staff accounts for admins | done |
+| 7 | Roles: (a) each role sees only the data connected to it; (b) menus, pages and dashboards per role; (c) stock and prices for pharmacies, tests and fees for labs, staff accounts and the medicine and lab test catalogue for admins | done |

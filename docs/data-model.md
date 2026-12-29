@@ -336,6 +336,11 @@ how it differs:
 - **Nothing to set up:** a new test or lab works without any rows, and a changed catalogue price reaches
   everyone who hasn't set their own.
 - **Past orders and bookings keep what they were charged** (`unit_price` and `fee` are copied when placed).
+- **Admins keep the catalogue** (`/api/catalogue`, permission `catalogue.manage`). Items are retired
+  (`is_active = false`), never deleted, since past orders, bookings and results refer to them. Retiring takes
+  a medicine off every shelf and a test off every lab's list; restoring brings them back.
+- **No duplicates:** a medicine is its name and strength, a test its name. The service checks this, not a unique
+  index, because older data may already hold duplicates.
 - **Stock edits can't undo sales:** the manager's save carries the quantity they were looking at
   (`expectedQuantity`). If an order changed it meanwhile, the API answers 409 and the page reloads. The
   row version covers an order at the very same moment.

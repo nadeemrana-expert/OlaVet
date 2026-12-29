@@ -140,6 +140,74 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
         (await owner.Http.GetAsync($"/api/labs/{labId}/test-settings")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    // ------------------------------------------------------------------ catalogue
+
+    [PostgresFact]
+    public async Task A_new_medicine_can_be_stocked_and_sold_until_it_is_retired()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var name = $"Newmed {Guid.NewGuid():N}";
+        object Medicine(decimal price, bool isActive = true) => new { medicineName = name, mg = 50, price, requiresPrescription = false, isActive };
+        var created = await admin.Http.PostAsJsonAsync("/api/catalogue/medicines", Medicine(200));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("medicineId").GetInt32();
+        (await admin.Http.PostAsJsonAsync("/api/catalogue/medicines", new { medicineName = name.ToUpperInvariant(), mg = 50, price = 1 }))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict, "same name and strength");
+
+        var manager = await _api.SignInAsync("store2@demo.olavet.local");
+        var storeId = manager.Id("storeId")!.Value;
+        (await PutStockAsync(manager, storeId, id, quantity: 10, expected: null, price: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // A new catalogue price reaches a pharmacy that hasn't set its own, but not an order already placed.
+        var (owner, ownerId, _) = await NewOwnerAsync(2000);
+        object order = new { petOwnerId = ownerId, storeId, items = new[] { new { medicineId = id, quantity = 1 } } };
+        var first = await (await owner.Http.PostAsJsonAsync("/api/orders", order)).Content.ReadFromJsonAsync<JsonElement>();
+        (await admin.Http.PutAsJsonAsync($"/api/catalogue/medicines/{id}", Medicine(300))).StatusCode.Should().Be(HttpStatusCode.OK);
+        var second = await (await owner.Http.PostAsJsonAsync("/api/orders", order)).Content.ReadFromJsonAsync<JsonElement>();
+        second.GetProperty("totalAmount").GetDecimal().Should().Be(300);
+        var past = await owner.Http.GetFromJsonAsync<JsonElement>($"/api/orders/{first.GetProperty("medicineOrderId").GetInt32()}");
+        past.GetProperty("totalAmount").GetDecimal().Should().Be(200);
+
+        // Retired: off the shelf and out of the catalogue to add from; the past order still names it.
+        (await admin.Http.PutAsJsonAsync($"/api/catalogue/medicines/{id}", Medicine(300, isActive: false))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.Http.PostAsJsonAsync("/api/orders", order)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await owner.Http.GetStringAsync($"/api/stores/{storeId}/inventory")).Should().NotContain(name);
+        (await owner.Http.GetStringAsync($"/api/orders/{first.GetProperty("medicineOrderId").GetInt32()}")).Should().Contain(name);
+        Items(await admin.Http.GetFromJsonAsync<JsonElement>($"/api/catalogue/medicines?search={name}")).Should().BeEmpty();
+        Items(await admin.Http.GetFromJsonAsync<JsonElement>($"/api/catalogue/medicines?search={name}&includeRetired=true")).Should().ContainSingle();
+    }
+
+    [PostgresFact]
+    public async Task A_new_lab_test_is_offered_everywhere_until_it_is_retired()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var name = $"Newtest {Guid.NewGuid():N}";
+        var created = await admin.Http.PostAsJsonAsync("/api/catalogue/lab-tests", new { labTestName = name, testFee = 900, turnaroundTimeHours = 24 });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("labTestId").GetInt32();
+
+        var tech = await _api.SignInAsync("lab2@demo.olavet.local");
+        var labTests = $"/api/labs/{tech.Id("labId")}/tests";
+        (await tech.Http.GetStringAsync(labTests)).Should().Contain(name);
+        (await admin.Http.PostAsJsonAsync("/api/catalogue/lab-tests", new { labTestName = name, testFee = 1 })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        (await admin.Http.PutAsJsonAsync($"/api/catalogue/lab-tests/{id}", new { labTestName = name, testFee = 900, isActive = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await tech.Http.GetStringAsync(labTests)).Should().NotContain(name);
+        (await admin.Http.PutAsJsonAsync($"/api/catalogue/lab-tests/{id}", new { labTestName = name, testFee = 0 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [PostgresFact]
+    public async Task Only_admins_manage_the_catalogue()
+    {
+        foreach (var email in new[] { "store1@demo.olavet.local", "lab1@demo.olavet.local", "vet1@demo.olavet.local", "owner1@demo.olavet.local" })
+        {
+            var user = await _api.SignInAsync(email);
+            (await user.Http.GetAsync("/api/catalogue/medicines")).StatusCode.Should().Be(HttpStatusCode.Forbidden, email);
+            (await user.Http.PostAsJsonAsync("/api/catalogue/lab-tests", new { labTestName = "Nope", testFee = 1 })).StatusCode.Should().Be(HttpStatusCode.Forbidden, email);
+        }
+    }
+
     // ------------------------------------------------------------------ staff accounts
 
     [PostgresFact]

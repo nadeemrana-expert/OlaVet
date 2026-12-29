@@ -1453,6 +1453,15 @@ namespace OlaVet.Infrastructure.Data.Migrations
                             Description = "Delete medical records",
                             IsActive = true,
                             Name = "records.delete"
+                        },
+                        new
+                        {
+                            PermissionId = 42,
+                            Category = "Admin",
+                            CreatedDate = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Manage the medicine and lab test catalogue",
+                            IsActive = true,
+                            Name = "catalogue.manage"
                         });
                 });
 
@@ -2003,6 +2012,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             RoleId = 1,
                             PermissionId = 41
+                        },
+                        new
+                        {
+                            RoleId = 1,
+                            PermissionId = 42
                         },
                         new
                         {
@@ -2975,7 +2989,7 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_users_stores_store_id");
 
                     b.HasOne("OlaVet.Domain.Entities.Vet", "Vet")
-                        .WithMany()
+                        .WithMany("Accounts")
                         .HasForeignKey("VetId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_users_vets_vet_id");
@@ -3642,6 +3656,8 @@ namespace OlaVet.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("OlaVet.Domain.Entities.Vet", b =>
                 {
+                    b.Navigation("Accounts");
+
                     b.Navigation("Availabilities");
 
                     b.Navigation("EducationQualifications");

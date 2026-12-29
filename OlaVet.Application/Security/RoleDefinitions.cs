@@ -77,6 +77,8 @@ public static class RoleDefinitions
         new(39, Permissions.RecordsCreate, "Write medical records", "MedicalRecords"),
         new(40, Permissions.RecordsUpdate, "Edit own medical records", "MedicalRecords"),
         new(41, Permissions.RecordsDelete, "Delete medical records", "MedicalRecords"),
+
+        new(42, Permissions.CatalogueManage, "Manage the medicine and lab test catalogue", "Admin"),
     ];
 
     /// <summary>

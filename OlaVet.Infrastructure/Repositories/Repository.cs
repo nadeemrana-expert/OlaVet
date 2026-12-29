@@ -143,29 +143,21 @@ public class Repository<T> : IRepository<T> where T : class
         // Get total count
         var totalCount = await query.CountAsync(cancellationToken);
         
-        // Apply ordering (default to primary key if none specified)
-        if (orderBy != null)
+        // The primary key orders the rows, or breaks ties: without it, rows with the same name could be repeated on
+        // one page and missing from the next.
+        var keyName = _context.Model.FindEntityType(typeof(T))!.FindPrimaryKey()!.Properties[0].Name;
+        var parameter = Expression.Parameter(typeof(T));
+        var byKey = Expression.Lambda<Func<T, object>>(
+            Expression.Convert(Expression.Property(parameter, keyName), typeof(object)), parameter);
+
+        query = (orderBy, ascending) switch
         {
-            query = ascending 
-                ? query.OrderBy(orderBy) 
-                : query.OrderByDescending(orderBy);
-        }
-        else
-        {
-            // Default ordering by primary key to prevent EF Core warnings
-            var keyProperty = _context.Model.FindEntityType(typeof(T))
-                ?.FindPrimaryKey()?.Properties[0].Name;
-            
-            if (keyProperty != null)
-            {
-                var parameter = Expression.Parameter(typeof(T));
-                var property = Expression.Property(parameter, keyProperty);
-                var converted = Expression.Convert(property, typeof(object));
-                var defaultOrder = Expression.Lambda<Func<T, object>>(converted, parameter);
-                query = ascending ? query.OrderBy(defaultOrder) : query.OrderByDescending(defaultOrder);
-            }
-        }
-        
+            (null, true) => query.OrderBy(byKey),
+            (null, false) => query.OrderByDescending(byKey),
+            (_, true) => query.OrderBy(orderBy).ThenBy(byKey),
+            (_, false) => query.OrderByDescending(orderBy).ThenByDescending(byKey),
+        };
+
         // Apply pagination
         var items = await query
             .Skip((page - 1) * pageSize)
