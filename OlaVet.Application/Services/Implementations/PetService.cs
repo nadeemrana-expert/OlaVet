@@ -16,11 +16,25 @@ namespace OlaVet.Application.Services.Implementations;
 
 public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogger<PetService> logger) : IPetService
 {
-    public async Task<Result<PagedResult<PetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<Result<PagedResult<PetDto>>> GetPagedAsync(int page, int pageSize, string? search = null,
+        string? species = null, CancellationToken ct = default)
     {
         // Everyone gets the same paged shape, filtered to the pets they're connected to (CareScope).
+        var predicate = currentUser.ToCareScope().Pets.And(p => p.IsActive);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            predicate = predicate.And(p => p.Name.ToLower().Contains(term) || (p.Breed != null && p.Breed.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(species))
+        {
+            var wanted = species.Trim().ToLower();
+            predicate = predicate.And(p => p.Species.ToLower() == wanted);
+        }
+
         var paged = await unitOfWork.Pets.GetPagedAsync(page, pageSize,
-            predicate: currentUser.ToCareScope().Pets.And(p => p.IsActive),
+            predicate: predicate,
             orderBy: p => p.Name,
             cancellationToken: ct);
 

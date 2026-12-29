@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
-    <h1>Appointments</h1>
-    <p class="subtitle">Manage vet and lab appointments</p>
+    <h1>{{ isOwner() ? 'My Appointments' : 'Appointments' }}</h1>
+    <p class="subtitle">{{ subtitle() }}</p>
   </div>
   @if (canBook()) {
     <a routerLink="new" class="btn btn-primary">+ New Appointment</a>
@@ -24,7 +24,7 @@
       [attr.aria-pressed]="activeTab() === 'lab'"
       (click)="switchTab('lab')"
     >
-      🔬 Lab Appointments
+      🔬 {{ isVet() ? "Patients' Lab Tests" : 'Lab Appointments' }}
     </button>
   </div>
 }
@@ -35,7 +35,7 @@
   <app-empty-state
     icon="📅"
     title="No appointments"
-    message="No appointments found. Create a new one!"
+    [message]="canBook() ? 'Book one with + New Appointment.' : 'New bookings appear here.'"
   />
 } @else if (result(); as page) {
   <div class="table-card">
@@ -44,10 +44,14 @@
         <tr>
           <th>Date & Time</th>
           <th>Pet</th>
-          <th>Owner</th>
-          <th>{{ activeTab() === 'vet' ? 'Veterinarian' : 'Lab' }}</th>
+          @if (!isOwner()) {
+            <th>Owner</th>
+          }
+          @if (showProvider()) {
+            <th>{{ activeTab() === 'vet' ? 'Veterinarian' : 'Lab' }}</th>
+          }
           <th>Status</th>
-          <th>Actions</th>
+          <th><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -55,8 +59,12 @@
           <tr>
             <td>{{ appt.appointmentDateTime | date: 'medium' }}</td>
             <td>{{ appt.petName }}</td>
-            <td>{{ appt.ownerName || '—' }}</td>
-            <td>{{ provider(appt) || '—' }}</td>
+            @if (!isOwner()) {
+              <td>{{ appt.ownerName || '—' }}</td>
+            }
+            @if (showProvider()) {
+              <td>{{ provider(appt) || '—' }}</td>
+            }
             <td>
               <span [class]="appt.status | statusBadge">{{ appt.status }}</span>
             </td>

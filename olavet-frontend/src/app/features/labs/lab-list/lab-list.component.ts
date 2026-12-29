@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { LabService } from '../../../core/services/lab.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { RoleNames } from '../../../core/constants/permissions';
 import { Lab } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -22,8 +24,10 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
   template: `
     <div class="page-header">
       <div>
-        <h1>Laboratories</h1>
-        <p class="subtitle">Browse diagnostic labs</p>
+        <h1>Labs</h1>
+        <p class="subtitle">
+          {{ isOwner() ? 'Compare diagnostic labs and book tests' : 'All diagnostic labs' }}
+        </p>
       </div>
     </div>
     <div class="toolbar">
@@ -43,9 +47,27 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
             </h3>
             <p class="spec">{{ lab.specialization }}</p>
             <div class="rating">
-              ⭐ {{ lab.averageRating | number: '1.1-1' }} ({{ lab.reviewCount }})
+              @if (lab.reviewCount) {
+                ⭐ {{ lab.averageRating | number: '1.1-1' }} ({{ lab.reviewCount }})
+              } @else {
+                <span class="contact">No reviews yet</span>
+              }
             </div>
-            <p class="contact">📍 {{ lab.labAddress }} | 📞 {{ lab.contactNumber }}</p>
+            <p class="contact">📍 {{ lab.labAddress }}</p>
+            <p class="contact">
+              📞 <span class="phone">{{ lab.contactNumber }}</span>
+            </p>
+            <div class="links">
+              <a [routerLink]="[lab.labId]">View lab →</a>
+              @if (isOwner()) {
+                <a
+                  routerLink="/appointments/new"
+                  [queryParams]="{ kind: 'lab', labId: lab.labId }"
+                  [attr.aria-label]="'Book tests at ' + lab.labName"
+                  >Book tests</a
+                >
+              }
+            </div>
           </div>
         }
       </div>
@@ -53,16 +75,6 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
   `,
   styles: [
     `
-      .page-header {
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-          font-size: 1.6rem;
-        }
-        .subtitle {
-          color: #888;
-        }
-      }
       .toolbar {
         margin-bottom: 1.25rem;
       }
@@ -104,14 +116,27 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
       }
       .contact {
         font-size: 0.8rem;
-        color: #999;
+        color: #767676;
         margin: 0;
+      }
+      .phone {
+        white-space: nowrap;
+      }
+      .links {
+        display: flex;
+        justify-content: center;
+        gap: 1.25rem;
+        margin-top: 0.75rem;
+        font-size: 0.85rem;
       }
     `,
   ],
 })
 export class LabListComponent {
   private readonly labService = inject(LabService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
 
   protected readonly searchTerm = signal('');
   protected readonly labs = signal<Lab[]>([]);

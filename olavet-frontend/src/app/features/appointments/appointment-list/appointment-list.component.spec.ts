@@ -124,7 +124,28 @@ describe('AppointmentListComponent', () => {
     http.expectOne((r) => r.url === '/api/appointments/lab').flush(page([labAppointment]));
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('City Lab');
+    expect(el.textContent).toContain('Ann Owner');
     expect(el.textContent).not.toContain('Vet Appointments');
+    // Their own lab's name would repeat on every row.
+    expect(el.textContent).not.toContain('City Lab');
+  });
+
+  it("offers a vet their patients' lab tests", async () => {
+    signIn(['Vet'], ['appointments.read']);
+    const fixture = TestBed.createComponent(AppointmentListComponent);
+    await fixture.whenStable();
+    http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([vetAppointment]));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Dr. Ayesha Khan');
+
+    const labTab = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes("Patients' Lab Tests"),
+    );
+    labTab!.click();
+    await fixture.whenStable();
+    http.expectOne((r) => r.url === '/api/appointments/lab').flush(page([labAppointment]));
+    await fixture.whenStable();
+    expect(el.textContent).toContain('City Lab');
   });
 });

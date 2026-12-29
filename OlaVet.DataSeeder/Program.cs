@@ -33,6 +33,9 @@ var builder = Host.CreateApplicationBuilder(args.Skip(1).ToArray());
 // Share the API's user-secrets (same UserSecretsId in the .csproj), so the connection string and seed
 // passwords are configured once. The generic host only adds user-secrets in Development by default.
 builder.Configuration.AddUserSecrets<Program>(optional: true);
+// Environment variables last, so they win, as in the API. Otherwise a connection string set for one run would be
+// ignored in favour of the saved one, and the seeder would write to a database you didn't mean.
+builder.Configuration.AddEnvironmentVariables();
 
 builder.Services.AddOlaVetDbContext(builder.Configuration, isDevelopment: false);
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
@@ -48,6 +51,9 @@ using var scope = host.Services.CreateScope();
 var services = scope.ServiceProvider;
 var logger = services.GetRequiredService<ILogger<Program>>();
 var db = services.GetRequiredService<OlaVetDbContext>();
+
+var connection = db.Database.GetDbConnection();
+logger.LogInformation("Seeding database {Database} on {Server}", connection.Database, connection.DataSource);
 
 var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
 if (pending.Count > 0)

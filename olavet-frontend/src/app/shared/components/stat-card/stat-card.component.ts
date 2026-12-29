@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
 
 @Component({
   selector: 'app-stat-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe],
+  imports: [CurrencyPipe, DecimalPipe],
   template: `
     <div class="stat-card" [style.border-left-color]="color()">
       <div class="stat-icon" aria-hidden="true">{{ icon() }}</div>
       <div class="stat-content">
-        <span class="stat-value">{{ value() | number }}</span>
+        <span class="stat-value">{{ money() ? (value() | currency) : (value() | number) }}</span>
         <span class="stat-label">{{ label() }}</span>
       </div>
     </div>
@@ -55,5 +55,7 @@ export class StatCardComponent {
   readonly icon = input('📊');
   readonly label = input('');
   readonly value = input(0);
+  /** Shows the value as an amount of money. */
+  readonly money = input(false);
   readonly color = input('#667eea');
 }

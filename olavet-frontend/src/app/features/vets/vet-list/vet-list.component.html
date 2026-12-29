@@ -1,7 +1,9 @@
 <div class="page-header">
   <div>
-    <h1>Veterinarians</h1>
-    <p class="subtitle">Browse and manage veterinary staff</p>
+    <h1>{{ canManage() ? 'Veterinarians' : 'Find a Vet' }}</h1>
+    <p class="subtitle">
+      {{ canManage() ? 'Manage veterinary staff' : 'Compare specializations, fees and reviews' }}
+    </p>
   </div>
   <div class="header-actions">
     <div class="view-toggle">
@@ -52,9 +54,13 @@
           </h3>
           <p class="specialization">{{ vet.specialization }}</p>
           <div class="rating">
-            <span class="stars">{{ renderStars(vet.averageRating) }}</span>
-            <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
-            <span class="review-count">({{ vet.reviewCount }})</span>
+            @if (vet.reviewCount) {
+              <span class="stars" aria-hidden="true">{{ renderStars(vet.averageRating) }}</span>
+              <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
+              <span class="review-count">({{ vet.reviewCount }})</span>
+            } @else {
+              <span class="review-count">No reviews yet</span>
+            }
           </div>
           <div class="vet-meta">
             <span>💰 {{ vet.fee | currency }}</span>
@@ -84,7 +90,13 @@
                 <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
               </td>
               <td>{{ vet.specialization }}</td>
-              <td>⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})</td>
+              <td>
+                @if (vet.reviewCount) {
+                  ⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})
+                } @else {
+                  No reviews yet
+                }
+              </td>
               <td>{{ vet.fee | currency }}</td>
               <td>{{ vet.contactNumber }}</td>
               <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>

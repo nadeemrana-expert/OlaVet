@@ -23,7 +23,9 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
     @if (loading()) {
       <app-loading-spinner />
     } @else if (lab(); as lab) {
-      <a routerLink="/labs" class="back-link">← Back</a>
+      @if (!isOwnLab()) {
+        <a routerLink="/labs" class="back-link">← Back</a>
+      }
       <div class="detail-card">
         <h1>🔬 {{ lab.labName }}</h1>
         <div class="info-row">
@@ -46,7 +48,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
           [class.active]="tab() === 'appointments'"
           (click)="tab.set('appointments')"
         >
-          Appointments
+          {{ isOwnLab() ? 'Recent Appointments' : 'Appointments' }}
         </button>
         <button type="button" [class.active]="tab() === 'reviews'" (click)="tab.set('reviews')">
           Reviews
@@ -78,12 +80,6 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-      }
       .detail-card {
         background: #fff;
         border-radius: 12px;
@@ -168,6 +164,11 @@ export class LabDetailComponent implements OnInit {
   protected readonly canBook = computed(() =>
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );
+  /** The technician's own lab: their menu opens it directly, so there is no list to go back to. */
+  protected readonly isOwnLab = computed(() => {
+    const ownLabId = this.auth.currentUser()?.labId;
+    return ownLabId != null && ownLabId === this.lab()?.labId;
+  });
   protected readonly lab = signal<LabDetails | null>(null);
   protected readonly reviews = signal<Review[]>([]);
   protected readonly loading = signal(true);

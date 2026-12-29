@@ -1,193 +1,74 @@
 @if (loading()) {
   <app-loading-spinner message="Loading dashboard…" />
 } @else {
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- ADMIN STATS -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'Admin') {
-    <section class="stats-row">
-      <app-stat-card icon="🐾" label="Total Pets" [value]="stats()?.pets ?? 0" color="#667eea" />
-      <app-stat-card
-        icon="👤"
-        label="Pet Owners"
-        [value]="stats()?.petOwners ?? 0"
-        color="#764ba2"
-      />
-      <app-stat-card icon="👨‍⚕️" label="Veterinarians" [value]="stats()?.vets ?? 0" color="#48bb78" />
-      <app-stat-card
-        icon="📅"
-        label="Appointments"
-        [value]="(stats()?.vetAppointments ?? 0) + (stats()?.labAppointments ?? 0)"
-        color="#ed8936"
-      />
+  <div class="page-header">
+    <div>
+      <h1>{{ greeting() }}</h1>
+      <p class="subtitle">{{ view().subtitle }}</p>
+    </div>
+  </div>
+
+  @if (cards().length) {
+    <section class="stats-row" aria-label="Summary">
+      @for (card of cards(); track card.label) {
+        @if (card.link) {
+          <a [routerLink]="card.link" class="card-link">
+            <app-stat-card
+              [icon]="card.icon"
+              [label]="card.label"
+              [value]="card.value"
+              [money]="!!card.money"
+              [color]="card.color"
+            />
+          </a>
+        } @else {
+          <app-stat-card
+            [icon]="card.icon"
+            [label]="card.label"
+            [value]="card.value"
+            [money]="!!card.money"
+            [color]="card.color"
+          />
+        }
+      }
     </section>
   }
 
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- PET OWNER STATS -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'PetOwner') {
-    <section class="stats-row">
-      <app-stat-card icon="🐾" label="My Pets" [value]="stats()?.pets ?? 0" color="#667eea" />
-      <app-stat-card
-        icon="📅"
-        label="My Appointments"
-        [value]="(stats()?.vetAppointments ?? 0) + (stats()?.labAppointments ?? 0)"
-        color="#ed8936"
-      />
-      <app-stat-card
-        icon="📦"
-        label="My Orders"
-        [value]="stats()?.medicineOrders ?? 0"
-        color="#764ba2"
-      />
-      <app-stat-card
-        icon="💰"
-        label="Wallet Balance"
-        [value]="stats()?.walletBalance ?? 0"
-        color="#48bb78"
-      />
-    </section>
-  }
-
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- VET STATS -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'Vet') {
-    <section class="stats-row">
-      <app-stat-card
-        icon="📅"
-        label="Today's Appointments"
-        [value]="stats()?.todayAppointments ?? 0"
-        color="#667eea"
-      />
-      <app-stat-card
-        icon="📅"
-        label="This Week"
-        [value]="stats()?.weekAppointments ?? 0"
-        color="#ed8936"
-      />
-      <app-stat-card
-        icon="👥"
-        label="Total Patients"
-        [value]="stats()?.totalPatients ?? 0"
-        color="#764ba2"
-      />
-      <app-stat-card
-        icon="📋"
-        label="All Appointments"
-        [value]="stats()?.vetAppointments ?? 0"
-        color="#48bb78"
-      />
-    </section>
-  }
-
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- LAB TECHNICIAN STATS -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'LabTechnician') {
-    <section class="stats-row">
-      <app-stat-card
-        icon="🔬"
-        label="Total Lab Appointments"
-        [value]="stats()?.labAppointments ?? 0"
-        color="#667eea"
-      />
-      <app-stat-card
-        icon="⏳"
-        label="Pending Tests"
-        [value]="stats()?.pendingTests ?? 0"
-        color="#ed8936"
-      />
-      <app-stat-card
-        icon="✅"
-        label="Completed Tests"
-        [value]="stats()?.completedTests ?? 0"
-        color="#48bb78"
-      />
-    </section>
-  }
-
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- STORE MANAGER STATS -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'StoreManager') {
-    <section class="stats-row">
-      <app-stat-card
-        icon="📦"
-        label="Total Orders"
-        [value]="stats()?.medicineOrders ?? 0"
-        color="#667eea"
-      />
-      <app-stat-card
-        icon="⏳"
-        label="Pending Orders"
-        [value]="stats()?.pendingOrders ?? 0"
-        color="#ed8936"
-      />
-      <app-stat-card
-        icon="💊"
-        label="Medicines"
-        [value]="stats()?.medicines ?? 0"
-        color="#48bb78"
-      />
-    </section>
-  }
-
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- CHARTS ROW — Admin only: Revenue + Species -->
-  <!-- ═══════════════════════════════════════════════ -->
-  @if (stats()?.role === 'Admin') {
-    <section class="charts-row">
-      <div class="chart-card wide">
-        <h3>Revenue Trend</h3>
-        <div class="chart-wrapper">
-          <canvas baseChart [data]="revenueChartData()" [options]="revenueChartOptions" type="line">
-          </canvas>
-        </div>
-      </div>
-
-      <div class="chart-card">
-        <h3>Species Distribution</h3>
-        <div class="chart-wrapper">
-          <canvas
-            baseChart
-            [data]="speciesChartData()"
-            [options]="speciesChartOptions"
-            type="doughnut"
-          >
-          </canvas>
-        </div>
+  <!-- Admin: revenue over time -->
+  @if (isAdmin()) {
+    <section class="chart-card revenue">
+      <h3>Revenue, last 30 days</h3>
+      <div class="chart-wrapper">
+        <canvas baseChart [data]="revenueChartData()" [options]="revenueChartOptions" type="line">
+        </canvas>
       </div>
     </section>
   }
 
-  <!-- Species chart for Vet (without revenue) -->
-  @if (stats()?.role === 'Vet') {
-    <section class="charts-row" style="grid-template-columns: 1fr">
-      <div class="chart-card">
-        <h3>Species Distribution</h3>
-        <div class="chart-wrapper">
-          <canvas
-            baseChart
-            [data]="speciesChartData()"
-            [options]="speciesChartOptions"
-            type="doughnut"
-          >
-          </canvas>
-        </div>
+  <section class="panels">
+    <!-- What needs attention next: visits, lab tests or orders, by role -->
+    @if (view().upNext; as title) {
+      <div class="info-card up-next">
+        <h3>{{ title }}</h3>
+        <ul>
+          @for (item of upNext(); track item.link.join('/')) {
+            <li>
+              <a [routerLink]="item.link">
+                <span class="when">{{ item.when | date: 'EEE, MMM d, h:mm a' }}</span>
+                <span class="what">{{ item.what }}</span>
+                <span [class]="item.status | statusBadge">{{ item.status }}</span>
+              </a>
+            </li>
+          } @empty {
+            <li class="no-data">{{ view().upNextEmpty }}</li>
+          }
+        </ul>
       </div>
-    </section>
-  }
+    }
 
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- LOWER ROW — Filtered by role -->
-  <!-- ═══════════════════════════════════════════════ -->
-  <section class="lower-row">
-    <!-- Appointment Status — Admin, Vet, PetOwner -->
-    @if (stats()?.role === 'Admin' || stats()?.role === 'Vet' || stats()?.role === 'PetOwner') {
+    @if (view().appointments; as title) {
       <div class="chart-card">
-        <h3>{{ stats()?.role === 'Admin' ? 'Appointment Status' : 'My Appointment Status' }}</h3>
+        <h3>{{ title }}</h3>
         <div class="chart-wrapper">
           <canvas
             baseChart
@@ -200,10 +81,25 @@
       </div>
     }
 
+    @if (view().species; as title) {
+      <div class="chart-card">
+        <h3>{{ title }}</h3>
+        <div class="chart-wrapper">
+          <canvas
+            baseChart
+            [data]="speciesChartData()"
+            [options]="speciesChartOptions"
+            type="doughnut"
+          >
+          </canvas>
+        </div>
+      </div>
+    }
+
     <!-- Payment Summary — Admin only -->
-    @if (stats()?.role === 'Admin' && paymentStats(); as paymentStats) {
+    @if (paymentStats(); as paymentStats) {
       <div class="info-card">
-        <h3>Payment Summary</h3>
+        <h3>Payments</h3>
         <div class="payment-grid">
           <div class="payment-item">
             <span class="payment-label">Total Revenue</span>
@@ -231,13 +127,13 @@
     }
 
     <!-- Top Performers — Admin only -->
-    @if (stats()?.role === 'Admin' && topPerformers(); as topPerformers) {
+    @if (topPerformers(); as topPerformers) {
       <div class="info-card">
-        <h3>Top Performers</h3>
+        <h3>Top-rated vets</h3>
         <div class="performers-list">
           @for (vet of topPerformers.topVets; track vet.vetId) {
             <div class="performer-row">
-              <span class="performer-name">{{ vet.vetName }}</span>
+              <a [routerLink]="['/vets', vet.vetId]" class="performer-name">{{ vet.vetName }}</a>
               <span class="performer-rating">{{ vet.specialization }}</span>
             </div>
           }
@@ -246,16 +142,11 @@
     }
   </section>
 
-  <!-- ═══════════════════════════════════════════════ -->
-  <!-- RECENT REVIEWS — All roles -->
-  <!-- ═══════════════════════════════════════════════ -->
   <section class="reviews-section">
     <div class="info-card full-width">
       <div class="card-header">
-        <h3>Recent Reviews</h3>
-        @if (canSeeReviews()) {
-          <a routerLink="/reviews" class="view-all">View All →</a>
-        }
+        <h3>{{ view().reviews }}</h3>
+        <a routerLink="/reviews" class="view-all">View all →</a>
       </div>
       <div class="reviews-list">
         @for (review of recentReviews(); track review.reviewType + '-' + review.reviewId) {

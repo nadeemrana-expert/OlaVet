@@ -133,3 +133,149 @@ textarea {
   white-space: nowrap;
   border: 0;
 }
+
+// ── Shared page parts ──
+// One look for every page's heading, tables and buttons; components add only what is particular to them.
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.3;
+    color: #1a1a2e;
+  }
+  .subtitle {
+    margin: 0.25rem 0 0;
+    color: #666;
+    font-size: 0.9rem;
+  }
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1rem;
+  color: var(--primary);
+}
+
+.table-card {
+  // Positioned, so .sr-only text inside scrolls with the table instead of widening the page on phones.
+  position: relative;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #666;
+    background: #fafbfc;
+    border-bottom: 1px solid #eee;
+    white-space: nowrap;
+  }
+  td {
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+    border-bottom: 1px solid #f7f7f7;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  tr:hover td {
+    background: #fafbfe;
+  }
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: none;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  &:hover:not(:disabled) {
+    background: var(--primary-dark);
+  }
+}
+.btn-success {
+  background: #2f855a;
+  color: #fff;
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-muted {
+  background: #718096;
+  color: #fff;
+}
+.btn-cancel {
+  background: #edf2f7;
+  color: #555;
+  &:hover {
+    background: #e2e8f0;
+  }
+}
+.btn-outline {
+  background: #fff;
+  border-color: var(--primary);
+  color: var(--primary);
+  &:hover {
+    background: #f0f4ff;
+  }
+}
+.btn-sm {
+  display: inline-block;
+  padding: 0.3rem 0.8rem;
+  border: none;
+  border-radius: 6px;
+  background: #f0f4ff;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  &:hover {
+    background: var(--primary);
+    color: #fff;
+    text-decoration: none;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

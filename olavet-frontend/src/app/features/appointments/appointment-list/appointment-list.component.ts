@@ -33,15 +33,29 @@ export class AppointmentListComponent {
   private readonly auth = inject(AuthService);
 
   protected readonly pageSize = 10;
-  // The API lists vet appointments to admins, owners and vets, and lab appointments to admins, owners and
-  // lab technicians (anyone else gets 403), so each role sees only the tabs it can use.
+  // The API lists vet appointments to admins, owners and vets (a lab technician gets 403), and lab
+  // appointments to admins, owners, the lab's technicians and vets (their patients' tests).
   protected readonly showVetTab = computed(() =>
     [RoleNames.Admin, RoleNames.PetOwner, RoleNames.Vet].some((r) => this.auth.hasRole(r)),
   );
   protected readonly showLabTab = computed(() =>
-    [RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician].some((r) =>
+    [RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician, RoleNames.Vet].some((r) =>
       this.auth.hasRole(r),
     ),
+  );
+  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
+  protected readonly isVet = computed(() => this.auth.hasRole(RoleNames.Vet));
+  protected readonly subtitle = computed(() => {
+    if (this.isOwner()) return "Your pets' vet visits and lab tests";
+    if (this.isVet()) return "Your visits, and your patients' lab tests";
+    return this.auth.hasRole(RoleNames.LabTechnician)
+      ? 'Tests booked at your lab'
+      : 'Every vet and lab appointment';
+  });
+  /** Staff see their own appointments, where the vet or lab would be the same on every row. */
+  protected readonly showProvider = computed(
+    () =>
+      !this.auth.hasRole(RoleNames.LabTechnician) && !(this.isVet() && this.activeTab() === 'vet'),
   );
   protected readonly activeTab = signal<'vet' | 'lab'>(this.showVetTab() ? 'vet' : 'lab');
   protected readonly currentPage = signal(1);

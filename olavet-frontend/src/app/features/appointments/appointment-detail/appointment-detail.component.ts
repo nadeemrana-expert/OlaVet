@@ -281,15 +281,6 @@ interface StatusAction {
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
       .detail-card {
         background: #fff;
         border-radius: 12px;
@@ -351,30 +342,6 @@ interface StatusAction {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
-      }
-      .btn {
-        padding: 0.5rem 1rem;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
-        cursor: pointer;
-        color: #fff;
-        &:disabled {
-          opacity: 0.6;
-          cursor: default;
-        }
-      }
-      .btn-primary {
-        background: #667eea;
-      }
-      .btn-success {
-        background: #48bb78;
-      }
-      .btn-danger {
-        background: #e53e3e;
-      }
-      .btn-muted {
-        background: #a0aec0;
       }
       .hint {
         margin: 0;

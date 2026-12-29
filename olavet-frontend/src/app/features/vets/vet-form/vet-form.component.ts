@@ -70,15 +70,6 @@ import { NotificationService } from '../../../core/services/notification.service
         max-width: 640px;
         margin: 0 auto;
       }
-      .back-link {
-        display: inline-block;
-        margin-bottom: 0.75rem;
-        color: #667eea;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
       h1 {
         margin: 0 0 1.5rem;
         font-size: 1.5rem;
@@ -121,35 +112,6 @@ import { NotificationService } from '../../../core/services/notification.service
         justify-content: flex-end;
         gap: 0.75rem;
         margin-top: 1rem;
-      }
-      .btn {
-        padding: 0.55rem 1.25rem;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 0.9rem;
-        cursor: pointer;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        &-primary {
-          background: #667eea;
-          color: #fff;
-          &:hover {
-            background: #5a6fd6;
-          }
-          &:disabled {
-            opacity: 0.6;
-          }
-        }
-        &-cancel {
-          background: #edf2f7;
-          color: #555;
-          &:hover {
-            background: #e2e8f0;
-          }
-        }
       }
       .spinner {
         width: 16px;

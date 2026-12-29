@@ -94,12 +94,6 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-      }
       .detail-card {
         background: #fff;
         border-radius: 12px;
@@ -114,18 +108,6 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         margin-bottom: 1.5rem;
         h1 {
           margin: 0;
-        }
-      }
-      .btn-outline {
-        padding: 0.45rem 1rem;
-        border: 1px solid #667eea;
-        color: #667eea;
-        border-radius: 8px;
-        text-decoration: none;
-        font-weight: 600;
-        &:hover {
-          background: #667eea;
-          color: #fff;
         }
       }
       .info-grid {

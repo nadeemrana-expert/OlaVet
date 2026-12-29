@@ -2,7 +2,7 @@
   <app-loading-spinner message="Loading pet details…" />
 } @else if (pet(); as pet) {
   <div class="detail-header">
-    <a routerLink="/pets" class="back-link">← Back to Pets</a>
+    <a routerLink="/pets" class="back-link">← Back</a>
     <div class="header-row">
       <div class="pet-avatar" aria-hidden="true">
         {{ pet.species === 'Dog' ? '🐕' : pet.species === 'Cat' ? '🐈' : '🐾' }}
@@ -195,7 +195,7 @@
     }
   }
 } @else {
-  <a routerLink="/pets" class="back-link">← Back to Pets</a>
+  <a routerLink="/pets" class="back-link">← Back</a>
   <p class="no-data">This pet could not be found.</p>
 }
 

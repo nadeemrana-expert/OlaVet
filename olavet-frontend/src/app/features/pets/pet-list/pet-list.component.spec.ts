@@ -74,7 +74,8 @@ describe('PetListComponent', () => {
     expect(el.textContent).not.toContain('Loading pets');
   });
 
-  it('filters the loaded pets by name or breed', async () => {
+  // It used to filter only the ten pets already loaded, so a pet on page 2 was never found.
+  it('searches on the server, from the first page', async () => {
     const fixture = TestBed.createComponent(PetListComponent);
     await fixture.whenStable();
     http
@@ -85,6 +86,11 @@ describe('PetListComponent', () => {
     fixture.debugElement
       .query(By.directive(SearchBoxComponent))
       .componentInstance.searchChange.emit('persian');
+    await fixture.whenStable();
+    const search = http.expectOne((r) => r.url === '/api/pets');
+    expect(search.request.params.get('search')).toBe('persian');
+    expect(search.request.params.get('page')).toBe('1');
+    search.flush(page([pet(2, 'Misty', 'Cat', 'Persian')]));
     await fixture.whenStable();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;

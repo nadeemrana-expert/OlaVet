@@ -72,3 +72,12 @@ export const RoleNames = {
   LabTechnician: 'LabTechnician',
   StoreManager: 'StoreManager',
 } as const;
+
+/** Role names as people read them. */
+export const ROLE_LABELS: Readonly<Record<string, string>> = {
+  Admin: 'Administrator',
+  Vet: 'Veterinarian',
+  PetOwner: 'Pet owner',
+  LabTechnician: 'Lab technician',
+  StoreManager: 'Pharmacy manager',
+};

@@ -19,12 +19,16 @@ namespace OlaVet.API.Controllers;
 [Authorize]
 public class PetsController(IPetService pets) : ControllerBase
 {
-    /// <summary>All pets for staff; a pet owner gets only their own (same paged shape either way).</summary>
+    /// <summary>
+    /// The pets you're connected to (an owner's own, a vet's patients, a lab's booked pets, all for admins), by name.
+    /// <c>search</c> matches part of the name or breed; <c>species</c> is an exact match. Neither is case sensitive.
+    /// </summary>
     [HttpGet]
     [HasPermission(Permissions.PetsRead)]
     [ProducesResponseType<PagedResult<PetDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
-        this.ToActionResult(await pets.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null, [FromQuery] string? species = null, CancellationToken ct = default) =>
+        this.ToActionResult(await pets.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), search, species, ct));
 
     [HttpGet("{id:int}")]
     [HasPermission(Permissions.PetsRead)]

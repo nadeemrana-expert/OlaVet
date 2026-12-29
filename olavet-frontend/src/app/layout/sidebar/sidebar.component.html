@@ -1,4 +1,4 @@
-<aside class="sidebar" [class.collapsed]="collapsed()">
+<aside class="sidebar" [class.collapsed]="collapsed()" [class.open]="open()">
   <a class="sidebar-brand" routerLink="/dashboard">
     <span class="brand-icon" aria-hidden="true">🐾</span>
     @if (!collapsed()) {
@@ -10,7 +10,14 @@
 
   <nav class="sidebar-nav" aria-label="Main">
     @for (item of visibleItems(); track item.route) {
-      <a [routerLink]="item.route" routerLinkActive="active" class="nav-item" [title]="item.label">
+      <a
+        [routerLink]="item.route"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        class="nav-item"
+        [title]="item.label"
+        (click)="navigated.emit()"
+      >
         <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
         @if (!collapsed()) {
           <span class="nav-label">{{ item.label }}</span>

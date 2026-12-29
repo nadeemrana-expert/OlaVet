@@ -1,7 +1,9 @@
 @if (loading()) {
   <app-loading-spinner message="Loading vet profile…" />
 } @else if (vet(); as vet) {
-  <a routerLink="/vets" class="back-link">← Back to Veterinarians</a>
+  @if (!isOwnProfile()) {
+    <a routerLink="/vets" class="back-link">← Back</a>
+  }
   <div class="profile-header">
     <div class="avatar">👨‍⚕️</div>
     <div class="profile-info">

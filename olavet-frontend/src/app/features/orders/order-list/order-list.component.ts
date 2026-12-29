@@ -37,10 +37,15 @@ export class OrderListComponent {
   protected readonly loading = signal(true);
   protected readonly result = signal<PagedResult<MedicineOrderSummary> | null>(null);
 
-  /** An owner's orders are all theirs, so the owner column only matters to stores and admins. */
-  protected readonly showOwner = computed(
-    () => !this.auth.hasRole(RoleNames.PetOwner) || this.auth.hasRole(RoleNames.Admin),
-  );
+  // A column that would repeat the user's own name (or pharmacy) on every row is left out.
+  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
+  protected readonly isManager = computed(() => this.auth.hasRole(RoleNames.StoreManager));
+  protected readonly subtitle = computed(() => {
+    if (this.isOwner()) return 'Your medicine orders and their delivery';
+    return this.isManager()
+      ? 'Orders placed at your pharmacy: confirm, dispatch and deliver them'
+      : 'Medicine orders at every pharmacy';
+  });
 
   constructor() {
     // Reloads when the page changes; switchMap drops a response to an older page.

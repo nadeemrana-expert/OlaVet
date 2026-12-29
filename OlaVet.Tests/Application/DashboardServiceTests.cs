@@ -123,7 +123,7 @@ public sealed class DashboardServiceTests : IDisposable
         (await As(FakeCurrentUser.Owner(_bob.PetOwnerId)).GetAppointmentStatsAsync()).Data!.VetAppointments
             .Should().BeEquivalentTo(new { Scheduled = 0, Cancelled = 1 });
         (await As(FakeCurrentUser.LabTechnician(_lab.LabId)).GetAppointmentStatsAsync()).Data!.VetAppointments
-            .Should().Be(new AppointmentCountsDto(0, 0, 0, 0, 0, 0), "lab technicians don't see vet appointments");
+            .Should().Be(new AppointmentCountsDto(0, 0, 0, 0, 0, 0, 0, 0), "lab technicians don't see vet appointments");
         (await As(FakeCurrentUser.Unlinked(RoleNames.Vet)).GetAppointmentStatsAsync()).ErrorType.Should().Be(ErrorType.Forbidden);
     }
 
