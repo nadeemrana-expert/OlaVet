@@ -31,6 +31,7 @@ export function navItemsFor(user: Session | null): NavItem[] {
       { label: 'Pharmacies', icon: '💊', route: '/stores' },
       { label: 'Orders', icon: '🧾', route: '/orders' },
       { label: 'Reviews', icon: '⭐', route: '/reviews' },
+      { label: 'Catalogue', icon: '📚', route: '/catalogue' },
       { label: 'Staff Accounts', icon: '👥', route: '/staff' },
     ];
   }

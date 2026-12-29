@@ -79,6 +79,12 @@ export const routes: Routes = [
         loadChildren: () => import('./features/orders/orders.routes').then((m) => m.ordersRoutes),
       },
       {
+        path: 'catalogue',
+        canActivate: [permissionGuard(Permissions.CatalogueManage)],
+        loadChildren: () =>
+          import('./features/catalogue/catalogue.routes').then((m) => m.catalogueRoutes),
+      },
+      {
         path: 'staff',
         canActivate: [permissionGuard(Permissions.AdminUserManagement)],
         loadChildren: () => import('./features/staff/staff.routes').then((m) => m.staffRoutes),

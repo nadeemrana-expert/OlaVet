@@ -67,6 +67,9 @@ public static class Permissions
     public const string AdminUserManagement = "admin.users";
     public const string AdminRoleManagement = "admin.roles";
     public const string AdminReports = "admin.reports";
+
+    /// <summary>The medicines and lab tests every pharmacy and lab chooses from.</summary>
+    public const string CatalogueManage = "catalogue.manage";
     
     // =============================================
     // LAB PERMISSIONS

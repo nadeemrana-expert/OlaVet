@@ -11,3 +11,4 @@ export * from './dashboard.model';
 export * from './common.model';
 export * from './medical-record.model';
 export * from './staff.model';
+export * from './catalogue.model';

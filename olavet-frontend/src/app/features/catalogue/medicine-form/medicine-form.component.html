@@ -1,0 +1,81 @@
+<div class="form-page">
+  <a routerLink="/catalogue/medicines" class="back-link">← Back</a>
+  @if (loading()) {
+    <app-loading-spinner />
+  } @else if (notFound()) {
+    <p>This medicine could not be found.</p>
+  } @else {
+    <h1>{{ id === null ? 'Add Medicine' : 'Edit Medicine' }}</h1>
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
+      <div class="form-group">
+        <label for="medicineName">Name *</label>
+        <input id="medicineName" formControlName="medicineName" />
+        @if (f.medicineName.touched && f.medicineName.invalid) {
+          <span class="error">Enter a name of up to 150 characters</span>
+        }
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="mg">Strength (mg)</label>
+          <input id="mg" formControlName="mg" type="number" min="1" step="1" />
+          @if (f.mg.touched && f.mg.invalid) {
+            <span class="error">Enter 1 to 100,000, or leave empty</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="price">Standard price (PKR) *</label>
+          <input id="price" formControlName="price" type="number" min="0" step="0.01" />
+          @if (f.price.touched && f.price.invalid) {
+            <span class="error">Enter a price above 0</span>
+          }
+          <span class="hint">Pharmacies can set their own.</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="medicineTypeId">Type</label>
+          <select id="medicineTypeId" formControlName="medicineTypeId">
+            <option [ngValue]="null">Not set</option>
+            @for (t of types(); track t.medicineTypeId) {
+              <option [ngValue]="t.medicineTypeId">{{ t.typeName }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="manufacturer">Manufacturer</label>
+          <input id="manufacturer" formControlName="manufacturer" />
+          @if (f.manufacturer.touched && f.manufacturer.invalid) {
+            <span class="error">At most 100 characters</span>
+          }
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="description">Description</label>
+        <textarea id="description" formControlName="description" rows="3"></textarea>
+        @if (f.description.touched && f.description.invalid) {
+          <span class="error">At most 500 characters</span>
+        }
+      </div>
+      <label class="check">
+        <input type="checkbox" formControlName="requiresPrescription" />
+        <span>Needs a prescription</span>
+      </label>
+      @if (id !== null) {
+        <label class="check">
+          <input type="checkbox" formControlName="isActive" />
+          <span>
+            In use
+            <small
+              >Untick to retire it: it leaves every pharmacy's shelf and can't be ordered. Orders
+              already placed go ahead, and stock counts are kept in case you restore it.</small
+            >
+          </span>
+        </label>
+      }
+      <div class="form-actions">
+        <a routerLink="/catalogue/medicines" class="btn btn-cancel">Cancel</a>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">Save</button>
+      </div>
+    </form>
+  }
+</div>

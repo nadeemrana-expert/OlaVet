@@ -4,6 +4,7 @@
 // =============================================
 
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Entities.Lookups;
 
 namespace OlaVet.Domain.Interfaces;
 
@@ -31,6 +32,7 @@ public interface IUnitOfWork : IDisposable
     IReviewRepository Reviews { get; }
     IUserRepository Users { get; }
     IRoleRepository Roles { get; }
+    IRepository<MedicineType> MedicineTypes { get; }
     IRepository<LabTest> LabTests { get; }
     IRepository<LabTestSetting> LabTestSettings { get; }
     IRepository<WalletTransaction> WalletTransactions { get; }
