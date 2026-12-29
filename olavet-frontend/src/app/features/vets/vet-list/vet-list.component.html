@@ -52,6 +52,9 @@
           <h3>
             <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
           </h3>
+          @if (!vet.takesBookings) {
+            <span class="badge badge-default">Not taking bookings</span>
+          }
           <p class="specialization">{{ vet.specialization }}</p>
           <div class="rating">
             @if (vet.reviewCount) {
@@ -88,6 +91,9 @@
             <tr>
               <td>
                 <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+                @if (!vet.takesBookings) {
+                  <span class="badge badge-default">Not taking bookings</span>
+                }
               </td>
               <td>{{ vet.specialization }}</td>
               <td>

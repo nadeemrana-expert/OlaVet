@@ -58,6 +58,14 @@ public class VetAppointmentRepository : Repository<VetAppointment>, IVetAppointm
     public Task<bool> HasTreatedPetAsync(int vetId, int petId, CancellationToken cancellationToken = default) =>
         _dbSet.AnyAsync(a => a.VetId == vetId && a.PetId == petId, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<int, int>> CountUpcomingByVetAsync(DateTime fromUtc, CancellationToken cancellationToken = default) =>
+        await _dbSet
+            .Where(a => a.AppointmentDateTime >= fromUtc &&
+                        (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
+            .GroupBy(a => a.VetId)
+            .Select(g => new { VetId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.VetId, g => g.Count, cancellationToken);
+
     private IQueryable<VetAppointment> Filter(VetAppointmentFilter f) => _dbSet.AsNoTracking().Apply(f);
 
     private static IQueryable<VetAppointment> WithDetails(IQueryable<VetAppointment> query) =>

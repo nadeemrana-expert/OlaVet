@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
@@ -21,13 +22,13 @@ public class VetService(
 {
     public async Task<Result<PagedResult<VetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        var paged = await unitOfWork.Vets.GetPagedAsync(page, pageSize, v => v.IsActive, v => v.VetName, cancellationToken: ct);
+        var paged = await unitOfWork.Vets.GetPagedAsync(page, pageSize, Listed, v => v.VetName, cancellationToken: ct);
         var dtos = await WithRatings(paged.Items);
         return new PagedResult<VetDto>(dtos, paged.TotalCount, paged.Page, paged.PageSize);
     }
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetAllAsync(CancellationToken ct = default) =>
-        Result<IReadOnlyList<VetDto>>.Success(await WithRatings((await unitOfWork.Vets.FindAsync(v => v.IsActive, ct)).OrderBy(v => v.VetName)));
+        Result<IReadOnlyList<VetDto>>.Success(await WithRatings((await unitOfWork.Vets.FindAsync(Listed, ct)).OrderBy(v => v.VetName)));
 
     public async Task<Result<VetDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
@@ -46,7 +47,8 @@ public class VetService(
         }
 
         var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Vet, [id]);
-        return vet.ToDetailsDto(ratings.GetValueOrDefault(id));
+        var takesBookings = (await unitOfWork.Vets.GetTakingBookingsAsync([id], ct)).Contains(id);
+        return vet.ToDetailsDto(ratings.GetValueOrDefault(id), takesBookings);
     }
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetTopRatedAsync(int count, CancellationToken ct = default) =>
@@ -55,10 +57,10 @@ public class VetService(
     public async Task<Result<IReadOnlyList<VetDto>>> SearchAsync(string term, CancellationToken ct = default) =>
         string.IsNullOrWhiteSpace(term)
             ? Result<IReadOnlyList<VetDto>>.Failure("Search term is required", ErrorType.Validation)
-            : Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.SearchAsync(term.Trim())));
+            : Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.SearchAsync(term.Trim(), bookableOnly: !currentUser.IsAdmin())));
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetBySpecializationAsync(string specialization, CancellationToken ct = default) =>
-        Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.GetBySpecializationAsync(specialization.Trim())));
+        Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.GetBySpecializationAsync(specialization.Trim(), bookableOnly: !currentUser.IsAdmin())));
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetAvailableAsync(DateTimeOffset at, CancellationToken ct = default)
     {
@@ -94,7 +96,7 @@ public class VetService(
         await unitOfWork.Vets.AddAsync(vet, ct);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Vet {VetId} created", vet.VetId);
-        return vet.ToDto(rating: null);
+        return vet.ToDto(rating: null, takesBookings: true);
     }
 
     public async Task<Result<VetDto>> UpdateAsync(int id, UpdateVetDto dto, CancellationToken ct = default)
@@ -185,12 +187,19 @@ public class VetService(
 
     // ------------------------------------------------------------------ helpers
 
+    /// <summary>
+    /// The vets a list shows: those who take bookings. Admins also get deactivated ones, marked as such, or they
+    /// couldn't manage them. Looking a vet up by id works for everyone: past visits link there.
+    /// </summary>
+    private Expression<Func<Vet, bool>> Listed => currentUser.IsAdmin() ? v => v.IsActive : Vet.TakesBookings;
+
     /// <summary>Maps vets to DTOs with their ratings, fetched for all of them in one grouped query.</summary>
     private async Task<IReadOnlyList<VetDto>> WithRatings(IEnumerable<Vet> vets)
     {
         var list = vets.ToList();
         var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Vet, list.Select(v => v.VetId).ToList());
-        return list.Select(v => v.ToDto(ratings.GetValueOrDefault(v.VetId))).ToList();
+        var takingBookings = await unitOfWork.Vets.GetTakingBookingsAsync(list.Select(v => v.VetId).ToList());
+        return list.Select(v => v.ToDto(ratings.GetValueOrDefault(v.VetId), takingBookings.Contains(v.VetId))).ToList();
     }
 
     private async Task<bool> LicenseTaken(string? license, int? exceptVetId, CancellationToken ct) =>

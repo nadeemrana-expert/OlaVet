@@ -180,6 +180,73 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
     }
 
     [PostgresFact]
+    public async Task A_deactivated_vet_gets_no_new_bookings_but_keeps_the_ones_already_paid_for()
+    {
+        // A vet of our own, so the other tests' demo vets stay bookable.
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var vet = await (await admin.Http.PostAsJsonAsync("/api/vets", new { vetName = "Dr. Leaving", specialization = "Departures", clinicLocation = "Lahore", fee = 500, contactNumber = "0300-1234567" }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var vetId = vet.GetProperty("vetId").GetInt32();
+        var windows = Enum.GetNames<DayOfWeek>().Select(d => new { dayOfWeek = d, startTime = "09:00", endTime = "12:00", slotDurationMinutes = 30 });
+        (await admin.Http.PutAsJsonAsync($"/api/vets/{vetId}/availability", new { windows })).EnsureSuccessStatusCode();
+        var (owner, ownerId, petId) = await NewOwnerAsync(2000);
+        var day = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3)).ToString("yyyy-MM-dd");
+        var slotsUrl = $"/api/appointments/vet/available-slots?vetId={vetId}&date={day}";
+        var slots = (await owner.Http.GetFromJsonAsync<JsonElement>(slotsUrl)).EnumerateArray().Select(s => s.GetProperty("startTime").GetDateTimeOffset()).ToList();
+        Task<HttpResponseMessage> Book(DateTimeOffset at) => owner.Http.PostAsJsonAsync("/api/appointments/vet",
+            new { petId, petOwnerId = ownerId, vetId, appointmentType = "Clinic", appointmentDateTime = at });
+
+        // No account yet: bookable, as admins look after such vets.
+        (await Book(slots[0])).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        (await admin.Http.PostAsJsonAsync("/api/auth/create-staff-account", new
+        {
+            email = $"vet-{Guid.NewGuid():N}@integration.test", password = PostgresDatabase.Password, firstName = "Lee", lastName = "Ving", role = "Vet", entityId = vetId,
+        })).EnsureSuccessStatusCode();
+        var account = (await admin.Http.GetFromJsonAsync<JsonElement>("/api/staff")).EnumerateArray()
+            .Single(s => s.GetProperty("role").GetString() == "Vet" && s.GetProperty("entityId").GetInt32() == vetId);
+        account.GetProperty("upcomingVisits").GetInt32().Should().Be(1);
+        var staffUrl = $"/api/staff/{account.GetProperty("userId").GetInt32()}";
+        (await admin.Http.PatchAsJsonAsync(staffUrl, new { isActive = false })).EnsureSuccessStatusCode();
+
+        // Gone from everything an owner chooses from, and refused if asked for directly.
+        foreach (var list in new[] { "/api/vets?pageSize=100", "/api/vets/search?term=leaving", "/api/vets/with-ratings", "/api/vets/specialization/Departures" })
+        {
+            Items(await owner.Http.GetFromJsonAsync<JsonElement>(list)).Select(v => v.GetProperty("vetId").GetInt32()).Should().NotContain(vetId, list);
+            Items(await admin.Http.GetFromJsonAsync<JsonElement>(list)).Single(v => v.GetProperty("vetId").GetInt32() == vetId)
+                .GetProperty("takesBookings").GetBoolean().Should().BeFalse(list);
+        }
+
+        (await owner.Http.GetAsync(slotsUrl)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var refused = await Book(slots[1]);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("no longer taking bookings");
+        (await WalletAsync(owner, ownerId)).Should().Be(1500, "only the first visit was paid");
+
+        // The profile still opens (past visits link to it), and the admin finds the paid visit and refunds it.
+        (await owner.Http.GetAsync($"/api/vets/{vetId}/details")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var left = Items(await admin.Http.GetFromJsonAsync<JsonElement>($"/api/appointments/vet?vetId={vetId}&upcoming=true")).ToList();
+        left.Should().ContainSingle();
+        (await admin.Http.PatchAsJsonAsync($"/api/appointments/vet/{left[0].GetProperty("vetAppointmentId").GetInt32()}/status", new { status = "Cancelled" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WalletAsync(owner, ownerId)).Should().Be(2000);
+
+        (await admin.Http.PatchAsJsonAsync(staffUrl, new { isActive = true })).EnsureSuccessStatusCode();
+        (await Book(slots[1])).StatusCode.Should().Be(HttpStatusCode.Created, "reactivated");
+    }
+
+    [PostgresFact]
+    public async Task A_vet_cannot_filter_their_way_to_a_colleagues_appointments()
+    {
+        var vet = await _api.SignInAsync("vet1@demo.olavet.local");
+        var mine = vet.Id("vetId")!.Value;
+
+        (await vet.Http.GetAsync($"/api/appointments/vet?vetId={mine + 1}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        Items(await vet.Http.GetFromJsonAsync<JsonElement>("/api/appointments/vet?pageSize=100"))
+            .Should().OnlyContain(a => a.GetProperty("vetId").GetInt32() == mine);
+    }
+
+    [PostgresFact]
     public async Task Staff_accounts_are_for_admins_and_list_only_staff()
     {
         foreach (var email in new[] { "vet1@demo.olavet.local", "store1@demo.olavet.local", "lab1@demo.olavet.local", "owner1@demo.olavet.local" })
@@ -197,6 +264,12 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static IEnumerable<JsonElement> Items(JsonElement json) =>
+        json.ValueKind == JsonValueKind.Array ? json.EnumerateArray() : json.GetProperty("items").EnumerateArray();
+
+    private static async Task<decimal> WalletAsync(SignedInClient owner, int ownerId) =>
+        (await owner.Http.GetFromJsonAsync<JsonElement>($"/api/petowners/{ownerId}")).GetProperty("wallet").GetDecimal();
 
     private async Task<(int MedicineId, int Quantity, decimal ListPrice)> StockedItemAsync(int storeId)
     {

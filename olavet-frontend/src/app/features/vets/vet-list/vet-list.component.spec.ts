@@ -13,6 +13,7 @@ const vet = (vetId: number, vetName: string): Vet => ({
   fee: 2500,
   contactNumber: '0300-0000000',
   isActive: true,
+  takesBookings: true,
   averageRating: 4.5,
   reviewCount: 2,
 });

@@ -75,6 +75,15 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
                   <span [class]="a.isActive ? 'badge badge-success' : 'badge badge-default'">
                     {{ a.isActive ? 'Active' : 'Deactivated' }}
                   </span>
+                  @if (!a.isActive && a.upcomingVisits) {
+                    <a
+                      class="visits"
+                      routerLink="/appointments"
+                      [queryParams]="{ vetId: a.entityId }"
+                    >
+                      {{ visits(a.upcomingVisits) }} still booked →
+                    </a>
+                  }
                 </td>
                 <td>
                   <button
@@ -110,6 +119,11 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
       .toolbar {
         margin-bottom: 1.25rem;
       }
+      .visits {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.8rem;
+      }
     `,
   ],
 })
@@ -136,10 +150,21 @@ export class StaffListComponent implements OnInit {
 
   protected readonly deactivateMessage = computed(() => {
     const a = this.pending();
-    return a
-      ? `${a.firstName} ${a.lastName} will be signed out and can't sign in until you reactivate the account. Nothing they did is removed.`
-      : '';
+    if (!a) return '';
+    const name = `${a.firstName} ${a.lastName}`;
+    // The part that needs acting on comes first.
+    const paid = a.upcomingVisits
+      ? [
+          `${this.visits(a.upcomingVisits)} with ${name} ${a.upcomingVisits === 1 ? 'is' : 'are'} booked and paid for, and will NOT be cancelled or refunded by this. Afterwards, open them from this list to cancel and refund each one.`,
+        ]
+      : [];
+    const signIn = `${name} will be signed out and can't sign in until you reactivate the account.${a.role === 'Vet' ? ' Owners can no longer book them.' : ''} Nothing they did is removed.`;
+    return [...paid, signIn].join('\n\n');
   });
+
+  protected visits(count: number): string {
+    return count === 1 ? '1 visit' : `${count} visits`;
+  }
 
   ngOnInit(): void {
     this.staff.getAll().subscribe({

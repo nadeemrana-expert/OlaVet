@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -33,6 +41,15 @@ export class AppointmentListComponent {
   private readonly auth = inject(AuthService);
 
   protected readonly pageSize = 10;
+  /** ?vetId= (from Staff Accounts): that vet's upcoming visits only, e.g. to cancel them once the vet has left. */
+  readonly vetId = input(undefined, {
+    transform: (value: unknown) => numberAttribute(value, 0) || undefined,
+  });
+  /** Their name, once a visit is loaded. */
+  protected readonly filteredVet = computed(() => {
+    const first = this.result()?.items[0];
+    return first && 'vetName' in first ? first.vetName : 'this vet';
+  });
   // The API lists vet appointments to admins, owners and vets (a lab technician gets 403), and lab
   // appointments to admins, owners, the lab's technicians and vets (their patients' tests).
   protected readonly showVetTab = computed(() =>
@@ -46,6 +63,7 @@ export class AppointmentListComponent {
   protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
   protected readonly isVet = computed(() => this.auth.hasRole(RoleNames.Vet));
   protected readonly subtitle = computed(() => {
+    if (this.vetId()) return "One vet's upcoming visits";
     if (this.isOwner()) return "Your pets' vet visits and lab tests";
     if (this.isVet()) return "Your visits, and your patients' lab tests";
     return this.auth.hasRole(RoleNames.LabTechnician)
@@ -68,10 +86,12 @@ export class AppointmentListComponent {
 
   constructor() {
     // Reloads when the tab or page changes; switchMap drops a response to an older query.
-    toObservable(computed(() => ({ tab: this.activeTab(), page: this.currentPage() })))
+    toObservable(
+      computed(() => ({ tab: this.activeTab(), page: this.currentPage(), vetId: this.vetId() })),
+    )
       .pipe(
         tap(() => this.loading.set(true)),
-        switchMap(({ tab, page }) => this.fetch(tab, page)),
+        switchMap(({ tab, page, vetId }) => this.fetch(tab, page, vetId)),
         takeUntilDestroyed(),
       )
       .subscribe((result) => {
@@ -94,10 +114,18 @@ export class AppointmentListComponent {
     this.currentPage.set(1);
   }
 
-  private fetch(tab: 'vet' | 'lab', page: number): Observable<PagedResult<AppointmentRow> | null> {
+  private fetch(
+    tab: 'vet' | 'lab',
+    page: number,
+    vetId: number | undefined,
+  ): Observable<PagedResult<AppointmentRow> | null> {
     const request: Observable<PagedResult<AppointmentRow>> =
       tab === 'vet'
-        ? this.appointmentService.getVetAppointments(page, this.pageSize)
+        ? this.appointmentService.getVetAppointments(
+            page,
+            this.pageSize,
+            vetId ? { vetId, upcoming: true } : {},
+          )
         : this.appointmentService.getLabAppointments(page, this.pageSize);
     // The error interceptor has shown a toast; fall back to the empty state.
     return request.pipe(catchError(() => of(null)));

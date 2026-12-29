@@ -27,13 +27,12 @@ public class VetRepository : Repository<Vet>, IVetRepository
             .FirstOrDefaultAsync(v => v.VetId == vetId);
     }
 
-    public async Task<IEnumerable<Vet>> SearchAsync(string searchTerm)
+    public async Task<IEnumerable<Vet>> SearchAsync(string searchTerm, bool bookableOnly)
     {
         var lowerSearchTerm = searchTerm.ToLower();
 
-        return await _dbSet
-            .Where(v => v.IsActive &&
-                       (v.VetName.ToLower().Contains(lowerSearchTerm) ||
+        return await Listed(bookableOnly)
+            .Where(v => (v.VetName.ToLower().Contains(lowerSearchTerm) ||
                         (v.Specialization != null &&
                          v.Specialization.ToLower().Contains(lowerSearchTerm))))
             .OrderBy(v => v.VetName)
@@ -41,11 +40,10 @@ public class VetRepository : Repository<Vet>, IVetRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Vet>> GetBySpecializationAsync(string specialization)
+    public async Task<IEnumerable<Vet>> GetBySpecializationAsync(string specialization, bool bookableOnly)
     {
-        return await _dbSet
-            .Where(v => v.IsActive &&
-                       v.Specialization != null &&
+        return await Listed(bookableOnly)
+            .Where(v => v.Specialization != null &&
                        v.Specialization.ToLower() == specialization.ToLower())
             .OrderBy(v => v.Fee)
             .ToListAsync();
@@ -56,10 +54,9 @@ public class VetRepository : Repository<Vet>, IVetRepository
         var dayOfWeek = dateTime.DayOfWeek;
         var timeOfDay = TimeOnly.FromDateTime(dateTime);
 
-        return await _dbSet
+        return await Listed(bookableOnly: true)
             .Include(v => v.Availabilities)
-            .Where(v => v.IsActive &&
-                       v.Availabilities.Any(a =>
+            .Where(v => v.Availabilities.Any(a =>
                            a.DayOfWeek == dayOfWeek &&
                            a.IsAvailable &&
                            a.StartTime <= timeOfDay &&
@@ -67,17 +64,20 @@ public class VetRepository : Repository<Vet>, IVetRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<Vet>> GetTopRatedAsync(int count = 10)
-    {
-        var rankedIds = await _context.VetReviews
-            .GroupBy(r => r.VetId)
-            .Select(g => new { VetId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
-            .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
+    public async Task<IEnumerable<Vet>> GetTopRatedAsync(int count = 10) =>
+        await Listed(bookableOnly: true)
+            .Where(v => v.VetReviews.Any())
+            .OrderByDescending(v => v.VetReviews.Average(r => r.Rating))
+            .ThenByDescending(v => v.VetReviews.Count)
+            .ThenBy(v => v.VetName)
             .Take(count)
-            .Select(x => x.VetId)
+            .AsNoTracking()
             .ToListAsync();
 
-        var vets = await _dbSet.Where(v => v.IsActive && rankedIds.Contains(v.VetId)).AsNoTracking().ToListAsync();
-        return vets.OrderBy(v => rankedIds.IndexOf(v.VetId)); // SQL "IN" doesn't preserve the ranking
-    }
+    public async Task<IReadOnlySet<int>> GetTakingBookingsAsync(IReadOnlyCollection<int> vetIds, CancellationToken cancellationToken = default) =>
+        (await _dbSet.Where(Vet.TakesBookings).Where(v => vetIds.Contains(v.VetId)).Select(v => v.VetId).ToListAsync(cancellationToken))
+            .ToHashSet();
+
+    private IQueryable<Vet> Listed(bool bookableOnly) =>
+        bookableOnly ? _dbSet.Where(Vet.TakesBookings) : _dbSet.Where(v => v.IsActive);
 }

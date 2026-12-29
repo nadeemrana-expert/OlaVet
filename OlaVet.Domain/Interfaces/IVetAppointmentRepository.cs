@@ -55,4 +55,7 @@ public interface IVetAppointmentRepository : IRepository<VetAppointment>
     /// Get appointments requiring follow-up
     /// </summary>
     Task<IEnumerable<VetAppointment>> GetRequiringFollowUpAsync();
+
+    /// <summary>How many pending or confirmed appointments from <paramref name="fromUtc"/> on each vet has; vets with none are absent.</summary>
+    Task<IReadOnlyDictionary<int, int>> CountUpcomingByVetAsync(DateTime fromUtc, CancellationToken cancellationToken = default);
 }

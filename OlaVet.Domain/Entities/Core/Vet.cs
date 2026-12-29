@@ -3,6 +3,7 @@
 // Veterinarian entity
 // =============================================
 
+using System.Linq.Expressions;
 using OlaVet.Domain.Common;
 
 namespace OlaVet.Domain.Entities;
@@ -52,6 +53,16 @@ public class Vet : BaseEntity
     public virtual ICollection<VetAvailability> Availabilities { get; set; } 
         = new List<VetAvailability>();
     
+    /// <summary>The sign-in account, at most one; empty for a vet without an account.</summary>
+    public virtual ICollection<ApplicationUser> Accounts { get; set; } = new List<ApplicationUser>();
+
+    /// <summary>
+    /// Vets who can be booked: not removed, and not deactivated under Staff Accounts, since someone who can't sign
+    /// in can't confirm or complete a visit. A vet who never had an account can be booked; admins handle those.
+    /// </summary>
+    public static readonly Expression<Func<Vet, bool>> TakesBookings =
+        v => v.IsActive && (!v.Accounts.Any() || v.Accounts.Any(a => a.IsActive));
+
     /// <summary>
     /// All appointments for this vet
     /// </summary>

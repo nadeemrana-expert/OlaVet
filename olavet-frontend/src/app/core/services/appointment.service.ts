@@ -25,8 +25,15 @@ export class AppointmentService {
 
   // ── Vet Appointments ─────────────────────────
 
-  getVetAppointments(page = 1, pageSize = 10): Observable<PagedResult<VetAppointment>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+  /** `upcoming`: only pending and confirmed visits from now on, soonest first. */
+  getVetAppointments(
+    page = 1,
+    pageSize = 10,
+    filter: { vetId?: number; upcoming?: boolean } = {},
+  ): Observable<PagedResult<VetAppointment>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (filter.vetId) params = params.set('vetId', filter.vetId);
+    if (filter.upcoming) params = params.set('upcoming', true);
     return this.http.get<PagedResult<VetAppointment>>(`${this.apiUrl}/vet`, { params });
   }
 

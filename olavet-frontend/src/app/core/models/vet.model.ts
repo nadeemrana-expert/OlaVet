@@ -14,6 +14,8 @@ export interface Vet {
   yearsOfExperience?: number;
   licenseNumber?: string;
   isActive: boolean;
+  /** False once the vet's account is deactivated; only admins still get such vets in lists. */
+  takesBookings: boolean;
   /** 0 when the vet has no reviews yet. */
   averageRating: number;
   reviewCount: number;

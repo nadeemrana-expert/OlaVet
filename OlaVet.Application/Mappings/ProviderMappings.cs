@@ -17,7 +17,7 @@ public static class ProviderMappings
 
     // ------------------------------------------------------------------ vets
 
-    public static VetDto ToDto(this Vet vet, RatingSummary? rating) => new()
+    public static VetDto ToDto(this Vet vet, RatingSummary? rating, bool takesBookings) => new()
     {
         VetId = vet.VetId,
         VetName = vet.VetName,
@@ -29,19 +29,20 @@ public static class ProviderMappings
         YearsOfExperience = vet.YearsOfExperience,
         LicenseNumber = vet.LicenseNumber,
         IsActive = vet.IsActive,
+        TakesBookings = takesBookings,
         AverageRating = rating?.AverageRating ?? 0,
         ReviewCount = rating?.ReviewCount ?? 0,
     };
 
-    public static VetDetailsDto ToDetailsDto(this Vet vet, RatingSummary? rating)
+    public static VetDetailsDto ToDetailsDto(this Vet vet, RatingSummary? rating, bool takesBookings)
     {
-        var dto = vet.ToDto(rating);
+        var dto = vet.ToDto(rating, takesBookings);
         return new VetDetailsDto
         {
             VetId = dto.VetId, VetName = dto.VetName, Specialization = dto.Specialization,
             ClinicLocation = dto.ClinicLocation, Fee = dto.Fee, ContactNumber = dto.ContactNumber, Email = dto.Email,
             YearsOfExperience = dto.YearsOfExperience, LicenseNumber = dto.LicenseNumber, IsActive = dto.IsActive,
-            AverageRating = dto.AverageRating, ReviewCount = dto.ReviewCount,
+            TakesBookings = dto.TakesBookings, AverageRating = dto.AverageRating, ReviewCount = dto.ReviewCount,
             Qualifications = vet.EducationQualifications
                 .OrderByDescending(q => q.YearOfDegree)
                 .Select(q => new QualificationDto { QualificationName = q.QualificationName, Institute = q.Institute, YearOfDegree = q.YearOfDegree })

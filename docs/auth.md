@@ -106,6 +106,10 @@ the cookie is first-party, so it can use the strictest setting.
 - **Admins manage them under Staff Accounts.** Deactivating an account (`PATCH /api/staff/{id}`) blocks
   sign-in and revokes its refresh tokens. An access token already issued works until it expires, at most
   15 minutes. Nothing the person did is deleted, and the account can be reactivated.
+- **Deactivating a vet also stops new bookings** (`Vet.TakesBookings`): owners no longer find them, and the API
+  refuses slots and bookings. Visits already booked and paid for stay, because cancelling moves money. Staff
+  Accounts shows how many are left and links to them; cancelling one refunds the owner. A vet who never had
+  an account can still be booked.
 - **First passwords:** the admin chooses one, and the person replaces it under **Change password** in the
   user menu. The app doesn't force them to.
 

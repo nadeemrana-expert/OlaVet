@@ -19,6 +19,9 @@ public record VetDto
     public string? LicenseNumber { get; init; }
     public bool IsActive { get; init; }
 
+    /// <summary>False once the vet's account is deactivated: their profile and history stay, new visits can't be booked.</summary>
+    public bool TakesBookings { get; init; }
+
     /// <summary>0 when the vet has no reviews yet.</summary>
     public double AverageRating { get; init; }
     public int ReviewCount { get; init; }

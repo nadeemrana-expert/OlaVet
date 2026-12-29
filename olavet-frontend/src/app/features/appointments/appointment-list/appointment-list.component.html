@@ -8,7 +8,12 @@
   }
 </div>
 
-@if (showVetTab() && showLabTab()) {
+@if (vetId()) {
+  <p class="filter" role="status">
+    Upcoming visits with {{ filteredVet() }}. Open one to cancel it, which refunds the owner.
+    <a routerLink="/appointments">Show all appointments</a>
+  </p>
+} @else if (showVetTab() && showLabTab()) {
   <div class="tabs">
     <button
       type="button"
@@ -35,7 +40,13 @@
   <app-empty-state
     icon="📅"
     title="No appointments"
-    [message]="canBook() ? 'Book one with + New Appointment.' : 'New bookings appear here.'"
+    [message]="
+      vetId()
+        ? 'This vet has no upcoming visits.'
+        : canBook()
+          ? 'Book one with + New Appointment.'
+          : 'New bookings appear here.'
+    "
   />
 } @else if (result(); as page) {
   <div class="table-card">
