@@ -33,8 +33,32 @@ public record InventoryItemDto
     public int MedicineId { get; init; }
     public string MedicineName { get; init; } = string.Empty;
     public int? Mg { get; init; }
+
+    /// <summary>What an owner pays per unit at this store.</summary>
     public decimal Price { get; init; }
+
+    /// <summary>The catalogue price, which applies unless the store set its own.</summary>
+    public decimal ListPrice { get; init; }
+
     public int Quantity { get; init; }
     public bool RequiresPrescription { get; init; }
     public DateTime? LastRestocked { get; init; }
 }
+
+/// <summary>PUT /stores/{id}/inventory/{medicineId}: the stock and price of one medicine, added if it's new to the store.</summary>
+public record UpdateInventoryDto
+{
+    public int Quantity { get; init; }
+
+    /// <summary>
+    /// The quantity the manager was looking at, or null when adding a medicine. If orders have changed the stock
+    /// since, the update is refused (409) rather than overwriting it.
+    /// </summary>
+    public int? ExpectedQuantity { get; init; }
+
+    /// <summary>The store's own price; null sells at the catalogue price.</summary>
+    public decimal? Price { get; init; }
+}
+
+/// <summary>A catalogue medicine a store could start stocking.</summary>
+public record MedicineOptionDto(int MedicineId, string MedicineName, int? Mg, string? Manufacturer, decimal ListPrice, bool RequiresPrescription);

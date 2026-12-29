@@ -5,8 +5,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
+using OlaVet.API.Security;
 using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.DTOs.Store;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 
@@ -33,6 +35,28 @@ public class StoresController(IStoreService stores) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetWithInventory(int id, CancellationToken ct) =>
         this.ToActionResult(await stores.GetWithInventoryAsync(id, ct));
+
+    /// <summary>Catalogue medicines the store doesn't stock yet, by name. For its manager and admins.</summary>
+    [HttpGet("{id:int}/medicines-to-add")]
+    [HasPermission(Permissions.StoresUpdate)]
+    [ProducesResponseType<IReadOnlyList<MedicineOptionDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMedicinesToAdd(int id, [FromQuery] string? search, CancellationToken ct) =>
+        this.ToActionResult(await stores.GetMedicinesToAddAsync(id, search, ct));
+
+    /// <summary>
+    /// Sets the stock and price of one medicine, adding it if it's new to the store. For its manager and admins.
+    /// 409 when the stock changed since <c>expectedQuantity</c> was read.
+    /// </summary>
+    [HttpPut("{id:int}/inventory/{medicineId:int}")]
+    [HasPermission(Permissions.StoresUpdate)]
+    [ProducesResponseType<InventoryItemDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateInventory(int id, int medicineId, UpdateInventoryDto dto, CancellationToken ct) =>
+        this.ToActionResult(await stores.UpdateInventoryAsync(id, medicineId, dto, ct));
 
     [HttpGet("with-ratings")]
     [ProducesResponseType<IReadOnlyList<StoreDto>>(StatusCodes.Status200OK)]

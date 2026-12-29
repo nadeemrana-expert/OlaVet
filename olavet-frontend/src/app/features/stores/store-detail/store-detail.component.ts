@@ -13,12 +13,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { StockEditorComponent } from '../stock-editor/stock-editor.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-store-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, StockEditorComponent],
   template: `
     @if (loading()) {
       <app-loading-spinner />
@@ -37,18 +38,28 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           </a>
         }
       </div>
-      <h3>Inventory</h3>
-      <div class="inventory-grid">
-        @for (item of store.inventory; track item.inventoryId) {
-          <div class="med-card">
-            <h4>{{ item.medicineName }}</h4>
-            <p class="price">{{ item.price | money }}</p>
-            <span class="stock" [class.low]="item.quantity < 10">Stock: {{ item.quantity }}</span>
-          </div>
-        } @empty {
-          <p class="no-data">No medicines listed.</p>
-        }
-      </div>
+      <h2>{{ canManage() ? 'Stock and prices' : 'Medicines' }}</h2>
+      @if (canManage()) {
+        <app-stock-editor
+          [storeId]="store.storeId"
+          [inventory]="store.inventory"
+          (stale)="load(store.storeId)"
+        />
+      } @else {
+        <div class="inventory-grid">
+          @for (item of store.inventory; track item.inventoryId) {
+            <div class="med-card">
+              <h4>{{ item.medicineName }}</h4>
+              <p class="price">{{ item.price | money }}</p>
+              <span class="stock" [class.low]="item.quantity < 10">{{
+                item.quantity ? 'Stock: ' + item.quantity : 'Out of stock'
+              }}</span>
+            </div>
+          } @empty {
+            <p class="no-data">No medicines listed.</p>
+          }
+        </div>
+      }
     }
   `,
   styles: [
@@ -71,7 +82,8 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           margin: 0.25rem 0 0;
         }
       }
-      h3 {
+      h2 {
+        font-size: 1.15rem;
         margin: 0 0 1rem;
       }
       .order-btn {
@@ -125,6 +137,12 @@ export class StoreDetailComponent implements OnInit {
 
   protected readonly store = signal<StoreWithInventory | null>(null);
   protected readonly loading = signal(true);
+  /** Its manager, and admins; the API checks the same. */
+  protected readonly canManage = computed(
+    () =>
+      this.auth.hasPermission(Permissions.StoresUpdate) &&
+      (this.auth.hasRole(RoleNames.Admin) || this.isOwnStore()),
+  );
   protected readonly canOrder = computed(
     () =>
       this.auth.hasRole(RoleNames.PetOwner) && this.auth.hasPermission(Permissions.OrdersCreate),
@@ -136,7 +154,10 @@ export class StoreDetailComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    this.load(Number(this.route.snapshot.paramMap.get('id')));
+  }
+
+  protected load(id: number): void {
     this.storeService.getWithInventory(id).subscribe({
       next: (s) => {
         this.store.set(s);

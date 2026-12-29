@@ -319,6 +319,27 @@ deployment would move the bytes to object storage, such as S3 or Cloudflare R2: 
 `stored_file_contents` table would become an object key, and only `StoredFileRepository` would
 change.
 
+### 16. One catalogue, with each pharmacy's and lab's own prices
+
+**Gap:** medicines and lab tests had one price for everyone, every lab offered every test, and staff
+had no way to change any of it.
+
+**Decision:** the shared catalogues (`medicines`, `lab_tests`) stay, and a pharmacy or lab stores only
+how it differs:
+
+| | Where | No value means |
+|---|---|---|
+| A pharmacy's price | `inventories.price` | the catalogue price |
+| A lab's fee, before its discount | `lab_test_settings.fee` | the catalogue fee |
+| Whether a lab offers a test | `lab_test_settings.is_offered` | offered |
+
+- **Nothing to set up:** a new test or lab works without any rows, and a changed catalogue price reaches
+  everyone who hasn't set their own.
+- **Past orders and bookings keep what they were charged** (`unit_price` and `fee` are copied when placed).
+- **Stock edits can't undo sales:** the manager's save carries the quantity they were looking at
+  (`expectedQuantity`). If an order changed it meanwhile, the API answers 409 and the page reloads. The
+  row version covers an order at the very same moment.
+
 ## Seeding
 
 | What | How | Why |

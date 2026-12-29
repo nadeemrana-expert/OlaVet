@@ -243,6 +243,21 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<Medicine>> GetMedicinesNotStockedAsync(int storeId, string? search, int count,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Medicines.AsNoTracking()
+            .Where(m => m.IsActive && !m.Inventories.Any(i => i.StoreId == storeId));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(m => m.MedicineName.ToLower().Contains(term) ||
+                                     (m.Manufacturer != null && m.Manufacturer.ToLower().Contains(term)));
+        }
+
+        return await query.OrderBy(m => m.MedicineName).ThenBy(m => m.MG).ThenBy(m => m.MedicineId).Take(count).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Inventory>> GetInventoryAsync(int storeId, IReadOnlyCollection<int> medicineIds)
     {
         // Tracked: placing an order reads these rows and may later reserve stock on them.

@@ -201,6 +201,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("medicine_id");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price");
+
                     b.Property<int>("Quantity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -235,6 +240,8 @@ namespace OlaVet.Infrastructure.Data.Migrations
 
                     b.ToTable("inventories", null, t =>
                         {
+                            t.HasCheckConstraint("ck_inventories_price", "price > 0");
+
                             t.HasCheckConstraint("ck_inventories_quantity", "quantity >= 0");
                         });
                 });
@@ -633,6 +640,37 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_lab_tests_lab_test_type");
 
                     b.ToTable("lab_tests", (string)null);
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.LabTestSetting", b =>
+                {
+                    b.Property<int>("LabId")
+                        .HasColumnType("integer")
+                        .HasColumnName("lab_id");
+
+                    b.Property<int>("LabTestId")
+                        .HasColumnType("integer")
+                        .HasColumnName("lab_test_id");
+
+                    b.Property<decimal?>("Fee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("fee");
+
+                    b.Property<bool>("IsOffered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_offered");
+
+                    b.HasKey("LabId", "LabTestId")
+                        .HasName("pk_lab_test_settings");
+
+                    b.HasIndex("LabTestId")
+                        .HasDatabaseName("ix_lab_test_settings_lab_test_id");
+
+                    b.ToTable("lab_test_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lab_test_settings_fee", "fee > 0");
+                        });
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.Lookups.MedicineType", b =>
@@ -2134,6 +2172,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         new
                         {
                             RoleId = 4,
+                            PermissionId = 28
+                        },
+                        new
+                        {
+                            RoleId = 4,
                             PermissionId = 5
                         },
                         new
@@ -2155,6 +2198,11 @@ namespace OlaVet.Infrastructure.Data.Migrations
                         {
                             RoleId = 5,
                             PermissionId = 30
+                        },
+                        new
+                        {
+                            RoleId = 5,
+                            PermissionId = 32
                         },
                         new
                         {
@@ -3091,6 +3139,27 @@ namespace OlaVet.Infrastructure.Data.Migrations
                     b.Navigation("LabAppointment");
 
                     b.Navigation("PetOwner");
+                });
+
+            modelBuilder.Entity("OlaVet.Domain.Entities.LabTestSetting", b =>
+                {
+                    b.HasOne("OlaVet.Domain.Entities.Lab", "Lab")
+                        .WithMany()
+                        .HasForeignKey("LabId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_test_settings_labs_lab_id");
+
+                    b.HasOne("OlaVet.Domain.Entities.LabTest", "LabTest")
+                        .WithMany()
+                        .HasForeignKey("LabTestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lab_test_settings_lab_tests_lab_test_id");
+
+                    b.Navigation("Lab");
+
+                    b.Navigation("LabTest");
                 });
 
             modelBuilder.Entity("OlaVet.Domain.Entities.MedicalRecord", b =>

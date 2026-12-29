@@ -122,7 +122,7 @@ export function cardsFor(stats: DashboardStats | null): DashboardCard[] {
       return [
         card('⏳', 'Orders to confirm', stats.pendingOrders, ORANGE, '/orders'),
         card('📦', 'All orders', stats.medicineOrders, BLUE, '/orders'),
-        card('💊', 'Medicines in stock', stats.medicines, GREEN),
+        card('💊', 'Medicines in stock', stats.medicines, GREEN, '/stores'),
       ];
     default:
       return [];

@@ -21,8 +21,14 @@ public interface ILabService
     Task<Result<RatingDistributionDto>> GetRatingDistributionAsync(int id, CancellationToken ct = default);
 
     /// <summary>
-    /// The active tests that can be booked, by name. With <paramref name="labId"/>, <c>Price</c> is that lab's
-    /// price (its discount applied); without it, the list price.
+    /// The active tests that can be booked, by name. With <paramref name="labId"/>, only those the lab offers, and
+    /// <c>Price</c> is what it charges (its own fee, if set, less its discount); without it, the list price.
     /// </summary>
     Task<Result<IReadOnlyList<LabTestDto>>> GetTestsAsync(int? labId, CancellationToken ct = default);
+
+    /// <summary>The whole catalogue with what this lab offers and charges (its technicians or an admin).</summary>
+    Task<Result<IReadOnlyList<LabTestSettingDto>>> GetTestSettingsAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Whether the lab offers a test, and at what fee (its technicians or an admin). Bookings keep their fee.</summary>
+    Task<Result<LabTestSettingDto>> UpdateTestSettingAsync(int id, int testId, UpdateLabTestSettingDto dto, CancellationToken ct = default);
 }

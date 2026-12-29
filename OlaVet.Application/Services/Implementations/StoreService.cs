@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Review;
 using OlaVet.Application.DTOs.Store;
 using OlaVet.Application.Mappings;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
@@ -11,7 +13,9 @@ using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class StoreService(IUnitOfWork unitOfWork, IOptions<ClinicSettings> clinic, TimeProvider clock) : IStoreService
+public class StoreService(
+    IUnitOfWork unitOfWork, ICurrentUser currentUser, IOptions<ClinicSettings> clinic, TimeProvider clock, ILogger<StoreService> logger)
+    : IStoreService
 {
     public async Task<Result<PagedResult<StoreDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
@@ -61,6 +65,76 @@ public class StoreService(IUnitOfWork unitOfWork, IOptions<ClinicSettings> clini
 
     public async Task<Result<IReadOnlyList<ReviewDto>>> GetReviewsAsync(int id, CancellationToken ct = default) =>
         Result<IReadOnlyList<ReviewDto>>.Success((await unitOfWork.Reviews.GetStoreReviewsAsync(id)).Select(r => r.ToDto()).ToList());
+
+    public async Task<Result<IReadOnlyList<MedicineOptionDto>>> GetMedicinesToAddAsync(int id, string? search, CancellationToken ct = default)
+    {
+        if (await CheckManagesAsync(id, ct) is { } denied)
+        {
+            return denied.As<IReadOnlyList<MedicineOptionDto>>();
+        }
+
+        var medicines = await unitOfWork.Stores.GetMedicinesNotStockedAsync(id, search, count: 20, ct);
+        return Result<IReadOnlyList<MedicineOptionDto>>.Success(medicines
+            .Select(m => new MedicineOptionDto(m.MedicineId, m.MedicineName, m.MG, m.Manufacturer, m.Price, m.RequiresPrescription))
+            .ToList());
+    }
+
+    public async Task<Result<InventoryItemDto>> UpdateInventoryAsync(int id, int medicineId, UpdateInventoryDto dto, CancellationToken ct = default)
+    {
+        if (await CheckManagesAsync(id, ct) is { } denied)
+        {
+            return denied.As<InventoryItemDto>();
+        }
+
+        var item = (await unitOfWork.Stores.GetInventoryAsync(id, [medicineId])).SingleOrDefault();
+        var medicine = item?.Medicine ?? await unitOfWork.Medicines.GetByIdAsync(medicineId, ct);
+        if (medicine is not { IsActive: true })
+        {
+            return Result<InventoryItemDto>.NotFound($"Medicine with ID {medicineId} not found");
+        }
+
+        // Orders take stock while the manager has the page open: writing their number over the current one would
+        // bring sold units back. (An order at this very moment is caught by the row version, also a 409.)
+        if (item?.Quantity != dto.ExpectedQuantity)
+        {
+            return Result<InventoryItemDto>.Conflict(item is null
+                ? $"{medicine.MedicineName} is no longer in your stock list. Reload and try again."
+                : $"The stock of {medicine.MedicineName} is now {item.Quantity}. Check it and save again.");
+        }
+
+        if (item is null)
+        {
+            // Through the tracked store, so the new row belongs to it.
+            var store = (await unitOfWork.Stores.GetByIdAsync(id, ct))!;
+            item = new Inventory { StoreId = id, MedicineId = medicineId, Medicine = medicine };
+            store.Inventories.Add(item);
+        }
+
+        if (dto.Quantity > item.Quantity)
+        {
+            item.LastRestocked = clock.GetUtcNow().UtcDateTime;
+        }
+
+        item.Quantity = dto.Quantity;
+        // The list price typed in as the store's own means "follow the catalogue".
+        item.Price = dto.Price == medicine.Price ? null : dto.Price;
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Store {StoreId}: medicine {MedicineId} set to {Quantity} at {Price} by user {UserId}",
+            id, medicineId, item.Quantity, item.SellingPrice, currentUser.UserId);
+        return item.ToDto();
+    }
+
+    /// <summary>Null when the store exists and the user runs it: its manager, or an admin.</summary>
+    private async Task<Result<StoreDto>?> CheckManagesAsync(int id, CancellationToken ct)
+    {
+        if (await unitOfWork.Stores.GetByIdAsync(id, ct) is not { IsActive: true })
+        {
+            return NotFound<StoreDto>(id);
+        }
+
+        var manages = currentUser.IsAdmin() || (currentUser.IsInRole(RoleNames.StoreManager) && currentUser.StoreId == id);
+        return manages ? null : Result<StoreDto>.Forbidden("Only this pharmacy's manager can change its stock.");
+    }
 
     private async Task<IReadOnlyList<StoreDto>> WithRatings(IEnumerable<Store> stores)
     {

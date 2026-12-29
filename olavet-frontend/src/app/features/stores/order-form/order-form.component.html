@@ -39,15 +39,19 @@
               <td class="num">{{ item.price | money }}</td>
               <td class="num">{{ item.quantity }}</td>
               <td class="num">
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  [max]="item.quantity"
-                  [formControlName]="i"
-                  [attr.aria-label]="'Quantity of ' + item.medicineName"
-                  [class.invalid]="form.controls.quantities.at(i).invalid"
-                />
+                @if (item.quantity) {
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    [max]="item.quantity"
+                    [formControlName]="i"
+                    [attr.aria-label]="'Quantity of ' + item.medicineName"
+                    [class.invalid]="form.controls.quantities.at(i).invalid"
+                  />
+                } @else {
+                  <span class="muted">Out of stock</span>
+                }
               </td>
             </tr>
           } @empty {

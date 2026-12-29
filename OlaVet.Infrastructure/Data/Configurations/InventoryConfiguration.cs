@@ -24,7 +24,14 @@ public class InventoryConfiguration : IEntityTypeConfiguration<Inventory>
             .IsRequired()
             .HasDefaultValue(0);
 
-        builder.ToTable(t => t.HasCheckConstraint("ck_inventories_quantity", "quantity >= 0"));
+        builder.Property(i => i.Price)
+            .HasPrecision(18, 2);
+
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_inventories_quantity", "quantity >= 0");
+            t.HasCheckConstraint("ck_inventories_price", "price > 0");
+        });
 
         // Optimistic concurrency (xmin): two orders can't both take the last unit of stock.
         builder.Property<uint>("Version").IsRowVersion();

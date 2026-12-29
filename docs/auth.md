@@ -103,6 +103,11 @@ the cookie is first-party, so it can use the strictest setting.
 - **Vet, LabTechnician and StoreManager accounts** are created by an admin with
   `POST /api/auth/create-staff-account`, linked to an existing vet, lab or store (`EntityId`).
   Staff roles can read other people's data, so nobody can grant themselves one.
+- **Admins manage them under Staff Accounts.** Deactivating an account (`PATCH /api/staff/{id}`) blocks
+  sign-in and revokes its refresh tokens. An access token already issued works until it expires, at most
+  15 minutes. Nothing the person did is deleted, and the account can be reactivated.
+- **First passwords:** the admin chooses one, and the person replaces it under **Change password** in the
+  user menu. The app doesn't force them to.
 
 ### Who sees what: permissions, then need to know
 
@@ -132,6 +137,9 @@ Authorization happens in two layers:
   - an admin's recent reviews cover every vet, lab and pharmacy;
   - a vet, lab technician or store manager sees the reviews about their own practice;
   - a pet owner sees the reviews they wrote.
+- **Changing a practice's own data:** a pharmacy manager edits only their pharmacy's stock and prices, and
+  a lab technician only their lab's tests and fees. These pages are public to signed-in users, so someone
+  else's answers **403** rather than 404.
 - **Out of scope looks like missing:** a record outside your scope answers **404**, as if it didn't
   exist, so ids can't be probed.
 
@@ -164,3 +172,4 @@ own profile ids: `petOwnerId`, `vetId`, `labId` and `storeId`, each null unless 
 same ids as in the access token. The app uses them to fill in "my pets" or "my hours" instead of asking
 for an id; the API never trusts them from a request, it reads them from the token.
 | `POST /api/auth/create-staff-account` | bearer, Admin | Create a Vet, LabTechnician or StoreManager account |
+| `GET /api/staff`, `PATCH /api/staff/{id}` | bearer, `admin.users` | List staff accounts; deactivate or reactivate one |

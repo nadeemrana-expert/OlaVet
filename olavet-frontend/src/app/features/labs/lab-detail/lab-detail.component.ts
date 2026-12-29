@@ -10,16 +10,26 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LabService } from '../../../core/services/lab.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Permissions } from '../../../core/constants/permissions';
-import { LabDetails, Review } from '../../../core/models';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
+import { LabDetails, LabTestOption, Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 @Component({
   selector: 'app-lab-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe, TimeAgoPipe],
+  imports: [
+    DatePipe,
+    RouterLink,
+    LoadingSpinnerComponent,
+    StatusBadgePipe,
+    TimeAgoPipe,
+    LabTestsEditorComponent,
+    MoneyPipe,
+  ],
   template: `
     @if (loading()) {
       <app-loading-spinner />
@@ -28,7 +38,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         <a routerLink="/labs" class="back-link">← Back</a>
       }
       <div class="detail-card">
-        <h1>🔬 {{ lab.labName }}</h1>
+        <h1>{{ lab.labName }}</h1>
         <div class="info-row">
           <span>{{ lab.specialization }}</span>
           <span>📍 {{ lab.labAddress }}</span>
@@ -44,6 +54,9 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         }
       </div>
       <div class="tabs">
+        <button type="button" [class.active]="tab() === 'tests'" (click)="tab.set('tests')">
+          {{ canManage() ? 'Tests and Fees' : 'Tests' }}
+        </button>
         <button
           type="button"
           [class.active]="tab() === 'appointments'"
@@ -55,6 +68,26 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
           Reviews
         </button>
       </div>
+      @if (tab() === 'tests') {
+        @if (canManage()) {
+          <app-lab-tests-editor [labId]="lab.labId" [discount]="lab.discount" />
+        } @else {
+          @for (t of tests(); track t.labTestId) {
+            <div class="item-card">
+              <span class="test-name">
+                <strong>{{ t.labTestName }}</strong>
+                <span class="meta">{{ t.labTestType }}</span>
+              </span>
+              @if (t.turnaroundTimeHours) {
+                <span class="meta">Result in about {{ t.turnaroundTimeHours }} h</span>
+              }
+              <strong>{{ t.price | money }}</strong>
+            </div>
+          } @empty {
+            <p class="no-data">No tests are offered at the moment.</p>
+          }
+        }
+      }
       @if (tab() === 'appointments') {
         @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
@@ -137,6 +170,12 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         align-items: center;
         flex-wrap: wrap;
       }
+      .test-name {
+        flex: 1;
+      }
+      .test-name .meta {
+        margin-left: 0.5rem;
+      }
       .stars {
         color: #ecc94b;
       }
@@ -167,8 +206,16 @@ export class LabDetailComponent implements OnInit {
   });
   protected readonly lab = signal<LabDetails | null>(null);
   protected readonly reviews = signal<Review[]>([]);
+  /** The tests on offer with their prices, for those who don't edit them. */
+  protected readonly tests = signal<LabTestOption[]>([]);
+  /** Its technicians, and admins; the API checks the same. */
+  protected readonly canManage = computed(
+    () =>
+      this.auth.hasPermission(Permissions.LabsUpdate) &&
+      (this.auth.hasRole(RoleNames.Admin) || this.isOwnLab()),
+  );
   protected readonly loading = signal(true);
-  protected readonly tab = signal<'appointments' | 'reviews'>('appointments');
+  protected readonly tab = signal<'tests' | 'appointments' | 'reviews'>('tests');
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -178,6 +225,10 @@ export class LabDetailComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
+    });
+    this.labService.getTests(id).subscribe({
+      next: (tests) => this.tests.set(tests),
+      error: () => undefined, // the interceptor has shown a toast
     });
     this.labService.getReviews(id).subscribe((r) => this.reviews.set(r));
   }

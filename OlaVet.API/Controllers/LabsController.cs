@@ -5,8 +5,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OlaVet.API.Extensions;
+using OlaVet.API.Security;
 using OlaVet.Application.DTOs.Lab;
 using OlaVet.Application.DTOs.Review;
+using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 
@@ -62,12 +64,31 @@ public class LabsController(ILabService labs) : ControllerBase
     public async Task<IActionResult> GetTests(CancellationToken ct) =>
         this.ToActionResult(await labs.GetTestsAsync(labId: null, ct));
 
-    /// <summary>The test catalogue at this lab's prices (its discount applied).</summary>
+    /// <summary>The tests this lab offers, at its prices (its discount applied).</summary>
     [HttpGet("{id:int}/tests")]
     [ProducesResponseType<IReadOnlyList<LabTestDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetLabTests(int id, CancellationToken ct) =>
         this.ToActionResult(await labs.GetTestsAsync(id, ct));
+
+    /// <summary>The whole catalogue with what this lab offers and charges. For its technicians and admins.</summary>
+    [HttpGet("{id:int}/test-settings")]
+    [HasPermission(Permissions.LabsUpdate)]
+    [ProducesResponseType<IReadOnlyList<LabTestSettingDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTestSettings(int id, CancellationToken ct) =>
+        this.ToActionResult(await labs.GetTestSettingsAsync(id, ct));
+
+    /// <summary>Whether the lab offers a test, and at what fee. Existing bookings keep their fee.</summary>
+    [HttpPut("{id:int}/test-settings/{testId:int}")]
+    [HasPermission(Permissions.LabsUpdate)]
+    [ProducesResponseType<LabTestSettingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTestSetting(int id, int testId, UpdateLabTestSettingDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labs.UpdateTestSettingAsync(id, testId, dto, ct));
 
     [HttpGet("{id:int}/reviews")]
     [ProducesResponseType<IReadOnlyList<ReviewDto>>(StatusCodes.Status200OK)]

@@ -18,5 +18,11 @@ public interface IStoreService
     /// <summary>Stores open right now, by their opening hours in the clinic's time zone.</summary>
     Task<Result<IReadOnlyList<StoreDto>>> GetOpenNowAsync(CancellationToken ct = default);
 
+    /// <summary>Medicines this store could add to its stock (its manager or an admin).</summary>
+    Task<Result<IReadOnlyList<MedicineOptionDto>>> GetMedicinesToAddAsync(int id, string? search, CancellationToken ct = default);
+
+    /// <summary>Sets the stock and price of one medicine, adding it if it's new to the store (its manager or an admin).</summary>
+    Task<Result<InventoryItemDto>> UpdateInventoryAsync(int id, int medicineId, UpdateInventoryDto dto, CancellationToken ct = default);
+
     Task<Result<IReadOnlyList<ReviewDto>>> GetReviewsAsync(int id, CancellationToken ct = default);
 }

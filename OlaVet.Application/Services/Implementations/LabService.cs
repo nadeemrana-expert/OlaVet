@@ -93,20 +93,20 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
 
     public async Task<Result<IReadOnlyList<LabTestDto>>> GetTestsAsync(int? labId, CancellationToken ct = default)
     {
-        decimal discount = 0;
+        Lab? lab = null;
         if (labId is { } id)
         {
-            var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+            lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
             if (lab is not { IsActive: true })
             {
-                return Result<IReadOnlyList<LabTestDto>>.NotFound($"Lab with ID {id} not found");
+                return NotFound<IReadOnlyList<LabTestDto>>(id);
             }
-
-            discount = lab.Discount;
         }
 
+        var settings = lab is null ? [] : await SettingsAsync(lab.LabId, ct);
         var tests = await unitOfWork.LabTests.FindAsync(t => t.IsActive, ct);
         return Result<IReadOnlyList<LabTestDto>>.Success(tests
+            .Where(t => settings.GetValueOrDefault(t.LabTestId) is not { IsOffered: false })
             .OrderBy(t => t.LabTestName)
             .Select(t => new LabTestDto
             {
@@ -115,9 +115,79 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
                 LabTestType = t.LabTestType,
                 LabTestDescription = t.LabTestDescription,
                 ListPrice = t.TestFee,
-                Price = LabAppointmentService.DiscountedFee(t.TestFee, discount), // the same rule as booking
+                // The same rule as booking.
+                Price = LabAppointmentService.FeeAt(t, settings.GetValueOrDefault(t.LabTestId), lab?.Discount ?? 0),
                 TurnaroundTimeHours = t.TurnaroundTimeHours,
             })
             .ToList());
+    }
+
+    public async Task<Result<IReadOnlyList<LabTestSettingDto>>> GetTestSettingsAsync(int id, CancellationToken ct = default)
+    {
+        var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+        if (CheckManages(lab, id) is { } denied)
+        {
+            return denied.As<IReadOnlyList<LabTestSettingDto>>();
+        }
+
+        var settings = await SettingsAsync(id, ct);
+        var tests = await unitOfWork.LabTests.FindAsync(t => t.IsActive, ct);
+        return Result<IReadOnlyList<LabTestSettingDto>>.Success(tests
+            .OrderBy(t => t.LabTestName)
+            .Select(t => ToSettingDto(lab!, t, settings.GetValueOrDefault(t.LabTestId)))
+            .ToList());
+    }
+
+    public async Task<Result<LabTestSettingDto>> UpdateTestSettingAsync(int id, int testId, UpdateLabTestSettingDto dto, CancellationToken ct = default)
+    {
+        var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+        if (CheckManages(lab, id) is { } denied)
+        {
+            return denied.As<LabTestSettingDto>();
+        }
+
+        var test = await unitOfWork.LabTests.GetByIdAsync(testId, ct);
+        if (test is not { IsActive: true })
+        {
+            return Result<LabTestSettingDto>.NotFound($"Lab test with ID {testId} not found");
+        }
+
+        var setting = await unitOfWork.LabTestSettings.FirstOrDefaultAsync(s => s.LabId == id && s.LabTestId == testId, ct);
+        if (setting is null)
+        {
+            setting = new LabTestSetting { LabId = id, LabTestId = testId };
+            await unitOfWork.LabTestSettings.AddAsync(setting, ct);
+        }
+
+        setting.IsOffered = dto.IsOffered;
+        setting.Fee = dto.Fee == test.TestFee ? null : dto.Fee; // the list price typed in means "follow the catalogue"
+        await unitOfWork.SaveChangesAsync(ct);
+        return ToSettingDto(lab!, test, setting);
+    }
+
+    private async Task<Dictionary<int, LabTestSetting>> SettingsAsync(int labId, CancellationToken ct) =>
+        (await unitOfWork.LabTestSettings.FindAsync(s => s.LabId == labId, ct)).ToDictionary(s => s.LabTestId);
+
+    private static LabTestSettingDto ToSettingDto(Lab lab, LabTest test, LabTestSetting? setting) => new()
+    {
+        LabTestId = test.LabTestId,
+        LabTestName = test.LabTestName,
+        LabTestType = test.LabTestType,
+        IsOffered = setting?.IsOffered ?? true,
+        ListPrice = test.TestFee,
+        Fee = setting?.Fee,
+        Price = LabAppointmentService.FeeAt(test, setting, lab.Discount),
+    };
+
+    /// <summary>Null when the lab exists and the user runs it: one of its technicians, or an admin.</summary>
+    private Result<LabDto>? CheckManages(Lab? lab, int id)
+    {
+        if (lab is not { IsActive: true })
+        {
+            return NotFound<LabDto>(id);
+        }
+
+        var manages = currentUser.IsAdmin() || (currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == id);
+        return manages ? null : Result<LabDto>.Forbidden("Only this lab's technicians can change its tests.");
     }
 }

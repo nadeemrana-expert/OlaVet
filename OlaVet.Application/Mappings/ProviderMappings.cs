@@ -125,18 +125,22 @@ public static class ProviderMappings
             Inventory = store.Inventories
                 .Where(i => i.Medicine.IsActive)
                 .OrderBy(i => i.Medicine.MedicineName)
-                .Select(i => new InventoryItemDto
-                {
-                    InventoryId = i.InventoryId,
-                    MedicineId = i.MedicineId,
-                    MedicineName = i.Medicine.MedicineName,
-                    Mg = i.Medicine.MG,
-                    Price = i.Medicine.Price,
-                    Quantity = i.Quantity,
-                    RequiresPrescription = i.Medicine.RequiresPrescription,
-                    LastRestocked = i.LastRestocked,
-                })
+                .Select(i => i.ToDto())
                 .ToList(),
         };
     }
+
+    /// <summary>Needs <see cref="Inventory.Medicine"/> loaded.</summary>
+    public static InventoryItemDto ToDto(this Inventory i) => new()
+    {
+        InventoryId = i.InventoryId,
+        MedicineId = i.MedicineId,
+        MedicineName = i.Medicine.MedicineName,
+        Mg = i.Medicine.MG,
+        Price = i.SellingPrice,
+        ListPrice = i.Medicine.Price,
+        Quantity = i.Quantity,
+        RequiresPrescription = i.Medicine.RequiresPrescription,
+        LastRestocked = i.LastRestocked,
+    };
 }

@@ -62,3 +62,26 @@ public record RecordLabResultDto
 {
     public string TestResult { get; init; } = string.Empty;
 }
+
+/// <summary>GET /labs/{id}/test-settings: one catalogue test, and what the lab decided about it.</summary>
+public record LabTestSettingDto
+{
+    public int LabTestId { get; init; }
+    public string LabTestName { get; init; } = string.Empty;
+    public string? LabTestType { get; init; }
+    public bool IsOffered { get; init; }
+    public decimal ListPrice { get; init; }
+
+    /// <summary>The lab's own fee before its discount; null when it uses the list price.</summary>
+    public decimal? Fee { get; init; }
+
+    /// <summary>What an owner pays: the fee or list price, less the lab's discount.</summary>
+    public decimal Price { get; init; }
+}
+
+/// <summary>PUT /labs/{id}/test-settings/{testId}</summary>
+public record UpdateLabTestSettingDto
+{
+    public bool IsOffered { get; init; } = true;
+    public decimal? Fee { get; init; }
+}

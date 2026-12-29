@@ -15,7 +15,9 @@ export class NotificationService {
   private readonly state = signal<ToastMessage[]>([]);
   readonly toasts = this.state.asReadonly();
 
+  /** A new success replaces the last one, so saving row after row doesn't pile toasts over the page. */
   success(title: string, message = ''): void {
+    this.state.update((toasts) => toasts.filter((t) => t.type !== 'success'));
     this.show({ type: 'success', title, message });
   }
 
