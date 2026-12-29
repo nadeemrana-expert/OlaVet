@@ -3,6 +3,7 @@
 // Unit tests for PetRepository
 // =============================================
 
+using OlaVet.Domain.Interfaces;
 using FluentAssertions;
 using OlaVet.Infrastructure.Repositories;
 using OlaVet.Domain.Entities;
@@ -46,7 +47,7 @@ public class PetRepositoryTests : RepositoryTestBase
         CreateTestPet(anotherOwner.PetOwnerId, "Other Pet");
 
         // Act
-        var result = await _repository.GetByOwnerIdAsync(owner.PetOwnerId);
+        var result = await _repository.GetByOwnerIdAsync(owner.PetOwnerId, CareScope.Everyone);
 
         // Assert
         result.Should().HaveCount(3);
@@ -66,7 +67,7 @@ public class PetRepositoryTests : RepositoryTestBase
         await Context.SaveChangesAsync();
 
         // Act
-        var result = await _repository.GetBySpeciesAsync("Dog");
+        var result = await _repository.GetBySpeciesAsync("Dog", CareScope.Everyone);
 
         // Assert
         result.Should().HaveCount(2);

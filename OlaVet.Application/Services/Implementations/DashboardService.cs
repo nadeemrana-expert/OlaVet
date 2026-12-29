@@ -129,7 +129,7 @@ public class DashboardService(
 
     public async Task<Result<IReadOnlyList<RecentReviewDto>>> GetRecentReviewsAsync(int count, CancellationToken ct = default)
     {
-        var reviews = await unitOfWork.Reviews.GetRecentReviewsAsync(Math.Clamp(count, 1, 50));
+        var reviews = await unitOfWork.Reviews.GetRecentReviewsAsync(Math.Clamp(count, 1, 50), ReviewScope());
         return Result<IReadOnlyList<RecentReviewDto>>.Success(reviews
             .Select(r => new RecentReviewDto(r.ReviewType, r.ReviewId, r.EntityId, r.EntityName, r.Rating, r.Comments,
                 r.ReviewDateTime, r.OwnerName))
@@ -148,10 +148,23 @@ public class DashboardService(
             stores.Select(s => new TopStoreDto(s.StoreId, s.StoreName, s.StoreAddress)).ToList());
     }
 
+    /// <summary>Species of the pets the user is connected to: the clinic's for an admin, a vet's own patients.</summary>
     public async Task<Result<IReadOnlyList<SpeciesCountDto>>> GetSpeciesDistributionAsync(CancellationToken ct = default) =>
-        Result<IReadOnlyList<SpeciesCountDto>>.Success(await queries.GetSpeciesDistributionAsync(ct));
+        Result<IReadOnlyList<SpeciesCountDto>>.Success(await queries.GetSpeciesDistributionAsync(currentUser.ToCareScope(), ct));
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>Reviews about the vet, lab or store the user runs, or written by the pet owner; all for an admin.</summary>
+    private ReviewScope ReviewScope() =>
+        currentUser.IsAdmin()
+            ? Domain.Interfaces.ReviewScope.Everyone
+            : new ReviewScope
+            {
+                VetId = currentUser.IsInRole(RoleNames.Vet) ? currentUser.VetId : null,
+                LabId = currentUser.IsInRole(RoleNames.LabTechnician) ? currentUser.LabId : null,
+                StoreId = currentUser.IsInRole(RoleNames.StoreManager) ? currentUser.StoreId : null,
+                PetOwnerId = currentUser.IsPetOwner() ? currentUser.PetOwnerId : null,
+            };
 
     private DateOnly Today() => ClinicTime.LocalDate(clock.GetUtcNow(), Zone);
 

@@ -95,8 +95,9 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
             Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct));
     }
 
-    public async Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CareScope scope, CancellationToken ct = default) =>
         await context.Pets
+            .Where(scope.Pets)
             .Where(p => p.IsActive)
             .GroupBy(p => p.Species)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key) // order before projecting: EF can't sort by a record's constructor arguments

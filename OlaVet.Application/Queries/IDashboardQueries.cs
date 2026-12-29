@@ -19,7 +19,7 @@ public interface IDashboardQueries
     Task<AppointmentCountsDto> CountVetAppointmentsAsync(VetAppointmentFilter scope, StatsPeriods periods, CancellationToken ct = default);
     Task<AppointmentCountsDto> CountLabAppointmentsAsync(LabAppointmentFilter scope, StatsPeriods periods, CancellationToken ct = default);
 
-    Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CareScope scope, CancellationToken ct = default);
 
     /// <summary>Every payment (not refunded) in [fromUtc, toUtc): its kind, instant and amount, for grouping by local day.</summary>
     Task<IReadOnlyList<PaymentEntry>> GetPaymentsAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default);

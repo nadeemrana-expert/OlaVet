@@ -3,9 +3,10 @@
 // Combined review repository interface
 // =============================================
 
+using System.Linq.Expressions;
 using OlaVet.Domain.Entities;
-
 using OlaVet.Domain.Enums;
+
 namespace OlaVet.Domain.Interfaces;
 
 /// <summary>
@@ -92,10 +93,38 @@ public interface IReviewRepository
     /// <summary>Average rating and review count for each id that has reviews, in one grouped query.</summary>
     Task<IReadOnlyDictionary<int, RatingSummary>> GetRatingSummariesAsync(ReviewTarget target, IReadOnlyCollection<int> entityIds);
     
-    /// <summary>
-    /// Get recent reviews across all types
-    /// </summary>
-    Task<IEnumerable<RecentReview>> GetRecentReviewsAsync(int count = 10);
+    /// <summary>The most recent reviews in <paramref name="scope"/>, newest first, across vets, labs and stores.</summary>
+    Task<IEnumerable<RecentReview>> GetRecentReviewsAsync(int count, ReviewScope scope);
+}
+
+/// <summary>
+/// Which reviews someone's "recent reviews" shows: an admin all of them; a vet, lab or store the reviews about
+/// itself; a pet owner the reviews they wrote. Anyone else sees none.
+/// </summary>
+public sealed record ReviewScope
+{
+    public static ReviewScope Everyone { get; } = new() { All = true };
+
+    public bool All { get; init; }
+    public int? VetId { get; init; }
+    public int? LabId { get; init; }
+    public int? StoreId { get; init; }
+
+    /// <summary>Reviews written by this pet owner, of any vet, lab or store.</summary>
+    public int? PetOwnerId { get; init; }
+
+    public bool CoversVets => All || VetId is not null || PetOwnerId is not null;
+    public bool CoversLabs => All || LabId is not null || PetOwnerId is not null;
+    public bool CoversStores => All || StoreId is not null || PetOwnerId is not null;
+
+    public Expression<Func<VetReview, bool>> VetReviews =>
+        All ? _ => true : r => r.VetId == VetId || r.PetOwnerId == PetOwnerId;
+
+    public Expression<Func<LabReview, bool>> LabReviews =>
+        All ? _ => true : r => r.LabId == LabId || r.PetOwnerId == PetOwnerId;
+
+    public Expression<Func<StoreReview, bool>> StoreReviews =>
+        All ? _ => true : r => r.StoreId == StoreId || r.PetOwnerId == PetOwnerId;
 }
 
 /// <summary>

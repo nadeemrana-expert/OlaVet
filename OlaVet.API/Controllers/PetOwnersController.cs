@@ -21,7 +21,7 @@ namespace OlaVet.API.Controllers;
 public class PetOwnersController(IPetOwnerService owners) : ControllerBase
 {
     [HttpGet]
-    [HasPermission(Permissions.PetOwnersRead, Permissions.VetsRead)]
+    [HasPermission(Permissions.PetOwnersRead)]
     [ProducesResponseType<PagedResult<PetOwnerDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
         this.ToActionResult(await owners.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
@@ -41,7 +41,7 @@ public class PetOwnersController(IPetOwnerService owners) : ControllerBase
         this.ToActionResult(await owners.GetWithPetsAsync(id, ct));
 
     [HttpGet("search")]
-    [HasPermission(Permissions.PetOwnersRead, Permissions.VetsRead)]
+    [HasPermission(Permissions.PetOwnersRead)]
     [ProducesResponseType<IReadOnlyList<PetOwnerDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Search([FromQuery] string term, CancellationToken ct) =>

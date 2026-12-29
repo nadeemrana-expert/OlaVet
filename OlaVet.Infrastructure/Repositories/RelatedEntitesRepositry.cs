@@ -176,10 +176,12 @@ public class ReviewRepository : IReviewRepository
         public int Rating { get; init; }
     }
 
-    public async Task<IEnumerable<RecentReview>> GetRecentReviewsAsync(int count = 10)
+    public async Task<IEnumerable<RecentReview>> GetRecentReviewsAsync(int count, ReviewScope scope)
     {
-        var vetReviews = await _context.VetReviews
+        // Each kind is queried only if the scope can include it, newest first, then merged.
+        var vetReviews = !scope.CoversVets ? [] : await _context.VetReviews
             .AsNoTracking()
+            .Where(scope.VetReviews)
             .OrderByDescending(r => r.ReviewDateTime)
             .Take(count)
             .Select(r => new RecentReview
@@ -194,9 +196,10 @@ public class ReviewRepository : IReviewRepository
                 OwnerName = r.PetOwner.OwnerName
             })
             .ToListAsync();
-            
-        var labReviews = await _context.LabReviews
+
+        var labReviews = !scope.CoversLabs ? [] : await _context.LabReviews
             .AsNoTracking()
+            .Where(scope.LabReviews)
             .OrderByDescending(r => r.ReviewDateTime)
             .Take(count)
             .Select(r => new RecentReview
@@ -211,9 +214,10 @@ public class ReviewRepository : IReviewRepository
                 OwnerName = r.PetOwner.OwnerName
             })
             .ToListAsync();
-            
-        var storeReviews = await _context.StoreReviews
+
+        var storeReviews = !scope.CoversStores ? [] : await _context.StoreReviews
             .AsNoTracking()
+            .Where(scope.StoreReviews)
             .OrderByDescending(r => r.ReviewDateTime)
             .Take(count)
             .Select(r => new RecentReview
@@ -228,7 +232,7 @@ public class ReviewRepository : IReviewRepository
                 OwnerName = r.PetOwner.OwnerName
             })
             .ToListAsync();
-            
+
         return vetReviews.Concat(labReviews).Concat(storeReviews)
             .OrderByDescending(r => r.ReviewDateTime)
             .Take(count);

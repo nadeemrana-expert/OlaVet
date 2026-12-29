@@ -79,7 +79,11 @@ public static class RoleDefinitions
         new(41, Permissions.RecordsDelete, "Delete medical records", "MedicalRecords"),
     ];
 
-    /// <summary>Which permissions each role grants. Admin is granted every permission.</summary>
+    /// <summary>
+    /// Which permissions each role grants. Admin is granted every permission. A permission opens an endpoint;
+    /// which records it returns is decided by the service (CareScope: a vet sees their patients and clients, a lab
+    /// technician their lab's). Don't grant a permission no endpoint uses: it reads as access that isn't there.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string[]> PermissionsByRole = new Dictionary<string, string[]>
     {
         [RoleNames.Admin] = AllPermissions.Select(p => p.Name).ToArray(),
@@ -87,7 +91,8 @@ public static class RoleDefinitions
         [RoleNames.Vet] =
         [
             Permissions.VetsRead, Permissions.VetsUpdate,
-            Permissions.PetsRead,
+            Permissions.PetOwnersRead, // their clients: owners of pets they have an appointment with
+            Permissions.PetsRead,      // their patients
             Permissions.AppointmentsRead, Permissions.AppointmentsUpdate,
             Permissions.ReviewsRead,
             Permissions.LabsRead,
@@ -111,15 +116,15 @@ public static class RoleDefinitions
 
         [RoleNames.LabTechnician] =
         [
-            Permissions.LabsRead, Permissions.LabsCreate, Permissions.LabsUpdate,
-            Permissions.PetsRead,
+            Permissions.LabsRead,
+            Permissions.PetsRead, // the pets booked at their lab
             Permissions.AppointmentsRead, Permissions.AppointmentsUpdate, // confirm and complete their lab's appointments
             Permissions.ReviewsRead,
         ],
 
         [RoleNames.StoreManager] =
         [
-            Permissions.StoresRead, Permissions.StoresCreate, Permissions.StoresUpdate, Permissions.StoresDelete,
+            Permissions.StoresRead,
             Permissions.OrdersRead, Permissions.OrdersUpdate,
             Permissions.ReviewsRead,
         ],

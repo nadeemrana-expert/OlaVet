@@ -3,6 +3,7 @@
 // Unit tests for PetOwnerRepository
 // =============================================
 
+using OlaVet.Domain.Interfaces;
 using FluentAssertions;
 using OlaVet.Infrastructure.Repositories;
 using OlaVet.Domain.Entities;
@@ -88,7 +89,7 @@ public class PetOwnerRepositoryTests : RepositoryTestBase
         CreateTestPetOwner("Ali Raza");
 
         // Act
-        var result = await _repository.SearchAsync("Ahmed");
+        var result = await _repository.SearchAsync("Ahmed", CareScope.Everyone);
 
         // Assert
         result.Should().HaveCount(2);

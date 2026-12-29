@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { DashboardService } from '../../../core/services/dashboard.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { RoleNames } from '../../../core/constants/permissions';
 import { Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -12,7 +21,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
   template: `
     <div class="page-header">
       <h1>Reviews</h1>
-      <p class="subtitle">All reviews across the platform</p>
+      <p class="subtitle">{{ subtitle() }}</p>
     </div>
     @if (loading()) {
       <app-loading-spinner />
@@ -95,6 +104,17 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 })
 export class ReviewListComponent implements OnInit {
   private readonly dashboardService = inject(DashboardService);
+  private readonly auth = inject(AuthService);
+
+  /** The API returns the reviews that concern the user: about their practice, or written by them. */
+  protected readonly subtitle = computed(() => {
+    if (this.auth.hasRole(RoleNames.Admin)) {
+      return 'The latest reviews of vets, labs and pharmacies';
+    }
+    return this.auth.hasRole(RoleNames.PetOwner)
+      ? 'Reviews you have written'
+      : 'What pet owners say about you';
+  });
 
   protected readonly reviews = signal<Review[]>([]);
   protected readonly loading = signal(true);
