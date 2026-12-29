@@ -109,12 +109,22 @@ jobs:
 
       # Built here, from the checked-out commit, and uploaded ready-made: Vercel needs no access to the repository.
       # vercel.json supplies the install and build commands, the output folder, the rewrites and the headers.
+      #
+      # The upload runs from a copy outside the git checkout. Inside it, the CLI reports the commit and its author,
+      # and on the Hobby plan Vercel blocks any commit whose author it can't match to the account owner (a merge,
+      # a Dependabot commit, a different email). This workflow is the owner's own deploy, so the commit is recorded
+      # as plain metadata instead.
       - name: Deploy the frontend (Vercel)
         working-directory: olavet-frontend
         run: |
           npx --yes vercel@69.10.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
           npx --yes vercel@69.10.0 build --prod --token="$VERCEL_TOKEN"
-          npx --yes vercel@69.10.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          upload="$RUNNER_TEMP/vercel-upload"
+          mkdir -p "$upload"
+          cp -r .vercel "$upload/"
+          rm -f "$upload"/.vercel/.env*
+          cd "$upload"
+          npx --yes vercel@69.10.0 deploy --prebuilt --prod --meta commit="$SHA" --token="$VERCEL_TOKEN"
 
       - name: Smoke test through Vercel
         run: |
