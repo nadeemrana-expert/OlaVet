@@ -39,8 +39,12 @@ public record LabTechnicianStatsDto(int LabAppointments, int PendingTests, int C
 /// <param name="Medicines">Medicines the store has in stock.</param>
 public record StoreManagerStatsDto(int MedicineOrders, int PendingOrders, int Medicines) : DashboardStatsDto("StoreManager");
 
-/// <summary>Appointment counts. ThisWeek / ThisMonth are the last 7 / 30 local days, today included.</summary>
-public record AppointmentCountsDto(int Today, int ThisWeek, int ThisMonth, int Completed, int Scheduled, int Cancelled);
+/// <summary>
+/// Appointment counts. ThisWeek / ThisMonth are the last 7 / 30 local days, today included. Scheduled is Pending or
+/// Confirmed; together with the other four statuses it adds up to every appointment.
+/// </summary>
+public record AppointmentCountsDto(
+    int Today, int ThisWeek, int ThisMonth, int Completed, int Scheduled, int Cancelled, int Rejected, int NoShow);
 
 public record AppointmentStatsDto(AppointmentCountsDto VetAppointments, AppointmentCountsDto LabAppointments);
 

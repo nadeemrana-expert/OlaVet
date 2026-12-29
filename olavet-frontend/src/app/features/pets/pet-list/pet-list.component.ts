@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap, tap } from 'rxjs';
+import { catchError, of, switchMap, tap } from 'rxjs';
 import { PetService } from '../../../core/services/pet.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { Permissions } from '../../../core/constants/permissions';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { PagedResult, Pet } from '../../../core/models';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
@@ -13,12 +13,6 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { SPECIES } from '../species';
-
-interface PetPage {
-  pets: Pet[];
-  /** Null for a species filter, which isn't paged. */
-  page: PagedResult<Pet> | null;
-}
 
 @Component({
   selector: 'app-pet-list',
@@ -43,27 +37,37 @@ export class PetListComponent {
   protected readonly pageSize = 10;
   protected readonly currentPage = signal(1);
   protected readonly speciesFilter = signal('');
-  /** Narrows the loaded pets by name or breed; the API has no pet search. */
   protected readonly searchTerm = signal('');
   /** Bumped to load the same page again (after a delete). */
   private readonly reloads = signal(0);
 
   protected readonly loading = signal(true);
-  protected readonly pets = signal<Pet[]>([]);
   protected readonly result = signal<PagedResult<Pet> | null>(null);
+  protected readonly pets = computed(() => this.result()?.items ?? []);
+  protected readonly filtered = computed(() => !!this.searchTerm() || !!this.speciesFilter());
   protected readonly pendingDelete = signal<Pet | null>(null);
 
   protected readonly canCreate = computed(() => this.auth.hasPermission(Permissions.PetsCreate));
   protected readonly canUpdate = computed(() => this.auth.hasPermission(Permissions.PetsUpdate));
   protected readonly canDelete = computed(() => this.auth.hasPermission(Permissions.PetsDelete));
 
-  protected readonly visiblePets = computed(() => {
-    const term = this.searchTerm().trim().toLowerCase();
-    return term
-      ? this.pets().filter(
-          (p) => p.name.toLowerCase().includes(term) || p.breed?.toLowerCase().includes(term),
-        )
-      : this.pets();
+  /** The API returns the pets each role is connected to; the page says which those are. */
+  protected readonly heading = computed(() => {
+    if (this.auth.hasRole(RoleNames.Vet)) {
+      return {
+        title: 'My Patients',
+        subtitle: 'Pets you have seen or are booked to see',
+        empty: 'A pet appears here once it has an appointment with you.',
+      };
+    }
+    if (this.auth.hasRole(RoleNames.PetOwner)) {
+      return {
+        title: 'My Pets',
+        subtitle: 'Your pets, their details and medical history',
+        empty: 'Add your first pet to book appointments for it.',
+      };
+    }
+    return { title: 'Pets', subtitle: 'All registered pets', empty: 'No pets are registered yet.' };
   });
 
   constructor() {
@@ -71,6 +75,7 @@ export class PetListComponent {
     // overwrite a newer one.
     toObservable(
       computed(() => ({
+        search: this.searchTerm(),
         species: this.speciesFilter(),
         page: this.currentPage(),
         reload: this.reloads(),
@@ -78,14 +83,23 @@ export class PetListComponent {
     )
       .pipe(
         tap(() => this.loading.set(true)),
-        switchMap(({ species, page }) => this.fetch(species, page)),
+        switchMap(({ search, species, page }) =>
+          // The error interceptor has already shown a toast; show the empty state rather than spin forever.
+          this.petService
+            .getAll(page, this.pageSize, { search, species })
+            .pipe(catchError(() => of<PagedResult<Pet> | null>(null))),
+        ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ pets, page }) => {
-        this.pets.set(pets);
-        this.result.set(page);
+      .subscribe((result) => {
+        this.result.set(result);
         this.loading.set(false);
       });
+  }
+
+  protected onSearch(term: string): void {
+    this.searchTerm.set(term.trim());
+    this.currentPage.set(1);
   }
 
   protected onSpeciesFilter(event: Event): void {
@@ -104,15 +118,5 @@ export class PetListComponent {
       },
       error: () => undefined, // the error interceptor has shown a toast
     });
-  }
-
-  private fetch(species: string, page: number) {
-    const request = species
-      ? this.petService.getBySpecies(species).pipe(map((pets): PetPage => ({ pets, page: null })))
-      : this.petService
-          .getAll(page, this.pageSize)
-          .pipe(map((result): PetPage => ({ pets: result.items, page: result })));
-    // The error interceptor has already shown a toast; show the empty state rather than spin forever.
-    return request.pipe(catchError(() => of<PetPage>({ pets: [], page: null })));
   }
 }

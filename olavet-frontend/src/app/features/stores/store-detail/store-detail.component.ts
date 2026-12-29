@@ -6,23 +6,26 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreService } from '../../../core/services/store.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Permissions } from '../../../core/constants/permissions';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-store-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent],
   template: `
     @if (loading()) {
       <app-loading-spinner />
     } @else if (store(); as store) {
-      <a routerLink="/stores" class="back-link">← Back</a>
+      @if (!isOwnStore()) {
+        <a routerLink="/stores" class="back-link">← Back</a>
+      }
       <div class="store-header">
         <div>
           <h1>{{ store.storeName }}</h1>
@@ -39,7 +42,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         @for (item of store.inventory; track item.inventoryId) {
           <div class="med-card">
             <h4>{{ item.medicineName }}</h4>
-            <p class="price">{{ item.price | currency }}</p>
+            <p class="price">{{ item.price | money }}</p>
             <span class="stock" [class.low]="item.quantity < 10">Stock: {{ item.quantity }}</span>
           </div>
         } @empty {
@@ -50,12 +53,6 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-      }
       .store-header {
         display: flex;
         justify-content: space-between;
@@ -128,7 +125,15 @@ export class StoreDetailComponent implements OnInit {
 
   protected readonly store = signal<StoreWithInventory | null>(null);
   protected readonly loading = signal(true);
-  protected readonly canOrder = computed(() => this.auth.hasPermission(Permissions.OrdersCreate));
+  protected readonly canOrder = computed(
+    () =>
+      this.auth.hasRole(RoleNames.PetOwner) && this.auth.hasPermission(Permissions.OrdersCreate),
+  );
+  /** The manager's own pharmacy: their menu opens it directly, so there is no list to go back to. */
+  protected readonly isOwnStore = computed(() => {
+    const ownStoreId = this.auth.currentUser()?.storeId;
+    return ownStoreId != null && ownStoreId === this.store()?.storeId;
+  });
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));

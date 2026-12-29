@@ -6,17 +6,18 @@ import {
   Router,
   RouterStateSnapshot,
   UrlTree,
+  convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './auth.guard';
+import { authGuard, guestGuard, ownPageGuard, roleGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
 import { AuthResponse } from '../models';
 
-const signIn = (roles: string[]) => {
+const signIn = (roles: string[], ids: Partial<AuthResponse> = {}) => {
   TestBed.inject(AuthService).login({ email: 'a@b.test', password: 'x' }).subscribe();
   TestBed.inject(HttpTestingController)
     .expectOne('/api/auth/login')
-    .flush({ accessToken: 't', roles, permissions: [] } as Partial<AuthResponse>);
+    .flush({ accessToken: 't', roles, permissions: [], ...ids } as Partial<AuthResponse>);
 };
 
 const run = (guard: typeof authGuard, url = '/pets/7') =>
@@ -54,5 +55,36 @@ describe('route guards', () => {
     expect(TestBed.inject(Router).serializeUrl(run(roleGuard('Admin')) as UrlTree)).toBe(
       '/dashboard',
     );
+  });
+
+  describe('ownPageGuard', () => {
+    const visit = (section: 'vets' | 'labs' | 'stores', id?: string) => {
+      const route = { paramMap: convertToParamMap(id ? { id } : {}) } as ActivatedRouteSnapshot;
+      const result = TestBed.runInInjectionContext(() =>
+        ownPageGuard(section)(route, { url: '' } as RouterStateSnapshot),
+      );
+      return result === true ? true : TestBed.inject(Router).serializeUrl(result as UrlTree);
+    };
+
+    it("leads a vet from the directory or a colleague's page to their own", () => {
+      signIn(['Vet'], { vetId: 4 });
+
+      expect(visit('vets')).toBe('/vets/4');
+      expect(visit('vets', '9')).toBe('/vets/4');
+      expect(visit('vets', '4')).toBe(true);
+    });
+
+    it('sends staff without a linked profile to the dashboard', () => {
+      signIn(['LabTechnician'], { labId: null });
+
+      expect(visit('labs')).toBe('/dashboard');
+    });
+
+    it('lets owners and admins browse', () => {
+      signIn(['PetOwner'], { petOwnerId: 1 });
+      expect(visit('stores')).toBe(true);
+      signIn(['Admin']);
+      expect(visit('vets', '9')).toBe(true);
+    });
   });
 });

@@ -3,22 +3,25 @@ import {
   Component,
   computed,
   inject,
+  input,
   output,
   signal,
 } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
+import { ROLE_LABELS } from '../../core/constants/permissions';
 
 @Component({
   selector: 'app-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
+  host: { '(document:keydown.escape)': 'userMenuOpen.set(false)' },
   template: `
     <header class="app-header">
       <button
         type="button"
         class="menu-toggle"
         (click)="toggleSidebar.emit()"
-        aria-label="Toggle menu"
+        aria-label="Menu"
+        [attr.aria-expanded]="menuOpen()"
       >
         ☰
       </button>
@@ -27,8 +30,8 @@ import { AuthService } from '../../core/services/auth.service';
         <button
           type="button"
           class="user-menu"
-          (click)="menuOpen.set(!menuOpen())"
-          [attr.aria-expanded]="menuOpen()"
+          (click)="userMenuOpen.set(!userMenuOpen())"
+          [attr.aria-expanded]="userMenuOpen()"
           aria-haspopup="menu"
         >
           <span class="avatar" aria-hidden="true">{{ initials() }}</span>
@@ -39,7 +42,7 @@ import { AuthService } from '../../core/services/auth.service';
           <span class="dropdown-arrow" aria-hidden="true">▾</span>
         </button>
 
-        @if (menuOpen()) {
+        @if (userMenuOpen()) {
           <div class="dropdown-menu" role="menu">
             <button type="button" role="menuitem" class="dropdown-item logout" (click)="logout()">
               🚪 Logout
@@ -168,17 +171,22 @@ export class HeaderComponent {
   private readonly auth = inject(AuthService);
 
   readonly toggleSidebar = output<void>();
-  protected readonly menuOpen = signal(false);
+  /** Whether the phone menu is showing (the shell owns it). */
+  readonly menuOpen = input(false);
+  protected readonly userMenuOpen = signal(false);
   protected readonly user = this.auth.currentUser;
 
   protected readonly initials = computed(() => {
     const u = this.user();
     return u ? `${u.firstName?.[0] ?? ''}${u.lastName?.[0] ?? ''}`.toUpperCase() : '?';
   });
-  protected readonly primaryRole = computed(() => this.auth.roles()[0] ?? 'User');
+  protected readonly primaryRole = computed(() => {
+    const role = this.auth.roles()[0];
+    return role ? (ROLE_LABELS[role] ?? role) : 'User';
+  });
 
   protected logout(): void {
-    this.menuOpen.set(false);
+    this.userMenuOpen.set(false);
     this.auth.logout();
   }
 }

@@ -86,9 +86,10 @@ export class PetDetailComponent implements OnInit {
   protected readonly canBook = computed(() =>
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );
-  // The owner pages are admin-only in practice: vets lack petowners.read (the API says 403) and owners
-  // aren't let into /pet-owners by its route guard.
-  protected readonly canOpenOwner = computed(() => this.auth.hasRole(RoleNames.Admin));
+  /** Admins, and vets (this owner is their client). Owners themselves have no page under /pet-owners. */
+  protected readonly canOpenOwner = computed(() =>
+    [RoleNames.Admin, RoleNames.Vet].some((role) => this.auth.hasRole(role)),
+  );
   protected readonly canWrite = computed(() =>
     [RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner].some((role) => this.auth.hasRole(role)),
   );

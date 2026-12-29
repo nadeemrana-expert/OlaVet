@@ -10,8 +10,18 @@ export class PetService {
 
   private readonly apiUrl = `${environment.apiUrl}/pets`;
 
-  getAll(page = 1, pageSize = 10): Observable<PagedResult<Pet>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+  /**
+   * The pets the user is connected to, by name. `search` matches part of the name or breed; both filters
+   * cover every page, not just the one returned.
+   */
+  getAll(
+    page = 1,
+    pageSize = 10,
+    filter: { search?: string; species?: string } = {},
+  ): Observable<PagedResult<Pet>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (filter.search) params = params.set('search', filter.search);
+    if (filter.species) params = params.set('species', filter.species);
     return this.http.get<PagedResult<Pet>>(this.apiUrl, { params });
   }
 
@@ -25,10 +35,6 @@ export class PetService {
 
   getByOwner(ownerId: number): Observable<Pet[]> {
     return this.http.get<Pet[]>(`${this.apiUrl}/owner/${ownerId}`);
-  }
-
-  getBySpecies(species: string): Observable<Pet[]> {
-    return this.http.get<Pet[]>(`${this.apiUrl}/species/${species}`);
   }
 
   getDueForCheckup(daysThreshold = 180): Observable<Pet[]> {

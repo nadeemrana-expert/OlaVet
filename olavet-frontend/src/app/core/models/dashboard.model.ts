@@ -37,6 +37,8 @@ export interface AppointmentCounts {
   /** Pending or confirmed. */
   scheduled: number;
   cancelled: number;
+  rejected: number;
+  noShow: number;
 }
 
 export interface AppointmentStats {

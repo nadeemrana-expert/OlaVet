@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Permissions } from '../../../core/constants/permissions';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { PagedResult, PetOwner } from '../../../core/models';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 interface OwnerPage {
   owners: PetOwner[];
@@ -22,7 +23,7 @@ interface OwnerPage {
   selector: 'app-pet-owner-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CurrencyPipe,
+    MoneyPipe,
     RouterLink,
     PaginationComponent,
     SearchBoxComponent,
@@ -32,15 +33,17 @@ interface OwnerPage {
   template: `
     <div class="page-header">
       <div>
-        <h1>Pet Owners</h1>
-        <p class="subtitle">Manage registered pet owners</p>
+        <h1>{{ isAdmin() ? 'Pet Owners' : 'My Clients' }}</h1>
+        <p class="subtitle">
+          {{ isAdmin() ? 'All registered pet owners' : 'Owners of the pets you treat' }}
+        </p>
       </div>
       @if (canCreate()) {
         <a routerLink="new" class="btn btn-primary">+ Add Owner</a>
       }
     </div>
     <div class="toolbar">
-      <app-search-box placeholder="Search owners…" (searchChange)="onSearch($event)" />
+      <app-search-box placeholder="Search by name or email…" (searchChange)="onSearch($event)" />
     </div>
     @if (loading()) {
       <app-loading-spinner message="Loading owners…" />
@@ -54,28 +57,28 @@ interface OwnerPage {
               <th>Name</th>
               <th>Email</th>
               <th>Phone</th>
-              @if (canOpen()) {
+              @if (isAdmin()) {
                 <th>Balance</th>
-                <th><span class="sr-only">Actions</span></th>
               }
+              <th><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             @for (o of owners(); track o.petOwnerId) {
               <tr>
                 <td>
-                  @if (canOpen()) {
-                    <a [routerLink]="[o.petOwnerId]">{{ o.ownerName }}</a>
-                  } @else {
-                    {{ o.ownerName }}
-                  }
+                  <a [routerLink]="[o.petOwnerId]">{{ o.ownerName }}</a>
                 </td>
                 <td>{{ o.email }}</td>
                 <td>{{ o.contactNumber }}</td>
-                @if (canOpen()) {
-                  <td>{{ o.wallet | currency }}</td>
-                  <td><a [routerLink]="[o.petOwnerId]" class="btn-sm">View</a></td>
+                @if (isAdmin()) {
+                  <td>{{ o.wallet | money }}</td>
                 }
+                <td>
+                  <a [routerLink]="[o.petOwnerId]" class="btn-sm"
+                    >View<span class="sr-only"> {{ o.ownerName }}</span></a
+                  >
+                </td>
               </tr>
             }
           </tbody>
@@ -93,75 +96,8 @@ interface OwnerPage {
   `,
   styles: [
     `
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-          font-size: 1.6rem;
-        }
-        .subtitle {
-          color: #888;
-          font-size: 0.9rem;
-        }
-      }
       .toolbar {
         margin-bottom: 1.25rem;
-      }
-      .btn {
-        padding: 0.55rem 1.25rem;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 0.9rem;
-        cursor: pointer;
-        text-decoration: none;
-        &-primary {
-          background: #667eea;
-          color: #fff;
-        }
-      }
-      .table-card {
-        background: #fff;
-        border-radius: 12px;
-        overflow: hidden;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th {
-        text-align: left;
-        padding: 0.75rem 1rem;
-        font-size: 0.85rem;
-        color: #888;
-        background: #fafbfc;
-        border-bottom: 1px solid #eee;
-      }
-      td {
-        padding: 0.75rem 1rem;
-        font-size: 0.9rem;
-        color: #333;
-        border-bottom: 1px solid #f7f7f7;
-        a {
-          color: #667eea;
-          text-decoration: none;
-          font-weight: 500;
-        }
-      }
-      tr:hover td {
-        background: #fafbfe;
-      }
-      .btn-sm {
-        padding: 0.3rem 0.8rem;
-        background: #f0f4ff;
-        color: #667eea;
-        border-radius: 6px;
-        font-size: 0.8rem;
-        text-decoration: none;
       }
     `,
   ],
@@ -177,9 +113,8 @@ export class PetOwnerListComponent {
   protected readonly loading = signal(true);
   protected readonly owners = signal<PetOwner[]>([]);
   protected readonly result = signal<PagedResult<PetOwner> | null>(null);
-  // Vets may look owners up (name and contact) but not open them: the API keeps an owner's details, pets
-  // and wallet to admins (petowners.read).
-  protected readonly canOpen = computed(() => this.auth.hasPermission(Permissions.PetOwnersRead));
+  /** Vets get their clients, without the wallet balance (the API leaves it out). */
+  protected readonly isAdmin = computed(() => this.auth.hasRole(RoleNames.Admin));
   protected readonly canCreate = computed(() =>
     this.auth.hasPermission(Permissions.PetOwnersCreate),
   );

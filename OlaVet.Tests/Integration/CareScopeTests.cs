@@ -73,6 +73,24 @@ public sealed class CareScopeTests(SeededPostgresDatabase database) : IAsyncLife
     }
 
     [PostgresFact]
+    public async Task Searching_pets_covers_every_page_but_stays_inside_the_scope()
+    {
+        await using var db = database.CreateContext();
+        var pets = await db.Pets.Where(p => p.IsActive).OrderBy(p => p.Name).ToListAsync();
+        var last = pets[^1]; // on the last page of the unfiltered list
+
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        (await PetIdsAsync(admin, $"/api/pets?search={last.Name.ToUpperInvariant()}&pageSize=100")).Should().Contain(last.PetId);
+        (await PetIdsAsync(admin, $"/api/pets?species={last.Species.ToLowerInvariant()}&pageSize=100"))
+            .Should().BeEquivalentTo(pets.Where(p => p.Species == last.Species).Select(p => p.PetId));
+        (await PetIdsAsync(admin, "/api/pets?search=%25")).Should().BeEmpty("% is a character to find, not a wildcard");
+
+        var owner = await _api.SignInAsync("owner1@demo.olavet.local");
+        var someoneElses = pets.First(p => p.PetOwnerId != owner.Id("petOwnerId"));
+        (await PetIdsAsync(owner, $"/api/pets?search={someoneElses.Name}&pageSize=100")).Should().NotContain(someoneElses.PetId);
+    }
+
+    [PostgresFact]
     public async Task A_lab_technician_sees_the_pets_booked_at_their_lab()
     {
         var tech = await _api.SignInAsync("lab1@demo.olavet.local");
@@ -103,6 +121,20 @@ public sealed class CareScopeTests(SeededPostgresDatabase database) : IAsyncLife
         var directory = await admin.Http.GetFromJsonAsync<JsonElement>("/api/petowners?pageSize=1");
         directory.GetProperty("totalCount").GetInt32().Should().Be(owners);
         (await SpeciesTotalAsync(admin)).Should().Be(pets);
+    }
+
+    [PostgresFact]
+    public async Task The_status_counts_add_up_to_every_appointment()
+    {
+        await using var db = database.CreateContext();
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var stats = await admin.Http.GetFromJsonAsync<JsonElement>("/api/dashboard/appointments");
+
+        Total(stats.GetProperty("vetAppointments")).Should().Be(await db.VetAppointments.CountAsync());
+        Total(stats.GetProperty("labAppointments")).Should().Be(await db.LabAppointments.CountAsync());
+
+        static int Total(JsonElement counts) =>
+            new[] { "scheduled", "completed", "cancelled", "rejected", "noShow" }.Sum(s => counts.GetProperty(s).GetInt32());
     }
 
     [PostgresFact]

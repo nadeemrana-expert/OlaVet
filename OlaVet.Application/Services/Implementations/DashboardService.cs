@@ -18,7 +18,7 @@ public class DashboardService(
     private const string NotLinked = "Your account isn't linked to a profile yet.";
     private const int MaxRangeDays = 366;
 
-    private static readonly AppointmentCountsDto None = new(0, 0, 0, 0, 0, 0);
+    private static readonly AppointmentCountsDto None = new(0, 0, 0, 0, 0, 0, 0, 0);
 
     private TimeZoneInfo Zone => clinic.Value.TimeZoneInfo;
 

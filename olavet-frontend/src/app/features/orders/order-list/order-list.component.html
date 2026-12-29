@@ -1,9 +1,11 @@
 <div class="page-header">
   <div>
-    <h1>Orders</h1>
-    <p class="subtitle">Medicine orders and their delivery</p>
+    <h1>{{ isOwner() ? 'My Orders' : 'Orders' }}</h1>
+    <p class="subtitle">{{ subtitle() }}</p>
   </div>
-  <a routerLink="/stores" class="btn btn-primary">Browse pharmacies</a>
+  @if (isOwner()) {
+    <a routerLink="/stores" class="btn btn-primary">Browse pharmacies</a>
+  }
 </div>
 
 @if (loading()) {
@@ -13,7 +15,11 @@
     <app-empty-state
       icon="🧾"
       title="No orders yet"
-      message="Orders placed at a pharmacy show here."
+      [message]="
+        isOwner()
+          ? 'Order medicine from a pharmacy and follow its delivery here.'
+          : 'Orders appear here as soon as pet owners place them.'
+      "
     />
   } @else {
     <div class="table-card">
@@ -21,8 +27,10 @@
         <thead>
           <tr>
             <th>Ordered</th>
-            <th>Pharmacy</th>
-            @if (showOwner()) {
+            @if (!isManager()) {
+              <th>Pharmacy</th>
+            }
+            @if (!isOwner()) {
               <th>Owner</th>
             }
             <th class="num">Total</th>
@@ -33,12 +41,14 @@
         <tbody>
           @for (order of page.items; track order.medicineOrderId) {
             <tr>
-              <td>{{ order.orderDateTime | date: 'medium' }}</td>
-              <td>{{ order.store?.storeName }}</td>
-              @if (showOwner()) {
+              <td>{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</td>
+              @if (!isManager()) {
+                <td>{{ order.store?.storeName }}</td>
+              }
+              @if (!isOwner()) {
                 <td>{{ order.owner?.ownerName }}</td>
               }
-              <td class="num">{{ order.totalAmount | currency }}</td>
+              <td class="num">{{ order.totalAmount | money }}</td>
               <td>
                 <span [class]="order.status | statusBadge">{{ order.status }}</span>
               </td>

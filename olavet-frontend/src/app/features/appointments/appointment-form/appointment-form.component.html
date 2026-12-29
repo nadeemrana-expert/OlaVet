@@ -45,7 +45,7 @@
               @for (v of vets(); track v.vetId) {
                 <option [ngValue]="v.vetId">
                   {{ v.vetName }}{{ v.specialization ? ' — ' + v.specialization : '' }} ·
-                  {{ v.fee | currency }}
+                  {{ v.fee | money }}
                 </option>
               }
             </select>
@@ -167,9 +167,9 @@
                     }
                     <span class="test-price">
                       @if (t.price < t.listPrice) {
-                        <s>{{ t.listPrice | currency }}</s>
+                        <s>{{ t.listPrice | money }}</s>
                       }
-                      {{ t.price | currency }}
+                      {{ t.price | money }}
                     </span>
                   </label>
                 </li>
@@ -190,9 +190,9 @@
 
     @if (price() !== null) {
       <div class="summary" [class.warn]="short()" aria-live="polite">
-        <strong>{{ price() | currency }}</strong> will be paid from the wallet when you book.
+        <strong>{{ price() | money }}</strong> will be paid from the wallet when you book.
         @if (wallet() !== null) {
-          <span>Your balance: {{ wallet() | currency }}.</span>
+          <span>Your balance: {{ wallet() | money }}.</span>
         }
         @if (short()) {
           <span>That isn't enough to book; ask the clinic to top up the wallet.</span>

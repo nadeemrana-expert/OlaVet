@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VetService } from '../../../core/services/vet.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -16,11 +16,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 type VetTab = 'info' | 'reviews' | 'schedule';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-vet-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
   templateUrl: './vet-detail.component.html',
   styleUrl: './vet-detail.component.scss',
 })
@@ -38,15 +39,17 @@ export class VetDetailComponent implements OnInit {
   protected readonly canEdit = computed(
     () => this.auth.hasRole(RoleNames.Admin) && this.auth.hasPermission(Permissions.VetsUpdate),
   );
-  /** Admins change anyone's hours; a vet only their own. */
-  protected readonly canEditHours = computed(() => {
+  /** The signed-in vet's own page: their menu opens it directly, so there is no list to go back to. */
+  protected readonly isOwnProfile = computed(() => {
     const ownVetId = this.auth.currentUser()?.vetId;
-    const isThisVet = ownVetId != null && ownVetId === this.vet()?.vetId;
-    return (
-      this.auth.hasPermission(Permissions.VetsUpdate) &&
-      (this.auth.hasRole(RoleNames.Admin) || isThisVet)
-    );
+    return ownVetId != null && ownVetId === this.vet()?.vetId;
   });
+  /** Admins change anyone's hours; a vet only their own. */
+  protected readonly canEditHours = computed(
+    () =>
+      this.auth.hasPermission(Permissions.VetsUpdate) &&
+      (this.auth.hasRole(RoleNames.Admin) || this.isOwnProfile()),
+  );
   protected readonly canBook = computed(() =>
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );

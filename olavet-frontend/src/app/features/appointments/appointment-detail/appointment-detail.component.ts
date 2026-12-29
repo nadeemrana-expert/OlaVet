@@ -5,9 +5,8 @@ import {
   computed,
   inject,
   signal,
-  LOCALE_ID,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe, formatCurrency, getCurrencySymbol } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import {
@@ -25,6 +24,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
+import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
 
 interface StatusAction {
   label: string;
@@ -35,7 +35,7 @@ interface StatusAction {
 @Component({
   selector: 'app-appointment-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe],
+  imports: [MoneyPipe, DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe],
   template: `
     @if (loading()) {
       <app-loading-spinner message="Loading appointment…" />
@@ -50,7 +50,9 @@ interface StatusAction {
           <div class="info-grid">
             <div class="info-item">
               <span class="label">Date & Time</span
-              ><span class="value">{{ vet.appointmentDateTime | date: 'full' }}</span>
+              ><span class="value">{{
+                vet.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a'
+              }}</span>
             </div>
             <div class="info-item">
               <span class="label">Pet</span><span class="value">{{ vet.petName }}</span>
@@ -65,7 +67,7 @@ interface StatusAction {
               <span class="label">Type</span><span class="value">{{ vet.appointmentType }}</span>
             </div>
             <div class="info-item">
-              <span class="label">Fee</span><span class="value">{{ vet.fee | currency }}</span>
+              <span class="label">Fee</span><span class="value">{{ vet.fee | money }}</span>
             </div>
             <div class="info-item">
               <span class="label">Reason</span><span class="value">{{ vet.reason || '—' }}</span>
@@ -87,7 +89,9 @@ interface StatusAction {
           <div class="info-grid">
             <div class="info-item">
               <span class="label">Date & Time</span
-              ><span class="value">{{ lab.appointmentDateTime | date: 'full' }}</span>
+              ><span class="value">{{
+                lab.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a'
+              }}</span>
             </div>
             <div class="info-item">
               <span class="label">Pet</span><span class="value">{{ lab.petName }}</span>
@@ -100,7 +104,7 @@ interface StatusAction {
             </div>
             <div class="info-item">
               <span class="label">Total fee</span
-              ><span class="value">{{ lab.totalFee | currency }}</span>
+              ><span class="value">{{ lab.totalFee | money }}</span>
             </div>
             <div class="info-item">
               <span class="label">Notes</span
@@ -124,8 +128,11 @@ interface StatusAction {
               @for (test of lab.tests; track test.labAppointmentTestId) {
                 <tr>
                   <td>{{ test.testName }}</td>
-                  <td>{{ test.fee | currency }}</td>
+                  <td>{{ test.fee | money }}</td>
                   <td>
+                    @if (test.testResult || !canRecordResults()) {
+                      <p class="result-text">{{ test.testResult || 'Awaiting result' }}</p>
+                    }
                     @if (canRecordResults()) {
                       <div class="result-entry">
                         <input
@@ -133,7 +140,9 @@ interface StatusAction {
                           [value]="results()[test.labAppointmentTestId] ?? ''"
                           (input)="setResult(test.labAppointmentTestId, resultInput.value)"
                           maxlength="2000"
-                          [placeholder]="test.testResult || 'Enter the result'"
+                          [placeholder]="
+                            test.testResult ? 'Correct the result' : 'Enter the result'
+                          "
                           [attr.aria-label]="'Result for ' + test.testName"
                         />
                         <button
@@ -145,8 +154,6 @@ interface StatusAction {
                           Save
                         </button>
                       </div>
-                    } @else {
-                      {{ test.testResult || 'Awaiting result' }}
                     }
                     @if (test.resultFile) {
                       <button
@@ -170,7 +177,9 @@ interface StatusAction {
                       </label>
                     }
                     @if (test.resultDate) {
-                      <span class="result-date">{{ test.resultDate | date: 'medium' }}</span>
+                      <span class="result-date">{{
+                        test.resultDate | date: 'MMM d, y, h:mm a'
+                      }}</span>
                     }
                   </td>
                 </tr>
@@ -281,15 +290,6 @@ interface StatusAction {
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
       .detail-card {
         background: #fff;
         border-radius: 12px;
@@ -352,34 +352,15 @@ interface StatusAction {
         flex-wrap: wrap;
         gap: 0.5rem;
       }
-      .btn {
-        padding: 0.5rem 1rem;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
-        cursor: pointer;
-        color: #fff;
-        &:disabled {
-          opacity: 0.6;
-          cursor: default;
-        }
-      }
-      .btn-primary {
-        background: #667eea;
-      }
-      .btn-success {
-        background: #48bb78;
-      }
-      .btn-danger {
-        background: #e53e3e;
-      }
-      .btn-muted {
-        background: #a0aec0;
-      }
       .hint {
         margin: 0;
         font-size: 0.8rem;
         color: #888;
+      }
+      .result-text {
+        margin: 0 0 0.35rem;
+        color: #333;
+        white-space: pre-line;
       }
       .result-entry {
         display: flex;
@@ -460,7 +441,6 @@ export class AppointmentDetailComponent implements OnInit {
   private readonly appointmentService = inject(AppointmentService);
   private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
-  private readonly locale = inject(LOCALE_ID);
 
   protected readonly acceptedTypes = ACCEPTED_FILE_TYPES;
   protected readonly vet = signal<VetAppointment | null>(null);
@@ -666,12 +646,7 @@ export class AppointmentDetailComponent implements OnInit {
   protected paymentText(payment: PaymentInfo | null | undefined): string {
     if (!payment) return 'Not paid through the wallet';
     // Formatted as the currency pipe does everywhere else ("PKR3,200.00").
-    const amount = formatCurrency(
-      payment.amount,
-      this.locale,
-      getCurrencySymbol('PKR', 'wide', this.locale),
-      'PKR',
-    );
+    const amount = formatMoney(payment.amount);
     return payment.refundedAt ? `${amount} (refunded)` : `${amount} from the wallet`;
   }
 

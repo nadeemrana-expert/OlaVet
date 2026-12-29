@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
+import { authGuard, guestGuard, ownPageGuard, roleGuard } from './core/guards/auth.guard';
 import { ShellComponent } from './layout/shell/shell.component';
 import { RoleNames } from './core/constants/permissions';
 
@@ -38,8 +38,9 @@ export const routes: Routes = [
       },
       {
         path: 'vets',
-        // Vets too: they keep their own weekly hours (vets/:id/hours).
+        // A vet gets their own profile and weekly hours, not the directory.
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.Vet)],
+        canActivateChild: [ownPageGuard('vets')],
         loadChildren: () => import('./features/vets/vets.routes').then((m) => m.vetsRoutes),
       },
       {
@@ -51,16 +52,18 @@ export const routes: Routes = [
       {
         path: 'stores',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager)],
+        canActivateChild: [ownPageGuard('stores')],
         loadChildren: () => import('./features/stores/stores.routes').then((m) => m.storesRoutes),
       },
       {
         path: 'labs',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician)],
+        canActivateChild: [ownPageGuard('labs')],
         loadChildren: () => import('./features/labs/labs.routes').then((m) => m.labsRoutes),
       },
       {
+        // Open to every role: the API returns the reviews that concern the user.
         path: 'reviews',
-        canActivate: [roleGuard(RoleNames.Admin, RoleNames.Vet, RoleNames.PetOwner)],
         loadChildren: () =>
           import('./features/reviews/reviews.routes').then((m) => m.reviewsRoutes),
       },
@@ -68,6 +71,11 @@ export const routes: Routes = [
         path: 'orders',
         canActivate: [roleGuard(RoleNames.Admin, RoleNames.PetOwner, RoleNames.StoreManager)],
         loadChildren: () => import('./features/orders/orders.routes').then((m) => m.ordersRoutes),
+      },
+      {
+        path: 'wallet',
+        canActivate: [roleGuard(RoleNames.PetOwner)],
+        loadChildren: () => import('./features/wallet/wallet.routes').then((m) => m.walletRoutes),
       },
       {
         path: 'medical-records',

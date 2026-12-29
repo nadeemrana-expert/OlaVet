@@ -79,7 +79,9 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
             ThisMonth: await q.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
             Completed: await q.CountAsync(a => a.Status == AppointmentStatus.Completed, ct),
             Scheduled: await q.CountAsync(a => Active.Contains(a.Status), ct),
-            Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct));
+            Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct),
+            Rejected: await q.CountAsync(a => a.Status == AppointmentStatus.Rejected, ct),
+            NoShow: await q.CountAsync(a => a.Status == AppointmentStatus.NoShow, ct));
     }
 
     public async Task<AppointmentCountsDto> CountLabAppointmentsAsync(LabAppointmentFilter scope, StatsPeriods periods,
@@ -92,7 +94,9 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
             ThisMonth: await q.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
             Completed: await q.CountAsync(a => a.Status == AppointmentStatus.Completed, ct),
             Scheduled: await q.CountAsync(a => Active.Contains(a.Status), ct),
-            Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct));
+            Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct),
+            Rejected: await q.CountAsync(a => a.Status == AppointmentStatus.Rejected, ct),
+            NoShow: await q.CountAsync(a => a.Status == AppointmentStatus.NoShow, ct));
     }
 
     public async Task<IReadOnlyList<SpeciesCountDto>> GetSpeciesDistributionAsync(CareScope scope, CancellationToken ct = default) =>

@@ -1,0 +1,54 @@
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+.balance,
+.spent {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.balance {
+  display: flex;
+  flex-direction: column;
+  .label {
+    color: #666;
+    font-size: 0.9rem;
+  }
+  strong {
+    font-size: 2rem;
+    color: #1a1a2e;
+  }
+  .hint {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    font-size: 0.85rem;
+    color: #666;
+  }
+}
+.spent div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  dt {
+    color: #666;
+  }
+  dd {
+    font-weight: 600;
+  }
+}
+.spent .total {
+  border-top: 1px solid #eee;
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
+}
+.in {
+  color: #276749;
+}

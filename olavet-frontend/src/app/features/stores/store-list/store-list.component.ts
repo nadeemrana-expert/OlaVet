@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { StoreService } from '../../../core/services/store.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { RoleNames } from '../../../core/constants/permissions';
 import { Store } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -15,17 +17,19 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
   template: `
     <div class="page-header">
       <div>
-        <h1>Pharmacy & Stores</h1>
-        <p class="subtitle">Browse medicine stores and place orders</p>
+        <h1>Pharmacies</h1>
+        <p class="subtitle">
+          {{ isOwner() ? 'Browse medicines and place an order' : 'All pharmacies and their stock' }}
+        </p>
       </div>
     </div>
     <div class="toolbar">
-      <app-search-box placeholder="Search stores…" (searchChange)="searchTerm.set($event)" />
+      <app-search-box placeholder="Search pharmacies…" (searchChange)="searchTerm.set($event)" />
     </div>
     @if (loading()) {
-      <app-loading-spinner message="Loading stores…" />
+      <app-loading-spinner message="Loading pharmacies…" />
     } @else if (stores().length === 0) {
-      <app-empty-state icon="💊" title="No stores found" />
+      <app-empty-state icon="💊" title="No pharmacies found" />
     } @else {
       <div class="store-grid">
         @for (s of stores(); track s.storeId) {
@@ -36,7 +40,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
             </h3>
             <p class="location">📍 {{ s.storeAddress }}</p>
             <p class="contact">📞 {{ s.contactNumber }}</p>
-            <a [routerLink]="[s.storeId]" class="view-btn">Browse Inventory →</a>
+            <a [routerLink]="[s.storeId]" class="view-btn">View medicines →</a>
           </div>
         }
       </div>
@@ -44,18 +48,6 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
   `,
   styles: [
     `
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-          font-size: 1.6rem;
-        }
-        .subtitle {
-          color: #888;
-        }
-      }
       .toolbar {
         margin-bottom: 1.25rem;
       }
@@ -107,6 +99,9 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 })
 export class StoreListComponent {
   private readonly storeService = inject(StoreService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
 
   protected readonly searchTerm = signal('');
   protected readonly stores = signal<Store[]>([]);

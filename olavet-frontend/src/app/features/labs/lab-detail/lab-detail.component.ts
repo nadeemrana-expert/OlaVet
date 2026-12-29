@@ -13,17 +13,20 @@ import { AuthService } from '../../../core/services/auth.service';
 import { Permissions } from '../../../core/constants/permissions';
 import { LabDetails, Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 @Component({
   selector: 'app-lab-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe, TimeAgoPipe],
   template: `
     @if (loading()) {
       <app-loading-spinner />
     } @else if (lab(); as lab) {
-      <a routerLink="/labs" class="back-link">← Back</a>
+      @if (!isOwnLab()) {
+        <a routerLink="/labs" class="back-link">← Back</a>
+      }
       <div class="detail-card">
         <h1>🔬 {{ lab.labName }}</h1>
         <div class="info-row">
@@ -46,7 +49,7 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
           [class.active]="tab() === 'appointments'"
           (click)="tab.set('appointments')"
         >
-          Appointments
+          {{ isOwnLab() ? 'Recent Appointments' : 'Appointments' }}
         </button>
         <button type="button" [class.active]="tab() === 'reviews'" (click)="tab.set('reviews')">
           Reviews
@@ -55,12 +58,14 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
       @if (tab() === 'appointments') {
         @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
-            <span>{{ a.appointmentDateTime | date: 'medium' }}</span>
+            <span>{{ a.appointmentDateTime | date: 'MMM d, y, h:mm a' }}</span>
             <span>{{ a.petName }} — {{ a.ownerName }}</span>
-            <span class="badge">{{ a.status }}</span>
+            <span [class]="a.status | statusBadge">{{ a.status }}</span>
           </div>
         } @empty {
-          <p class="no-data">No appointments.</p>
+          <p class="no-data">
+            {{ isOwnLab() ? 'No appointments yet.' : 'You have no appointments at this lab.' }}
+          </p>
         }
       }
       @if (tab() === 'reviews') {
@@ -78,12 +83,6 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
   `,
   styles: [
     `
-      .back-link {
-        display: inline-block;
-        margin-bottom: 1rem;
-        color: #667eea;
-        text-decoration: none;
-      }
       .detail-card {
         background: #fff;
         border-radius: 12px;
@@ -138,13 +137,6 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         align-items: center;
         flex-wrap: wrap;
       }
-      .badge {
-        padding: 2px 8px;
-        border-radius: 10px;
-        background: #edf2f7;
-        font-size: 0.75rem;
-        font-weight: 600;
-      }
       .stars {
         color: #ecc94b;
       }
@@ -168,6 +160,11 @@ export class LabDetailComponent implements OnInit {
   protected readonly canBook = computed(() =>
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );
+  /** The technician's own lab: their menu opens it directly, so there is no list to go back to. */
+  protected readonly isOwnLab = computed(() => {
+    const ownLabId = this.auth.currentUser()?.labId;
+    return ownLabId != null && ownLabId === this.lab()?.labId;
+  });
   protected readonly lab = signal<LabDetails | null>(null);
   protected readonly reviews = signal<Review[]>([]);
   protected readonly loading = signal(true);
