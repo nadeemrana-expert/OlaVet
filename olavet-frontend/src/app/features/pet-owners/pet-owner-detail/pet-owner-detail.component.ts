@@ -6,18 +6,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { PetOwnerWithPets, WalletTransaction } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-pet-owner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, DatePipe, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, DatePipe, RouterLink, LoadingSpinnerComponent],
   template: `
     @if (loading()) {
       <app-loading-spinner message="Loading owner…" />
@@ -27,7 +28,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         <div class="header">
           <h1>{{ owner.ownerName }}</h1>
           @if (canEdit()) {
-            <a [routerLink]="['edit']" class="btn-outline">Edit</a>
+            <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
           }
         </div>
         <div class="info-grid">
@@ -43,7 +44,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
           <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
           @if (owner.wallet !== null && owner.wallet !== undefined) {
             <div class="info">
-              <span>Wallet Balance</span><strong>{{ owner.wallet | currency }}</strong>
+              <span>Wallet Balance</span><strong>{{ owner.wallet | money }}</strong>
             </div>
           }
         </div>
@@ -75,12 +76,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
             <tbody>
               @for (t of wallet(); track t.walletTransactionId) {
                 <tr>
-                  <td>{{ t.createdAt | date: 'medium' }}</td>
+                  <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
                   <td>{{ t.reference || t.type }}</td>
                   <td class="num" [class.out]="t.amount < 0" [class.in]="t.amount > 0">
-                    {{ t.amount | currency }}
+                    {{ t.amount | money }}
                   </td>
-                  <td class="num">{{ t.balanceAfter | currency }}</td>
+                  <td class="num">{{ t.balanceAfter | money }}</td>
                 </tr>
               }
             </tbody>

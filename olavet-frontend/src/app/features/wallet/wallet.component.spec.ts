@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { DEFAULT_CURRENCY_CODE } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WalletComponent } from './wallet.component';
@@ -11,11 +10,7 @@ describe('WalletComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [WalletComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: DEFAULT_CURRENCY_CODE, useValue: 'PKR' },
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(AuthService).login({ email: 'a@b.test', password: 'x' }).subscribe();

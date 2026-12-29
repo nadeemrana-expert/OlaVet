@@ -103,19 +103,19 @@
         <div class="payment-grid">
           <div class="payment-item">
             <span class="payment-label">Total Revenue</span>
-            <span class="payment-value">{{ paymentStats.totalRevenue | currency }}</span>
+            <span class="payment-value">{{ paymentStats.totalRevenue | money }}</span>
           </div>
           <div class="payment-item">
             <span class="payment-label">Vet Visits</span>
-            <span class="payment-value">{{ paymentStats.vetRevenue | currency }}</span>
+            <span class="payment-value">{{ paymentStats.vetRevenue | money }}</span>
           </div>
           <div class="payment-item">
             <span class="payment-label">Lab Tests</span>
-            <span class="payment-value">{{ paymentStats.labRevenue | currency }}</span>
+            <span class="payment-value">{{ paymentStats.labRevenue | money }}</span>
           </div>
           <div class="payment-item">
             <span class="payment-label">Pharmacy</span>
-            <span class="payment-value">{{ paymentStats.storeRevenue | currency }}</span>
+            <span class="payment-value">{{ paymentStats.storeRevenue | money }}</span>
           </div>
         </div>
         <p class="payment-note">

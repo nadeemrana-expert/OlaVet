@@ -63,7 +63,7 @@
             }
           </div>
           <div class="vet-meta">
-            <span>💰 {{ vet.fee | currency }}</span>
+            <span>💰 {{ vet.fee | money }}</span>
             <span>📞 {{ vet.contactNumber }}</span>
           </div>
           <a [routerLink]="[vet.vetId]" class="view-btn">View Profile →</a>
@@ -97,7 +97,7 @@
                   No reviews yet
                 }
               </td>
-              <td>{{ vet.fee | currency }}</td>
+              <td>{{ vet.fee | money }}</td>
               <td>{{ vet.contactNumber }}</td>
               <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>
             </tr>

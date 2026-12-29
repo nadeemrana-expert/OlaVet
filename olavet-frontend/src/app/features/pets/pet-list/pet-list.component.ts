@@ -56,7 +56,7 @@ export class PetListComponent {
     if (this.auth.hasRole(RoleNames.Vet)) {
       return {
         title: 'My Patients',
-        subtitle: 'Pets you have an appointment with',
+        subtitle: 'Pets you have seen or are booked to see',
         empty: 'A pet appears here once it has an appointment with you.',
       };
     }

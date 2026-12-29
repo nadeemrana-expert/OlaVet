@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreService } from '../../../core/services/store.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -15,6 +15,7 @@ import { RoleNames } from '../../../core/constants/permissions';
 import { MedicineOrder, OrderStatus, Review, SaveReviewRequest } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 
 interface OrderAction {
@@ -43,7 +44,7 @@ const STORE_ACTIONS: Partial<Record<OrderStatus, OrderAction[]>> = {
   selector: 'app-order-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CurrencyPipe,
+    MoneyPipe,
     DatePipe,
     RouterLink,
     LoadingSpinnerComponent,

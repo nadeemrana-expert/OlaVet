@@ -6,18 +6,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StoreService } from '../../../core/services/store.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-store-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent],
   template: `
     @if (loading()) {
       <app-loading-spinner />
@@ -41,7 +42,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
         @for (item of store.inventory; track item.inventoryId) {
           <div class="med-card">
             <h4>{{ item.medicineName }}</h4>
-            <p class="price">{{ item.price | currency }}</p>
+            <p class="price">{{ item.price | money }}</p>
             <span class="stock" [class.low]="item.quantity < 10">Stock: {{ item.quantity }}</span>
           </div>
         } @empty {

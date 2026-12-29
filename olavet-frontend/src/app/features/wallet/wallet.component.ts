@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of, switchMap, tap } from 'rxjs';
 import { PetOwnerService } from '../../core/services/pet-owner.service';
@@ -8,6 +8,7 @@ import { OwnerPaymentSummary, PagedResult, PetOwner, WalletTransaction } from '.
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
 
 const TYPE_LABELS: Record<WalletTransaction['type'], string> = {
   TopUp: 'Top-up',
@@ -19,13 +20,7 @@ const TYPE_LABELS: Record<WalletTransaction['type'], string> = {
 @Component({
   selector: 'app-wallet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CurrencyPipe,
-    DatePipe,
-    PaginationComponent,
-    LoadingSpinnerComponent,
-    EmptyStateComponent,
-  ],
+  imports: [MoneyPipe, DatePipe, PaginationComponent, LoadingSpinnerComponent, EmptyStateComponent],
   templateUrl: './wallet.component.html',
   styleUrl: './wallet.component.scss',
 })

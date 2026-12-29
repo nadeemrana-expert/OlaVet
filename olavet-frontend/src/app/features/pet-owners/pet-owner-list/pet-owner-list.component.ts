@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
@@ -11,6 +11,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 interface OwnerPage {
   owners: PetOwner[];
@@ -22,7 +23,7 @@ interface OwnerPage {
   selector: 'app-pet-owner-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CurrencyPipe,
+    MoneyPipe,
     RouterLink,
     PaginationComponent,
     SearchBoxComponent,
@@ -71,7 +72,7 @@ interface OwnerPage {
                 <td>{{ o.email }}</td>
                 <td>{{ o.contactNumber }}</td>
                 @if (isAdmin()) {
-                  <td>{{ o.wallet | currency }}</td>
+                  <td>{{ o.wallet | money }}</td>
                 }
                 <td>
                   <a [routerLink]="[o.petOwnerId]" class="btn-sm"

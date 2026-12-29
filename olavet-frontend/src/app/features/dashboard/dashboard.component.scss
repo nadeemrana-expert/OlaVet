@@ -5,6 +5,10 @@
   margin-bottom: 1.5rem;
 }
 
+.stats-row > *,
+.card-link {
+  display: grid; // cards in a row share a height
+}
 .card-link {
   color: inherit;
   text-decoration: none;
@@ -76,7 +80,7 @@
 .card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
 
   .view-all {
     font-size: 0.85rem;

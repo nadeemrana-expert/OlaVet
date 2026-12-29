@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -40,6 +40,7 @@ import {
   SpeciesDistribution,
   TopPerformers,
 } from '../../core/models';
+import { MoneyPipe, formatMoney } from '../../shared/pipes/money.pipe';
 
 /** A failed panel shows as empty (the error interceptor has already shown a toast) instead of blocking the rest. */
 const orElse = <T>(request: Observable<T>, fallback: T): Observable<T> =>
@@ -49,7 +50,7 @@ const orElse = <T>(request: Observable<T>, fallback: T): Observable<T> =>
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CurrencyPipe,
+    MoneyPipe,
     DatePipe,
     RouterLink,
     BaseChartDirective,
@@ -99,7 +100,7 @@ export class DashboardComponent implements OnInit {
     maintainAspectRatio: false,
     plugins: { legend: { display: true } },
     scales: {
-      y: { beginAtZero: true, ticks: { callback: (v) => `PKR ${Number(v).toLocaleString('en')}` } },
+      y: { beginAtZero: true, ticks: { callback: (v) => formatMoney(Number(v)) } },
     },
   };
 

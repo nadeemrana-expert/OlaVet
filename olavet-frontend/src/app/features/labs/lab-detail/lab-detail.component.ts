@@ -13,12 +13,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { Permissions } from '../../../core/constants/permissions';
 import { LabDetails, Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 @Component({
   selector: 'app-lab-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe, TimeAgoPipe],
   template: `
     @if (loading()) {
       <app-loading-spinner />
@@ -57,12 +58,14 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
       @if (tab() === 'appointments') {
         @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
-            <span>{{ a.appointmentDateTime | date: 'medium' }}</span>
+            <span>{{ a.appointmentDateTime | date: 'MMM d, y, h:mm a' }}</span>
             <span>{{ a.petName }} — {{ a.ownerName }}</span>
-            <span class="badge">{{ a.status }}</span>
+            <span [class]="a.status | statusBadge">{{ a.status }}</span>
           </div>
         } @empty {
-          <p class="no-data">No appointments.</p>
+          <p class="no-data">
+            {{ isOwnLab() ? 'No appointments yet.' : 'You have no appointments at this lab.' }}
+          </p>
         }
       }
       @if (tab() === 'reviews') {
@@ -133,13 +136,6 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
         gap: 1rem;
         align-items: center;
         flex-wrap: wrap;
-      }
-      .badge {
-        padding: 2px 8px;
-        border-radius: 10px;
-        background: #edf2f7;
-        font-size: 0.75rem;
-        font-weight: 600;
       }
       .stars {
         color: #ecc94b;

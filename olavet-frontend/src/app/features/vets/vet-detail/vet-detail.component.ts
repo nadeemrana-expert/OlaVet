@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VetService } from '../../../core/services/vet.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -16,11 +16,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
 type VetTab = 'info' | 'reviews' | 'schedule';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 @Component({
   selector: 'app-vet-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
   templateUrl: './vet-detail.component.html',
   styleUrl: './vet-detail.component.scss',
 })

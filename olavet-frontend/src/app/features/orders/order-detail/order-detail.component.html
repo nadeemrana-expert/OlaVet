@@ -19,12 +19,12 @@
       </div>
       <div class="info-item">
         <span class="label">Ordered</span>
-        <span class="value">{{ order.orderDateTime | date: 'medium' }}</span>
+        <span class="value">{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</span>
       </div>
       @if (order.deliveredDate) {
         <div class="info-item">
           <span class="label">Delivered</span>
-          <span class="value">{{ order.deliveredDate | date: 'medium' }}</span>
+          <span class="value">{{ order.deliveredDate | date: 'MMM d, y, h:mm a' }}</span>
         </div>
       }
       <div class="info-item">
@@ -48,25 +48,25 @@
           <tr>
             <td>{{ item.medicineName }}</td>
             <td class="num">{{ item.quantity }}</td>
-            <td class="num">{{ item.unitPrice | currency }}</td>
-            <td class="num">{{ item.subtotal | currency }}</td>
+            <td class="num">{{ item.unitPrice | money }}</td>
+            <td class="num">{{ item.subtotal | money }}</td>
           </tr>
         }
       </tbody>
       <tfoot>
         <tr>
           <th scope="row" colspan="3">Total</th>
-          <td class="num total">{{ order.totalAmount | currency }}</td>
+          <td class="num total">{{ order.totalAmount | money }}</td>
         </tr>
       </tfoot>
     </table>
 
     @if (order.payment; as payment) {
       <p class="payment">
-        Paid {{ payment.amount | currency }} from the wallet on
-        {{ payment.paidAt | date: 'medium' }}.
+        Paid {{ payment.amount | money }} from the wallet on
+        {{ payment.paidAt | date: 'MMM d, y, h:mm a' }}.
         @if (paymentRefunded()) {
-          <strong>Refunded on {{ payment.refundedAt | date: 'medium' }}.</strong>
+          <strong>Refunded on {{ payment.refundedAt | date: 'MMM d, y, h:mm a' }}.</strong>
         }
       </p>
     }
@@ -159,7 +159,7 @@
     [message]="
       order.payment
         ? 'The ' +
-          (order.totalAmount | currency) +
+          (order.totalAmount | money) +
           ' paid goes back to the wallet, and the stock to the shelf.'
         : 'The stock goes back to the shelf.'
     "

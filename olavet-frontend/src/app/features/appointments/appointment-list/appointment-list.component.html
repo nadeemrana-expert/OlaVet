@@ -57,7 +57,7 @@
       <tbody>
         @for (appt of page.items; track link(appt).join('/')) {
           <tr>
-            <td>{{ appt.appointmentDateTime | date: 'medium' }}</td>
+            <td>{{ appt.appointmentDateTime | date: 'MMM d, y, h:mm a' }}</td>
             <td>{{ appt.petName }}</td>
             @if (!isOwner()) {
               <td>{{ appt.ownerName || '—' }}</td>

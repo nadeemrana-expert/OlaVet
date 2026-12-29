@@ -41,14 +41,14 @@
         <tbody>
           @for (order of page.items; track order.medicineOrderId) {
             <tr>
-              <td>{{ order.orderDateTime | date: 'medium' }}</td>
+              <td>{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</td>
               @if (!isManager()) {
                 <td>{{ order.store?.storeName }}</td>
               }
               @if (!isOwner()) {
                 <td>{{ order.owner?.ownerName }}</td>
               }
-              <td class="num">{{ order.totalAmount | currency }}</td>
+              <td class="num">{{ order.totalAmount | money }}</td>
               <td>
                 <span [class]="order.status | statusBadge">{{ order.status }}</span>
               </td>

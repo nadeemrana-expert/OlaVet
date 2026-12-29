@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -22,12 +22,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { RoleNames } from '../../../core/constants/permissions';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 
 /** Ordering from one pharmacy: a quantity for each medicine it stocks. Paid from the owner's wallet. */
 @Component({
   selector: 'app-order-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
   templateUrl: './order-form.component.html',
   styleUrl: './order-form.component.scss',
 })
