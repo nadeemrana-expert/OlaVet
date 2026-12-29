@@ -1,8 +1,9 @@
 # Render Blueprint for the OlaVet API (https://render.com/docs/blueprint-spec). See docs/deployment.md.
 #
-# Render builds the Dockerfile at the repo root and runs it on the free plan. It never deploys on its own: the
-# Deploy workflow (.github/workflows/deploy.yml) applies the database migrations first and then calls this
-# service's deploy hook with the commit to run.
+# The live service was created through Render's API with exactly these settings; this file records them and can
+# rebuild the service (New → Blueprint). Render builds the Dockerfile at the repo root and runs it on the free
+# plan. It never deploys on its own: the Deploy workflow (.github/workflows/deploy.yml) applies the database
+# migrations first and then asks Render's API to deploy the commit to run.
 services:
   - type: web
     name: olavet-api
