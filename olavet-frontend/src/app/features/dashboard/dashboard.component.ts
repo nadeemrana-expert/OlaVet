@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -17,7 +17,9 @@ import { AppointmentService } from '../../core/services/appointment.service';
 import { StoreService } from '../../core/services/store.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RoleNames } from '../../core/constants/permissions';
-import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
+import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { IconComponent, speciesIcon } from '../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../shared/components/stars/stars.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { StatusBadgePipe } from '../../shared/pipes/status-badge.pipe';
 import {
@@ -54,7 +56,10 @@ const orElse = <T>(request: Observable<T>, fallback: T): Observable<T> =>
     DatePipe,
     RouterLink,
     BaseChartDirective,
-    StatCardComponent,
+    AvatarComponent,
+    DecimalPipe,
+    IconComponent,
+    StarsComponent,
     LoadingSpinnerComponent,
     StatusBadgePipe,
   ],
@@ -88,38 +93,60 @@ export class DashboardComponent implements OnInit {
   });
 
   protected readonly revenueChartData = computed(() => this.revenueChart(this.revenueTrend()));
-  protected readonly speciesChartData = computed(() =>
-    this.speciesChart(this.speciesDistribution()),
-  );
-  protected readonly appointmentChartData = computed(() =>
-    this.appointmentChart(this.appointmentStats()),
-  );
+  /** Bars as a share of the largest, so the biggest fills its track. */
+  protected readonly speciesBars = computed(() => {
+    const largest = Math.max(1, ...this.speciesDistribution().map((d) => d.count));
+    return this.speciesDistribution().map((d) => ({
+      label: d.species,
+      icon: speciesIcon(d.species),
+      count: d.count,
+      percent: (d.count / largest) * 100,
+    }));
+  });
+  /** Every status, so the bars add up to the number of appointments. Scheduled = pending or confirmed. */
+  protected readonly appointmentBars = computed(() => {
+    const stats = this.appointmentStats();
+    if (!stats) return [];
+    // Staff count their own kind of appointment; owners and admins count both.
+    const counted: AppointmentCounts[] =
+      this.role() === RoleNames.Vet
+        ? [stats.vetAppointments]
+        : this.role() === RoleNames.LabTechnician
+          ? [stats.labAppointments]
+          : [stats.vetAppointments, stats.labAppointments];
+    const sum = (key: keyof AppointmentCounts) => counted.reduce((n, c) => n + c[key], 0);
+    const bars = [
+      { label: 'Scheduled', tone: '', count: sum('scheduled') },
+      { label: 'Completed', tone: 'good', count: sum('completed') },
+      { label: 'Cancelled', tone: 'off', count: sum('cancelled') },
+      { label: 'Rejected', tone: 'off', count: sum('rejected') },
+      { label: 'No-show', tone: 'off', count: sum('noShow') },
+    ];
+    const largest = Math.max(1, ...bars.map((b) => b.count));
+    return bars.map((b) => ({ ...b, percent: (b.count / largest) * 100 }));
+  });
 
-  protected readonly revenueChartOptions: ChartConfiguration<'line'>['options'] = {
+  protected readonly revenueChartOptions: ChartConfiguration<'bar'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: { legend: { display: true } },
-    scales: {
-      y: { beginAtZero: true, ticks: { callback: (v) => formatMoney(Number(v)) } },
-    },
-  };
-
-  protected readonly speciesChartOptions: ChartConfiguration<'doughnut'>['options'] = {
-    responsive: true,
-    maintainAspectRatio: false,
+    font: { family: 'Hanken Grotesk Variable, sans-serif', size: 13 },
+    // The totals above the chart name the colours.
     plugins: {
-      legend: { position: 'right' },
+      legend: { display: false },
+      tooltip: {
+        mode: 'index',
+        callbacks: { label: (i) => ` ${i.dataset.label}: ${formatMoney(Number(i.raw))}` },
+      },
     },
-  };
-
-  protected readonly appointmentChartOptions: ChartConfiguration<'bar'>['options'] = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { display: true } },
-    // Counts: whole numbers only.
     scales: {
-      x: { stacked: true },
-      y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+      x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+      y: {
+        stacked: true,
+        beginAtZero: true,
+        border: { display: false },
+        grid: { color: '#e6ebea' },
+        ticks: { maxTicksLimit: 5, callback: (v) => formatMoney(Number(v)) },
+      },
     },
   };
 
@@ -130,7 +157,7 @@ export class DashboardComponent implements OnInit {
     // Each role asks only for the panels it may see; the page appears once they have all answered.
     forkJoin({
       stats: orElse(this.dashboardService.getStats(), null),
-      reviews: orElse(this.dashboardService.getRecentReviews(5), [] as Review[]),
+      reviews: orElse(this.dashboardService.getRecentReviews(4), [] as Review[]),
       upNext: orElse(this.loadUpNext(), [] as UpNextItem[]),
       appointments: view.appointments
         ? orElse(this.dashboardService.getAppointmentStats(), null)
@@ -184,7 +211,7 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  private revenueChart(days: RevenueDay[]): ChartData<'line'> {
+  private revenueChart(days: RevenueDay[]): ChartData<'bar'> {
     // One entry per local day (yyyy-MM-dd), so the three series line up. Parse as a local date:
     // new Date('2026-01-05') would be midnight UTC and could show as the 4th in western time zones.
     const label = (d: string) => {
@@ -194,81 +221,10 @@ export class DashboardComponent implements OnInit {
     return {
       labels: days.map((d) => label(d.date)),
       datasets: [
-        {
-          label: 'Vet Revenue',
-          data: days.map((d) => d.vetRevenue),
-          borderColor: '#667eea',
-          backgroundColor: 'rgba(102, 126, 234, 0.1)',
-          fill: true,
-          tension: 0.35,
-        },
-        {
-          label: 'Lab Revenue',
-          data: days.map((d) => d.labRevenue),
-          borderColor: '#764ba2',
-          backgroundColor: 'rgba(118, 75, 162, 0.1)',
-          fill: true,
-          tension: 0.35,
-        },
-        {
-          label: 'Store Revenue',
-          data: days.map((d) => d.storeRevenue),
-          borderColor: '#48bb78',
-          backgroundColor: 'rgba(72, 187, 120, 0.1)',
-          fill: true,
-          tension: 0.35,
-        },
+        { label: 'Vet visits', data: days.map((d) => d.vetRevenue), backgroundColor: '#0d4a4f' },
+        { label: 'Lab tests', data: days.map((d) => d.labRevenue), backgroundColor: '#6aa5a5' },
+        { label: 'Pharmacy', data: days.map((d) => d.storeRevenue), backgroundColor: '#f4b41a' },
       ],
-    };
-  }
-
-  private speciesChart(data: SpeciesDistribution[]): ChartData<'doughnut'> {
-    return {
-      labels: data.map((d) => d.species),
-      datasets: [
-        {
-          data: data.map((d) => d.count),
-          backgroundColor: [
-            '#667eea',
-            '#764ba2',
-            '#f093fb',
-            '#5ee7df',
-            '#fbc2eb',
-            '#a8edea',
-            '#fdcb6e',
-            '#e17055',
-          ],
-        },
-      ],
-    };
-  }
-
-  private appointmentChart(data: AppointmentStats | null): ChartData<'bar'> {
-    if (!data) return { labels: [], datasets: [] };
-    // Every status, so the bars add up to the number of appointments. Scheduled = pending or confirmed.
-    const bars = (c: AppointmentCounts) => [
-      c.scheduled,
-      c.completed,
-      c.cancelled,
-      c.rejected,
-      c.noShow,
-    ];
-    const sets = [
-      { label: 'Vet visits', counts: data.vetAppointments, color: '#667eea', role: RoleNames.Vet },
-      {
-        label: 'Lab tests',
-        counts: data.labAppointments,
-        color: '#48bb78',
-        role: RoleNames.LabTechnician,
-      },
-    ];
-    // Staff get their own kind of appointment only; owners and admins get both, stacked.
-    const staffRoles: string[] = [RoleNames.Vet, RoleNames.LabTechnician];
-    return {
-      labels: ['Scheduled', 'Completed', 'Cancelled', 'Rejected', 'No-show'],
-      datasets: sets
-        .filter((d) => !staffRoles.includes(this.role()) || d.role === this.role())
-        .map((d) => ({ label: d.label, data: bars(d.counts), backgroundColor: d.color })),
     };
   }
 }

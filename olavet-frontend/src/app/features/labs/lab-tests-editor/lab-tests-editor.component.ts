@@ -75,21 +75,17 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
   styles: [
     `
       td input[type='number'] {
-        width: 7rem;
-        padding: 0.35rem 0.5rem;
-        border: 1px solid #cbd5e0;
-        border-radius: 6px;
+        width: 7.5rem;
+        min-height: 38px;
       }
       .off td {
-        color: #767676;
-      }
-      small,
-      .note {
-        color: #666;
+        color: var(--ink-soft);
       }
       .note {
-        margin-top: 0.75rem;
-        font-size: 0.85rem;
+        max-width: 70ch;
+        margin-top: 0.8rem;
+        color: var(--ink-soft);
+        font-size: 0.94rem;
       }
     `,
   ],

@@ -9,6 +9,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 type Kind = 'medicines' | 'lab-tests';
 
@@ -36,9 +37,9 @@ interface Row {
     PaginationComponent,
     SearchBoxComponent,
     MoneyPipe,
+    IconComponent,
   ],
   templateUrl: './catalogue-list.component.html',
-  styleUrl: './catalogue-list.component.scss',
 })
 export class CatalogueListComponent {
   private readonly catalogue = inject(CatalogueService);

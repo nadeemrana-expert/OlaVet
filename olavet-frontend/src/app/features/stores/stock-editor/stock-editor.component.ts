@@ -16,6 +16,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { InventoryItem, MedicineOption } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Matches the API's limits (UpdateInventoryValidator). */
 const MAX_QUANTITY = 100_000;
@@ -47,7 +48,7 @@ export function draftProblem(draft: Draft): string {
 @Component({
   selector: 'app-stock-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SearchBoxComponent, MoneyPipe],
+  imports: [SearchBoxComponent, MoneyPipe, IconComponent],
   templateUrl: './stock-editor.component.html',
   styleUrl: './stock-editor.component.scss',
 })

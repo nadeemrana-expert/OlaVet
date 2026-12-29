@@ -1,65 +1,67 @@
 @if (loading()) {
   <app-loading-spinner message="Loading order…" />
 } @else if (order(); as order) {
-  <a routerLink="/orders" class="back-link">← Orders</a>
-  <div class="card">
+  <a routerLink="/orders" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+  <div>
     <div class="card-header">
       <h1>Order #{{ order.medicineOrderId }}</h1>
       <span [class]="order.status | statusBadge">{{ order.status }}</span>
     </div>
 
-    <div class="info-grid">
-      <div class="info-item">
-        <span class="label">Pharmacy</span>
-        <span class="value">{{ order.store?.storeName }}</span>
+    <dl class="facts panel">
+      <div>
+        <dt>Pharmacy</dt>
+        <dd>{{ order.store?.storeName }}</dd>
       </div>
-      <div class="info-item">
-        <span class="label">Owner</span>
-        <span class="value">{{ order.owner?.ownerName }}</span>
+      <div>
+        <dt>Owner</dt>
+        <dd>{{ order.owner?.ownerName }}</dd>
       </div>
-      <div class="info-item">
-        <span class="label">Ordered</span>
-        <span class="value">{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</span>
+      <div>
+        <dt>Ordered</dt>
+        <dd>{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</dd>
       </div>
       @if (order.deliveredDate) {
-        <div class="info-item">
-          <span class="label">Delivered</span>
-          <span class="value">{{ order.deliveredDate | date: 'MMM d, y, h:mm a' }}</span>
+        <div>
+          <dt>Delivered</dt>
+          <dd>{{ order.deliveredDate | date: 'MMM d, y, h:mm a' }}</dd>
         </div>
       }
-      <div class="info-item">
-        <span class="label">Delivery address</span>
-        <span class="value">{{ order.deliveryAddress || '—' }}</span>
+      <div>
+        <dt>Delivery address</dt>
+        <dd>{{ order.deliveryAddress || 'None' }}</dd>
       </div>
-    </div>
+    </dl>
 
     <h2 class="section-title">Items</h2>
-    <table class="items">
-      <thead>
-        <tr>
-          <th>Medicine</th>
-          <th class="num">Qty</th>
-          <th class="num">Unit price</th>
-          <th class="num">Subtotal</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (item of order.items; track item.orderDetailId) {
+    <div class="table-card">
+      <table class="items">
+        <thead>
           <tr>
-            <td>{{ item.medicineName }}</td>
-            <td class="num">{{ item.quantity }}</td>
-            <td class="num">{{ item.unitPrice | money }}</td>
-            <td class="num">{{ item.subtotal | money }}</td>
+            <th>Medicine</th>
+            <th class="num">Qty</th>
+            <th class="num">Unit price</th>
+            <th class="num">Subtotal</th>
           </tr>
-        }
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" colspan="3">Total</th>
-          <td class="num total">{{ order.totalAmount | money }}</td>
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          @for (item of order.items; track item.orderDetailId) {
+            <tr>
+              <td>{{ item.medicineName }}</td>
+              <td class="num">{{ item.quantity }}</td>
+              <td class="num">{{ item.unitPrice | money }}</td>
+              <td class="num">{{ item.subtotal | money }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="3">Total</th>
+            <td class="num total">{{ order.totalAmount | money }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
 
     @if (order.payment; as payment) {
       <p class="payment">
@@ -129,9 +131,7 @@
             }
           </div>
         } @else if (order.review; as review) {
-          <p class="stars-read" [attr.aria-label]="review.rating + ' out of 5'">
-            {{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}
-          </p>
+          <app-stars [rating]="review.rating" />
           @if (review.comments) {
             <p>{{ review.comments }}</p>
           }
@@ -168,6 +168,6 @@
     (cancelled)="confirmingCancel.set(false)"
   />
 } @else {
-  <a routerLink="/orders" class="back-link">← Orders</a>
-  <p>This order could not be found.</p>
+  <a routerLink="/orders" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+  <app-empty-state icon="receipt" title="This order could not be found" />
 }

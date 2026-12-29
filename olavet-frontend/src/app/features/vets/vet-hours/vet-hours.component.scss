@@ -1,77 +1,50 @@
 .hours-page {
   max-width: 820px;
-  margin: 0 auto;
-}
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.5rem;
 }
 h1 + .hint {
-  margin-bottom: 1.25rem;
-}
-.hint,
-.empty,
-.limit {
-  color: #718096;
-  font-size: 0.85rem;
-}
-.notice {
-  background: #fff;
-  border-radius: 12px;
-  padding: 1.5rem;
-}
-.hours-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  max-width: 60ch;
+  margin: 0.35rem 0 1.5rem;
 }
 .window {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
+  grid-template-columns: minmax(130px, 1.4fr) repeat(3, minmax(100px, 1fr)) auto;
   align-items: end;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #edf2f7;
-  &.invalid input,
-  &.invalid select {
-    border-color: #e53e3e;
-  }
+  gap: 0.6rem 0.9rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
 }
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8rem;
-  color: #4a5568;
-  input,
-  select {
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+  display: grid;
+  gap: 0.3rem;
+
+  span {
+    color: var(--ink-soft);
     font-size: 0.9rem;
   }
 }
-.btn-remove {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  border-radius: 8px;
-  padding: 0.5rem 0.7rem;
-  cursor: pointer;
-  color: #e53e3e;
+.btn-icon {
+  height: 44px;
 }
 .problem {
   grid-column: 1 / -1;
-  margin: 0;
-  color: #e53e3e;
-  font-size: 0.8rem;
+  color: var(--bad);
+}
+.empty,
+.limit {
+  color: var(--ink-soft);
+}
+.empty {
+  padding: 1rem 0;
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-top: 1.25rem;
-  .spacer {
-    flex: 1;
+  margin-top: 1.5rem;
+}
+@media (max-width: 640px) {
+  .window {
+    grid-template-columns: 1fr 1fr;
   }
 }

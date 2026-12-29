@@ -124,11 +124,11 @@ describe('AppointmentListComponent', () => {
     http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([]));
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).not.toContain('New Appointment');
+    expect(el.textContent).not.toContain('New appointment');
 
     signIn(['PetOwner'], ['appointments.read', 'appointments.create']);
     await fixture.whenStable();
-    expect(el.textContent).toContain('New Appointment');
+    expect(el.textContent).toContain('New appointment');
   });
 
   it("shows a lab technician only the lab's appointments, without asking for vet ones", async () => {

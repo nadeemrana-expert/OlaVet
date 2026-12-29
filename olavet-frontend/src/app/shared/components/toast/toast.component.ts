@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { NotificationService } from '../../../core/services/notification.service';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-toast',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IconComponent],
   template: `
     <div class="toast-container" aria-live="polite">
       @for (toast of notify.toasts(); track toast.id) {
@@ -12,7 +14,7 @@ import { NotificationService } from '../../../core/services/notification.service
           [class]="'toast-' + toast.type"
           [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
         >
-          <span class="toast-icon" aria-hidden="true">{{ icon(toast.type) }}</span>
+          <app-icon [name]="toast.type" [size]="20" />
           <div class="toast-body">
             <strong>{{ toast.title }}</strong>
             @if (toast.message) {
@@ -25,7 +27,7 @@ import { NotificationService } from '../../../core/services/notification.service
             (click)="notify.dismiss(toast.id)"
             aria-label="Dismiss"
           >
-            ✕
+            <app-icon name="close" [size]="16" />
           </button>
         </div>
       }
@@ -35,66 +37,67 @@ import { NotificationService } from '../../../core/services/notification.service
     `
       .toast-container {
         position: fixed;
-        bottom: 1rem;
-        right: 1rem;
+        right: 1.25rem;
+        bottom: 1.25rem;
         z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        max-width: 380px;
+        display: grid;
+        gap: 0.6rem;
+        width: min(380px, calc(100vw - 2rem));
       }
       .toast {
         display: flex;
         align-items: flex-start;
-        gap: 0.75rem;
-        padding: 0.85rem 1rem;
-        border-radius: 10px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-        animation: slideIn 0.3s ease;
+        gap: 0.7rem;
+        padding: 0.8rem 0.5rem 0.8rem 1rem;
+        border-radius: var(--radius-lg);
+        background: var(--ink);
         color: #fff;
-      }
-      .toast-success {
-        background: #38a169;
+        box-shadow: var(--float);
+        animation: rise 0.18s ease-out;
+
+        > app-icon {
+          margin-top: 0.12rem;
+          color: #8fd6a9;
+        }
       }
       .toast-error {
-        background: #e53e3e;
+        background: var(--bad);
+
+        > app-icon {
+          color: #fff;
+        }
       }
-      .toast-warning {
-        background: #dd6b20;
+      .toast-warning > app-icon {
+        color: var(--marigold);
       }
-      .toast-info {
-        background: #3182ce;
-      }
-      .toast-icon {
-        font-size: 1.25rem;
+      .toast-info > app-icon {
+        color: #a9cbf2;
       }
       .toast-body {
         flex: 1;
+
         strong {
-          display: block;
+          font-weight: 600;
         }
         p {
-          margin: 0.2rem 0 0;
-          font-size: 0.85rem;
-          opacity: 0.9;
+          font-size: 0.94rem;
+          opacity: 0.92;
         }
       }
       .toast-close {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        margin: -0.2rem 0;
+        border: 0;
         background: none;
-        border: none;
-        color: #fff;
-        cursor: pointer;
-        opacity: 0.7;
-        font-size: 0.85rem;
+        color: inherit;
       }
-      @keyframes slideIn {
+      @keyframes rise {
         from {
-          transform: translateX(100%);
+          transform: translateY(12px);
           opacity: 0;
-        }
-        to {
-          transform: translateX(0);
-          opacity: 1;
         }
       }
     `,
@@ -102,9 +105,4 @@ import { NotificationService } from '../../../core/services/notification.service
 })
 export class ToastComponent {
   protected readonly notify = inject(NotificationService);
-
-  icon(type: string): string {
-    const icons: Record<string, string> = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
-    return icons[type] ?? 'ℹ️';
-  }
 }

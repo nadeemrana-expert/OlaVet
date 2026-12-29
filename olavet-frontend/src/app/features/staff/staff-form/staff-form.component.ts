@@ -16,6 +16,7 @@ import { VetService } from '../../../core/services/vet.service';
 import { StaffRole } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PASSWORD_HINT, passwordRules } from '../../../shared/password-rules';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 interface Workplace {
   id: number;
@@ -32,9 +33,8 @@ const ROLES: { value: StaffRole; label: string; workplace: string }[] = [
 @Component({
   selector: 'app-staff-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, IconComponent],
   templateUrl: './staff-form.component.html',
-  styleUrl: './staff-form.component.scss',
 })
 export class StaffFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);

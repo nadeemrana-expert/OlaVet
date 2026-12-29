@@ -17,6 +17,9 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 interface OrderAction {
   status: OrderStatus;
@@ -50,6 +53,9 @@ const STORE_ACTIONS: Partial<Record<OrderStatus, OrderAction[]>> = {
     LoadingSpinnerComponent,
     ConfirmDialogComponent,
     StatusBadgePipe,
+    EmptyStateComponent,
+    IconComponent,
+    StarsComponent,
   ],
   templateUrl: './order-detail.component.html',
   styleUrl: './order-detail.component.scss',

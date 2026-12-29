@@ -11,17 +11,29 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VetService } from '../../../core/services/vet.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { RatingDistribution, Review, VetDetails } from '../../../core/models';
+import { DAYS_OF_WEEK, RatingDistribution, Review, VetDetails } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
 
-type VetTab = 'info' | 'reviews' | 'schedule';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-vet-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [
+    MoneyPipe,
+    RouterLink,
+    LoadingSpinnerComponent,
+    TimeAgoPipe,
+    AvatarComponent,
+    EmptyStateComponent,
+    IconComponent,
+    StarsComponent,
+  ],
   templateUrl: './vet-detail.component.html',
   styleUrl: './vet-detail.component.scss',
 })
@@ -34,7 +46,6 @@ export class VetDetailComponent implements OnInit {
   protected readonly reviews = signal<Review[]>([]);
   protected readonly ratingDistribution = signal<RatingDistribution | null>(null);
   protected readonly loading = signal(true);
-  protected readonly activeTab = signal<VetTab>('info');
   // The profile form is admin-only (its route lets only admins in), even though vets hold vets.update.
   protected readonly canEdit = computed(
     () => this.auth.hasRole(RoleNames.Admin) && this.auth.hasPermission(Permissions.VetsUpdate),
@@ -54,6 +65,15 @@ export class VetDetailComponent implements OnInit {
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );
   protected readonly stars = [5, 4, 3, 2, 1];
+  /** Every day, closed ones too, with its working hours. */
+  protected readonly week = computed(() =>
+    DAYS_OF_WEEK.map((name) => ({
+      name,
+      windows: (this.vet()?.availability ?? [])
+        .filter((a) => a.dayOfWeek === name)
+        .map((a) => `${a.startTime} to ${a.endTime}`),
+    })),
+  );
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -66,10 +86,6 @@ export class VetDetailComponent implements OnInit {
     });
     this.vetService.getReviews(id).subscribe((r) => this.reviews.set(r));
     this.vetService.getRatingDistribution(id).subscribe((r) => this.ratingDistribution.set(r));
-  }
-
-  protected renderStars(n: number): string {
-    return '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
   }
 
   /** How many reviews gave this many stars (1-5). */

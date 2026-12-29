@@ -16,6 +16,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** The accounts of vets, lab technicians and pharmacy managers (admins only). */
 @Component({
@@ -28,6 +29,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
     EmptyStateComponent,
     LoadingSpinnerComponent,
     SearchBoxComponent,
+    IconComponent,
   ],
   template: `
     <div class="page-header">
@@ -35,7 +37,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
         <h1>Staff Accounts</h1>
         <p class="subtitle">Who can sign in for a vet, lab or pharmacy</p>
       </div>
-      <a routerLink="new" class="btn btn-primary">+ Add Account</a>
+      <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add account</a>
     </div>
     <div class="toolbar">
       <app-search-box
@@ -46,9 +48,9 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
     @if (loading()) {
       <app-loading-spinner message="Loading accounts…" />
     } @else if (visible().length === 0) {
-      <app-empty-state icon="👥" title="No staff accounts found" />
+      <app-empty-state icon="staff" title="No staff accounts found" />
     } @else {
-      <div class="table-card">
+      <div class="table-card stack">
         <table>
           <thead>
             <tr>
@@ -65,13 +67,13 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
             @for (a of visible(); track a.userId) {
               <tr>
                 <td>{{ a.firstName }} {{ a.lastName }}</td>
-                <td>{{ a.email }}</td>
-                <td>{{ roleLabels[a.role] }}</td>
-                <td>{{ a.role === 'Vet' ? '—' : a.entityName }}</td>
-                <td>
-                  {{ a.lastLoginDate ? (a.lastLoginDate | date: 'MMM d, y, h:mm a') : 'Never' }}
+                <td data-label="Email">{{ a.email }}</td>
+                <td data-label="Role">{{ roleLabels[a.role] }}</td>
+                <td data-label="Works at">{{ a.role === 'Vet' ? '—' : a.entityName }}</td>
+                <td data-label="Last sign-in">
+                  {{ a.lastLoginDate ? (a.lastLoginDate | date: 'd MMM y, h:mm a') : 'Never' }}
                 </td>
-                <td>
+                <td data-label="Status">
                   <span [class]="a.isActive ? 'badge badge-success' : 'badge badge-default'">
                     {{ a.isActive ? 'Active' : 'Deactivated' }}
                   </span>
@@ -81,7 +83,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
                       routerLink="/appointments"
                       [queryParams]="{ vetId: a.entityId }"
                     >
-                      {{ visits(a.upcomingVisits) }} still booked →
+                      {{ visits(a.upcomingVisits) }} still booked
                     </a>
                   }
                 </td>
@@ -116,13 +118,9 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
   `,
   styles: [
     `
-      .toolbar {
-        margin-bottom: 1.25rem;
-      }
       .visits {
         display: block;
-        margin-top: 0.25rem;
-        font-size: 0.8rem;
+        font-size: 0.92rem;
       }
     `,
   ],

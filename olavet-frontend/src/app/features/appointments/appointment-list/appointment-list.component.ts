@@ -19,6 +19,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 type AppointmentRow = VetAppointment | LabAppointmentSummary;
 
@@ -32,6 +33,7 @@ type AppointmentRow = VetAppointment | LabAppointmentSummary;
     LoadingSpinnerComponent,
     EmptyStateComponent,
     StatusBadgePipe,
+    IconComponent,
   ],
   templateUrl: './appointment-list.component.html',
   styleUrl: './appointment-list.component.scss',

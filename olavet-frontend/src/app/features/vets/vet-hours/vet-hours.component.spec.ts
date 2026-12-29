@@ -83,7 +83,7 @@ describe('VetHoursComponent', () => {
     signIn(['Admin'], null);
     const { harness, button } = await open([monday('09:00', '12:00')]);
 
-    button('Add window').click();
+    button('Add hours').click();
     await harness.fixture.whenStable();
     button('Save hours').click();
     await harness.fixture.whenStable();
@@ -105,7 +105,7 @@ describe('VetHoursComponent', () => {
     signIn(['Vet'], 3);
     const { harness, el, button } = await open([monday('09:00', '12:00')]);
 
-    (el.querySelector('.btn-remove') as HTMLButtonElement).click();
+    (el.querySelector('.btn-icon.danger') as HTMLButtonElement).click();
     await harness.fixture.whenStable();
     button('Save hours').click();
     await harness.fixture.whenStable();

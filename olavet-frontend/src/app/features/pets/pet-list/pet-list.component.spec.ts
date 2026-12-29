@@ -108,7 +108,7 @@ describe('PetListComponent', () => {
     signIn(['pets.read']);
     const el = await render([pet(1, 'Buddy')]);
 
-    expect(el.textContent).not.toContain('Add Pet');
+    expect(el.textContent).not.toContain('Add pet');
     expect(el.querySelector('[aria-label="Edit Buddy"]')).toBeNull();
     expect(el.querySelector('[aria-label="Delete Buddy"]')).toBeNull();
   });
@@ -117,7 +117,7 @@ describe('PetListComponent', () => {
     signIn(['pets.read', 'pets.create', 'pets.update', 'pets.delete']);
     const el = await render([pet(1, 'Buddy')]);
 
-    expect(el.textContent).toContain('Add Pet');
+    expect(el.textContent).toContain('Add pet');
     expect(el.querySelector('[aria-label="Edit Buddy"]')).not.toBeNull();
     expect(el.querySelector('[aria-label="Delete Buddy"]')).not.toBeNull();
   });

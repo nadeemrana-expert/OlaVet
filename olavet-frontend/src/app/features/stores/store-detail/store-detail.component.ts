@@ -15,26 +15,45 @@ import { StoreWithInventory } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { StockEditorComponent } from '../stock-editor/stock-editor.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-store-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, StockEditorComponent],
+  imports: [
+    MoneyPipe,
+    RouterLink,
+    LoadingSpinnerComponent,
+    StockEditorComponent,
+    IconComponent,
+    StarsComponent,
+  ],
   template: `
     @if (loading()) {
       <app-loading-spinner />
     } @else if (store(); as store) {
       @if (!isOwnStore()) {
-        <a routerLink="/stores" class="back-link">← Back</a>
+        <a routerLink="/stores" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
       }
-      <div class="store-header">
+      <div class="page-header">
         <div>
           <h1>{{ store.storeName }}</h1>
-          <p>📍 {{ store.storeAddress }} | 📞 {{ store.contactNumber }}</p>
+          <p class="subtitle place">
+            <span><app-icon name="pin" [size]="15" /> {{ store.storeAddress }}</span>
+            <span><app-icon name="phone" [size]="15" /> {{ store.contactNumber }}</span>
+            @if (store.openingTime && store.closingTime) {
+              <span
+                ><app-icon name="clock" [size]="15" /> {{ store.openingTime }} to
+                {{ store.closingTime }}</span
+              >
+            }
+            <app-stars [rating]="store.averageRating" [count]="store.reviewCount" />
+          </p>
         </div>
         @if (canOrder() && store.inventory.length) {
-          <a [routerLink]="['/stores', store.storeId, 'order']" class="order-btn">
-            Order from this pharmacy
+          <a [routerLink]="['/stores', store.storeId, 'order']" class="btn btn-primary">
+            <app-icon name="bag" /> Order from this pharmacy
           </a>
         }
       </div>
@@ -46,86 +65,60 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
           (stale)="load(store.storeId)"
         />
       } @else {
-        <div class="inventory-grid">
-          @for (item of store.inventory; track item.inventoryId) {
-            <div class="med-card">
-              <h4>{{ item.medicineName }}</h4>
-              <p class="price">{{ item.price | money }}</p>
-              <span class="stock" [class.low]="item.quantity < 10">{{
-                item.quantity ? 'Stock: ' + item.quantity : 'Out of stock'
-              }}</span>
-            </div>
-          } @empty {
-            <p class="no-data">No medicines listed.</p>
-          }
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Prescription</th>
+                <th class="num">Price</th>
+                <th>In stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of store.inventory; track item.inventoryId) {
+                <tr class="med-card">
+                  <td>
+                    {{ item.medicineName }} <small>{{ item.mg ? item.mg + ' mg' : '' }}</small>
+                  </td>
+                  <td>{{ item.requiresPrescription ? 'Required' : 'Not needed' }}</td>
+                  <td class="num">{{ item.price | money }}</td>
+                  <td>
+                    @if (item.quantity === 0) {
+                      <span class="badge">Out of stock</span>
+                    } @else if (item.quantity < 10) {
+                      <span class="badge badge-warning">Only {{ item.quantity }} left</span>
+                    } @else {
+                      {{ item.quantity }}
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4">No medicines listed.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       }
     }
   `,
   styles: [
     `
-      .store-header {
+      .place {
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem 2rem;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        h1 {
-          margin: 0;
-        }
-        p {
-          color: #888;
-          margin: 0.25rem 0 0;
+        flex-wrap: wrap;
+        gap: 0.1rem 1.25rem;
+
+        > span {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
         }
       }
       h2 {
-        font-size: 1.15rem;
-        margin: 0 0 1rem;
-      }
-      .order-btn {
-        padding: 0.55rem 1.25rem;
-        border-radius: 8px;
-        background: #667eea;
-        color: #fff;
-        font-weight: 600;
-        text-decoration: none;
-        white-space: nowrap;
-      }
-      .inventory-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 1rem;
-      }
-      .med-card {
-        background: #fff;
-        border-radius: 10px;
-        padding: 1.25rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-        h4 {
-          margin: 0 0 0.5rem;
-        }
-      }
-      .price {
-        color: #667eea;
-        font-weight: 700;
-        font-size: 1.1rem;
-        margin: 0 0 0.25rem;
-      }
-      .stock {
-        font-size: 0.8rem;
-        color: #48bb78;
-        &.low {
-          color: #e53e3e;
-        }
-      }
-      .no-data {
-        color: #aaa;
-        text-align: center;
-        padding: 2rem;
+        margin-bottom: 0.9rem;
       }
     `,
   ],

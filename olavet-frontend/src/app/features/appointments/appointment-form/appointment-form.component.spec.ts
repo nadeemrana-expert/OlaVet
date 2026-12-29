@@ -160,7 +160,7 @@ describe('AppointmentFormComponent', () => {
     for (const box of el.querySelectorAll<HTMLInputElement>('.test-list input[type=checkbox]')) {
       await click(box);
     }
-    expect(el.querySelector('.summary')?.textContent).toContain('2,700');
+    expect(el.querySelector('.notice')?.textContent).toContain('2,700');
     expect(el.querySelector('.test-list s')?.textContent).toContain('1,000'); // list price, struck
 
     await type('#dateTime', `${tomorrow()}T10:30`);
@@ -191,7 +191,7 @@ describe('AppointmentFormComponent', () => {
     await fixture.whenStable();
     await click(el.querySelector('.test-list input[type=checkbox]'));
 
-    expect(el.querySelector('.summary.warn')?.textContent).toContain("isn't enough");
+    expect(el.querySelector('.notice.warn')?.textContent).toContain("isn't enough");
     expect((buttonNamed('Book') as HTMLButtonElement).disabled).toBe(true);
   });
 });

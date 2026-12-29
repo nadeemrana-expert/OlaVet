@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
@@ -10,16 +9,21 @@ import { Lab } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-lab-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DecimalPipe,
     RouterLink,
     SearchBoxComponent,
     LoadingSpinnerComponent,
     EmptyStateComponent,
+    AvatarComponent,
+    IconComponent,
+    StarsComponent,
   ],
   template: `
     <div class="page-header">
@@ -36,101 +40,51 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
     @if (loading()) {
       <app-loading-spinner />
     } @else if (labs().length === 0) {
-      <app-empty-state icon="🔬" title="No labs found" />
+      <app-empty-state icon="lab" title="No labs found" />
     } @else {
-      <div class="lab-grid">
+      <ul class="rows">
         @for (lab of labs(); track lab.labId) {
-          <div class="lab-card">
-            <div class="lab-icon" aria-hidden="true">🔬</div>
-            <h3>
-              <a [routerLink]="[lab.labId]">{{ lab.labName }}</a>
-            </h3>
-            <p class="spec">{{ lab.specialization }}</p>
-            <div class="rating">
-              @if (lab.reviewCount) {
-                ⭐ {{ lab.averageRating | number: '1.1-1' }} ({{ lab.reviewCount }})
-              } @else {
-                <span class="contact">No reviews yet</span>
-              }
+          <li>
+            <app-avatar icon="lab" [size]="50" />
+            <div>
+              <p class="row-title">
+                <a [routerLink]="[lab.labId]">{{ lab.labName }}</a>
+              </p>
+              <p class="row-meta">
+                <span>{{ lab.specialization }}</span>
+                <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
+              </p>
+              <p class="row-meta">
+                <span><app-icon name="pin" [size]="15" /> {{ lab.labAddress }}</span>
+                <span><app-icon name="phone" [size]="15" /> {{ lab.contactNumber }}</span>
+              </p>
             </div>
-            <p class="contact">📍 {{ lab.labAddress }}</p>
-            <p class="contact">
-              📞 <span class="phone">{{ lab.contactNumber }}</span>
-            </p>
-            <div class="links">
-              <a [routerLink]="[lab.labId]">View lab →</a>
+            <div class="row-end">
+              @if (lab.discount) {
+                <span class="badge badge-success">{{ lab.discount }}% off</span>
+              }
               @if (isOwner()) {
                 <a
+                  class="btn-sm"
                   routerLink="/appointments/new"
                   [queryParams]="{ kind: 'lab', labId: lab.labId }"
                   [attr.aria-label]="'Book tests at ' + lab.labName"
                   >Book tests</a
                 >
+              } @else {
+                <a
+                  class="btn-sm"
+                  [routerLink]="[lab.labId]"
+                  [attr.aria-label]="'Open ' + lab.labName"
+                  >Open</a
+                >
               }
             </div>
-          </div>
+          </li>
         }
-      </div>
+      </ul>
     }
   `,
-  styles: [
-    `
-      .toolbar {
-        margin-bottom: 1.25rem;
-      }
-      .lab-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 1.25rem;
-      }
-      .lab-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        transition: transform 0.15s;
-        &:hover {
-          transform: translateY(-3px);
-        }
-      }
-      .lab-icon {
-        font-size: 2.5rem;
-        margin-bottom: 0.5rem;
-      }
-      h3 a {
-        color: #333;
-        text-decoration: none;
-        &:hover {
-          color: #667eea;
-        }
-      }
-      .spec {
-        color: #888;
-        font-size: 0.85rem;
-        margin: 0.25rem 0;
-      }
-      .rating {
-        font-size: 0.9rem;
-        margin-bottom: 0.25rem;
-      }
-      .contact {
-        font-size: 0.8rem;
-        color: #767676;
-        margin: 0;
-      }
-      .phone {
-        white-space: nowrap;
-      }
-      .links {
-        display: flex;
-        justify-content: center;
-        gap: 1.25rem;
-        margin-top: 0.75rem;
-        font-size: 0.85rem;
-      }
-    `,
-  ],
 })
 export class LabListComponent {
   private readonly labService = inject(LabService);

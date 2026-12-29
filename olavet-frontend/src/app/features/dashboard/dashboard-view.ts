@@ -5,6 +5,7 @@ import {
   VetAppointment,
 } from '../../core/models';
 import { RoleNames } from '../../core/constants/permissions';
+import { IconName } from '../../shared/components/icon/icons';
 
 /** What a role's dashboard shows, in that role's words. A panel without a title isn't shown (or loaded). */
 export interface DashboardView {
@@ -14,13 +15,20 @@ export interface DashboardView {
   upNextEmpty?: string;
   appointments?: string;
   species?: string;
+  /** What the role most often comes to do; the first is the main one. */
+  actions?: DashboardAction[];
+}
+
+export interface DashboardAction {
+  icon: IconName;
+  label: string;
+  link: string;
+  query?: Record<string, string>;
 }
 
 export interface DashboardCard {
-  icon: string;
   label: string;
   value: number;
-  color: string;
   money?: boolean;
   link?: string;
 }
@@ -67,6 +75,11 @@ const VIEWS: Record<string, DashboardView> = {
     upNext: 'Coming up',
     upNextEmpty: 'Nothing booked in the next two weeks.',
     appointments: 'Your appointments by status',
+    actions: [
+      { icon: 'calendar', label: 'Book a visit', link: '/appointments/new' },
+      { icon: 'lab', label: 'Book lab tests', link: '/appointments/new', query: { kind: 'lab' } },
+      { icon: 'pill', label: 'Order medicine', link: '/stores' },
+    ],
   },
 };
 
@@ -74,55 +87,48 @@ export function viewFor(role: string): DashboardView {
   return VIEWS[role] ?? { subtitle: '', reviews: 'Recent reviews' };
 }
 
-const BLUE = '#667eea';
-const PURPLE = '#764ba2';
-const GREEN = '#48bb78';
-const ORANGE = '#ed8936';
-
 export function cardsFor(stats: DashboardStats | null): DashboardCard[] {
   if (!stats) return [];
   const appointments = (stats.vetAppointments ?? 0) + (stats.labAppointments ?? 0);
-  const card = (
-    icon: string,
-    label: string,
-    value: number | undefined,
-    color: string,
-    link?: string,
-  ): DashboardCard => ({ icon, label, value: value ?? 0, color, link });
+  const card = (label: string, value: number | undefined, link?: string): DashboardCard => ({
+    label,
+    value: value ?? 0,
+    link,
+  });
 
   switch (stats.role) {
     case RoleNames.Admin:
       return [
-        card('🐾', 'Pets', stats.pets, BLUE, '/pets'),
-        card('👤', 'Pet owners', stats.petOwners, PURPLE, '/pet-owners'),
-        card('👨‍⚕️', 'Veterinarians', stats.vets, GREEN, '/vets'),
-        card('📅', 'Vet and lab appointments', appointments, ORANGE, '/appointments'),
+        card('Pets', stats.pets, '/pets'),
+        card('Pet owners', stats.petOwners, '/pet-owners'),
+        card('Veterinarians', stats.vets, '/vets'),
+        card('Vet and lab appointments', appointments, '/appointments'),
       ];
     case RoleNames.PetOwner:
       return [
-        card('🐾', 'My pets', stats.pets, BLUE, '/pets'),
-        card('📅', 'Upcoming appointments', stats.upcomingAppointments, ORANGE, '/appointments'),
-        card('📦', 'My orders', stats.medicineOrders, PURPLE, '/orders'),
-        { ...card('💰', 'Wallet balance', stats.walletBalance, GREEN, '/wallet'), money: true },
+        card('My pets', stats.pets, '/pets'),
+        card('Upcoming appointments', stats.upcomingAppointments, '/appointments'),
+        card('My orders', stats.medicineOrders, '/orders'),
+        { ...card('Wallet balance', stats.walletBalance, '/wallet'), money: true },
       ];
     case RoleNames.Vet:
       return [
-        card('📅', "Today's visits", stats.todayAppointments, BLUE, '/appointments'),
-        card('🗓️', 'Visits in the last 7 days', stats.weekAppointments, ORANGE, '/appointments'),
-        card('🐾', 'My patients', stats.totalPatients, PURPLE, '/pets'),
-        card('📋', 'All my visits', stats.vetAppointments, GREEN, '/appointments'),
+        card("Today's visits", stats.todayAppointments, '/appointments'),
+        card('Visits in the last 7 days', stats.weekAppointments, '/appointments'),
+        card('My patients', stats.totalPatients, '/pets'),
+        card('All my visits', stats.vetAppointments, '/appointments'),
       ];
     case RoleNames.LabTechnician:
       return [
-        card('⏳', 'Tests awaiting a result', stats.pendingTests, ORANGE, '/appointments'),
-        card('✅', 'Tests with a result', stats.completedTests, GREEN),
-        card('🔬', 'All appointments', stats.labAppointments, BLUE, '/appointments'),
+        card('Tests awaiting a result', stats.pendingTests, '/appointments'),
+        card('Tests with a result', stats.completedTests),
+        card('All appointments', stats.labAppointments, '/appointments'),
       ];
     case RoleNames.StoreManager:
       return [
-        card('⏳', 'Orders to confirm', stats.pendingOrders, ORANGE, '/orders'),
-        card('📦', 'All orders', stats.medicineOrders, BLUE, '/orders'),
-        card('💊', 'Medicines in stock', stats.medicines, GREEN, '/stores'),
+        card('Orders to confirm', stats.pendingOrders, '/orders'),
+        card('All orders', stats.medicineOrders, '/orders'),
+        card('Medicines in stock', stats.medicines, '/stores'),
       ];
     default:
       return [];

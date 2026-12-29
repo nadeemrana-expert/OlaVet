@@ -6,163 +6,178 @@
       <h1>{{ greeting() }}</h1>
       <p class="subtitle">{{ view().subtitle }}</p>
     </div>
+    @if (view().actions?.length) {
+      <div class="quick">
+        @for (action of view().actions; track action.label; let first = $first) {
+          <a
+            [routerLink]="action.link"
+            [queryParams]="action.query"
+            [class]="first ? 'btn btn-primary' : 'btn btn-outline'"
+          >
+            <app-icon [name]="action.icon" /> {{ action.label }}
+          </a>
+        }
+      </div>
+    }
   </div>
 
+  <!-- What needs attention next leads: visits, lab tests or orders, by role -->
+  @if (view().upNext; as title) {
+    <section class="up-next" [attr.aria-label]="title">
+      <h2>{{ title }}</h2>
+      @if (upNext()[0]; as next) {
+        <a class="next" [routerLink]="next.link">
+          <span class="date">
+            <span>{{ next.when | date: 'EEE' }}</span>
+            <strong>{{ next.when | date: 'd' }}</strong>
+            <span>{{ next.when | date: 'MMM' }}</span>
+          </span>
+          <span class="what">
+            <strong>{{ next.what }}</strong>
+            <span>{{ next.when | date: 'h:mm a' }}</span>
+          </span>
+          <span [class]="next.status | statusBadge">{{ next.status }}</span>
+          <app-icon name="right" [size]="22" />
+        </a>
+        @if (upNext().length > 1) {
+          <ul>
+            @for (item of upNext().slice(1); track item.link.join('/')) {
+              <li>
+                <a [routerLink]="item.link">
+                  <span class="when">{{ item.when | date: 'EEE d MMM, h:mm a' }}</span>
+                  <span class="what">{{ item.what }}</span>
+                  <span [class]="item.status | statusBadge">{{ item.status }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="empty-line">{{ view().upNextEmpty }}</p>
+      }
+    </section>
+  }
+
   @if (cards().length) {
-    <section class="stats-row" aria-label="Summary">
+    <section class="figures" aria-label="Summary">
       @for (card of cards(); track card.label) {
         @if (card.link) {
-          <a [routerLink]="card.link" class="card-link">
-            <app-stat-card
-              [icon]="card.icon"
-              [label]="card.label"
-              [value]="card.value"
-              [money]="!!card.money"
-              [color]="card.color"
-            />
+          <a [routerLink]="card.link">
+            <span>{{ card.label }}</span>
+            <strong>{{ card.money ? (card.value | money) : (card.value | number) }}</strong>
           </a>
         } @else {
-          <app-stat-card
-            [icon]="card.icon"
-            [label]="card.label"
-            [value]="card.value"
-            [money]="!!card.money"
-            [color]="card.color"
-          />
+          <div>
+            <span>{{ card.label }}</span>
+            <strong>{{ card.money ? (card.value | money) : (card.value | number) }}</strong>
+          </div>
         }
       }
     </section>
   }
 
-  <!-- Admin: revenue over time -->
   @if (isAdmin()) {
-    <section class="chart-card revenue">
-      <h3>Revenue, last 30 days</h3>
-      <div class="chart-wrapper">
-        <canvas baseChart [data]="revenueChartData()" [options]="revenueChartOptions" type="line">
+    <section class="panel wide">
+      <h2>Revenue, last 30 days</h2>
+      @if (paymentStats(); as paid) {
+        <dl class="split">
+          <div class="total">
+            <dt>In total</dt>
+            <dd>{{ paid.totalRevenue | money }}</dd>
+          </div>
+          <div class="vet">
+            <dt>Vet visits</dt>
+            <dd>{{ paid.vetRevenue | money }}</dd>
+          </div>
+          <div class="lab">
+            <dt>Lab tests</dt>
+            <dd>{{ paid.labRevenue | money }}</dd>
+          </div>
+          <div class="store">
+            <dt>Pharmacy</dt>
+            <dd>{{ paid.storeRevenue | money }}</dd>
+          </div>
+        </dl>
+      }
+      <div class="chart">
+        <canvas baseChart [data]="revenueChartData()" [options]="revenueChartOptions" type="bar">
         </canvas>
       </div>
     </section>
   }
 
-  <section class="panels">
-    <!-- What needs attention next: visits, lab tests or orders, by role -->
-    @if (view().upNext; as title) {
-      <div class="info-card up-next">
-        <h3>{{ title }}</h3>
-        <ul>
-          @for (item of upNext(); track item.link.join('/')) {
+  <div class="columns">
+    @if (view().appointments; as title) {
+      <section class="panel">
+        <h2>{{ title }}</h2>
+        <ul class="bars">
+          @for (bar of appointmentBars(); track bar.label) {
             <li>
-              <a [routerLink]="item.link">
-                <span class="when">{{ item.when | date: 'EEE, MMM d, h:mm a' }}</span>
-                <span class="what">{{ item.what }}</span>
-                <span [class]="item.status | statusBadge">{{ item.status }}</span>
-              </a>
+              <span>{{ bar.label }}</span>
+              <span class="track" aria-hidden="true">
+                <span [class]="bar.tone" [style.width.%]="bar.percent"></span>
+              </span>
+              <strong>{{ bar.count }}</strong>
             </li>
-          } @empty {
-            <li class="no-data">{{ view().upNextEmpty }}</li>
           }
         </ul>
-      </div>
-    }
-
-    @if (view().appointments; as title) {
-      <div class="chart-card">
-        <h3>{{ title }}</h3>
-        <div class="chart-wrapper">
-          <canvas
-            baseChart
-            [data]="appointmentChartData()"
-            [options]="appointmentChartOptions"
-            type="bar"
-          >
-          </canvas>
-        </div>
-      </div>
+      </section>
     }
 
     @if (view().species; as title) {
-      <div class="chart-card">
-        <h3>{{ title }}</h3>
-        <div class="chart-wrapper">
-          <canvas
-            baseChart
-            [data]="speciesChartData()"
-            [options]="speciesChartOptions"
-            type="doughnut"
-          >
-          </canvas>
-        </div>
-      </div>
-    }
-
-    <!-- Payment Summary — Admin only -->
-    @if (paymentStats(); as paymentStats) {
-      <div class="info-card">
-        <h3>Payments</h3>
-        <div class="payment-grid">
-          <div class="payment-item">
-            <span class="payment-label">Total Revenue</span>
-            <span class="payment-value">{{ paymentStats.totalRevenue | money }}</span>
-          </div>
-          <div class="payment-item">
-            <span class="payment-label">Vet Visits</span>
-            <span class="payment-value">{{ paymentStats.vetRevenue | money }}</span>
-          </div>
-          <div class="payment-item">
-            <span class="payment-label">Lab Tests</span>
-            <span class="payment-value">{{ paymentStats.labRevenue | money }}</span>
-          </div>
-          <div class="payment-item">
-            <span class="payment-label">Pharmacy</span>
-            <span class="payment-value">{{ paymentStats.storeRevenue | money }}</span>
-          </div>
-        </div>
-        <p class="payment-note">
-          {{ paymentStats.totalTransactions }} payments,
-          {{ paymentStats.period.startDate | date: 'mediumDate' }} –
-          {{ paymentStats.period.endDate | date: 'mediumDate' }}
-        </p>
-      </div>
-    }
-
-    <!-- Top Performers — Admin only -->
-    @if (topPerformers(); as topPerformers) {
-      <div class="info-card">
-        <h3>Top-rated vets</h3>
-        <div class="performers-list">
-          @for (vet of topPerformers.topVets; track vet.vetId) {
-            <div class="performer-row">
-              <a [routerLink]="['/vets', vet.vetId]" class="performer-name">{{ vet.vetName }}</a>
-              <span class="performer-rating">{{ vet.specialization }}</span>
-            </div>
+      <section class="panel">
+        <h2>{{ title }}</h2>
+        <ul class="bars">
+          @for (bar of speciesBars(); track bar.label) {
+            <li>
+              <span class="animal"><app-icon [name]="bar.icon" /> {{ bar.label }}</span>
+              <span class="track" aria-hidden="true">
+                <span [style.width.%]="bar.percent"></span>
+              </span>
+              <strong>{{ bar.count }}</strong>
+            </li>
+          } @empty {
+            <li class="empty-line">No pets yet.</li>
           }
-        </div>
-      </div>
+        </ul>
+      </section>
     }
-  </section>
 
-  <section class="reviews-section">
-    <div class="info-card full-width">
-      <div class="card-header">
-        <h3>{{ view().reviews }}</h3>
-        <a routerLink="/reviews" class="view-all">View all →</a>
-      </div>
-      <div class="reviews-list">
-        @for (review of recentReviews(); track review.reviewType + '-' + review.reviewId) {
-          <div class="review-row">
-            <div class="review-rating" [attr.aria-label]="review.rating + ' out of 5'">
-              @for (star of [1, 2, 3, 4, 5]; track star) {
-                <span [class.filled]="star <= review.rating" aria-hidden="true">★</span>
-              }
-            </div>
-            <p class="review-comment">{{ review.comments }}</p>
-            <span class="review-date">{{ review.reviewDateTime | date: 'mediumDate' }}</span>
-          </div>
-        } @empty {
-          <p class="no-data">No reviews yet.</p>
+    @if (isAdmin() && topPerformers()?.topVets?.length) {
+      <section class="panel">
+        <h2>Top-rated vets</h2>
+        <ol class="top">
+          @for (vet of topPerformers()?.topVets; track vet.vetId) {
+            <li>
+              <app-avatar [name]="vet.vetName" [size]="36" />
+              <a [routerLink]="['/vets', vet.vetId]">{{ vet.vetName }}</a>
+              <small>{{ vet.specialization }}</small>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>{{ view().reviews }}</h2>
+        @if (recentReviews().length) {
+          <a routerLink="/reviews">See all</a>
         }
       </div>
-    </div>
-  </section>
+      <ul class="reviews">
+        @for (review of recentReviews(); track review.reviewType + '-' + review.reviewId) {
+          <li>
+            <span class="review-top">
+              <app-stars [rating]="review.rating" />
+              <small>{{ review.reviewDateTime | date: 'd MMM y' }}</small>
+            </span>
+            <p>{{ review.comments || 'No comment.' }}</p>
+          </li>
+        } @empty {
+          <li class="empty-line">No reviews yet.</li>
+        }
+      </ul>
+    </section>
+  </div>
 }

@@ -1,104 +1,103 @@
 @if (loading()) {
   <app-loading-spinner message="Loading pet details…" />
 } @else if (pet(); as pet) {
-  <div class="detail-header">
-    <a routerLink="/pets" class="back-link">← Back</a>
-    <div class="header-row">
-      <div class="pet-avatar" aria-hidden="true">
-        {{ pet.species === 'Dog' ? '🐕' : pet.species === 'Cat' ? '🐈' : '🐾' }}
-      </div>
-      <div>
-        <h1>{{ pet.name }}</h1>
-        <span class="species-badge">{{ pet.species }} — {{ pet.breed }}</span>
-      </div>
-      <div class="header-actions">
-        @if (canBook()) {
-          <a
-            routerLink="/appointments/new"
-            [queryParams]="{ petId: pet.petId }"
-            class="btn btn-outline"
-            >Book appointment</a
-          >
-          <a
-            routerLink="/appointments/new"
-            [queryParams]="{ kind: 'lab', petId: pet.petId }"
-            class="btn btn-outline"
-            >Book lab tests</a
-          >
-        }
-        @if (canEditPet()) {
-          <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
-        }
-      </div>
+  <a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+  <header class="profile">
+    <app-avatar [icon]="icon(pet.species)" [size]="76" />
+    <div class="profile-info">
+      <h1>{{ pet.name }}</h1>
+      <p>{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</p>
     </div>
-  </div>
-
-  <!-- Tabs -->
-  <div class="tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'info'"
-      [attr.aria-selected]="activeTab() === 'info'"
-      (click)="activeTab.set('info')"
-    >
-      Pet Info
-    </button>
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'medical'"
-      [attr.aria-selected]="activeTab() === 'medical'"
-      (click)="activeTab.set('medical')"
-    >
-      Medical History
-    </button>
-  </div>
-
-  @if (activeTab() === 'info') {
-    <div class="info-grid">
-      <div class="info-card">
-        <h3>Details</h3>
-        <div class="info-row">
-          <span>Age</span><strong>{{ pet.age }}</strong>
-        </div>
-        <div class="info-row">
-          <span>Weight</span><strong>{{ pet.petWeight }} kg</strong>
-        </div>
-        <div class="info-row">
-          <span>Gender</span><strong>{{ pet.gender }}</strong>
-        </div>
-        <div class="info-row">
-          <span>Color</span><strong>{{ pet.color }}</strong>
-        </div>
-      </div>
-      @if (pet.owner) {
-        <div class="info-card">
-          <h3>Owner</h3>
-          <div class="info-row">
-            <span>Name</span><strong>{{ pet.owner.ownerName }}</strong>
-          </div>
-          <div class="info-row">
-            <span>Email</span><strong>{{ pet.owner.email }}</strong>
-          </div>
-          <div class="info-row">
-            <span>Phone</span><strong>{{ pet.owner.contactNumber }}</strong>
-          </div>
-          @if (canOpenOwner()) {
-            <a [routerLink]="['/pet-owners', pet.owner.petOwnerId]" class="link">View Owner →</a>
-          }
-        </div>
+    <div class="profile-actions">
+      @if (canBook()) {
+        <a
+          routerLink="/appointments/new"
+          [queryParams]="{ petId: pet.petId }"
+          class="btn btn-primary"
+          >Book appointment</a
+        >
+        <a
+          routerLink="/appointments/new"
+          [queryParams]="{ kind: 'lab', petId: pet.petId }"
+          class="btn btn-outline"
+          >Book lab tests</a
+        >
+      }
+      @if (canEditPet()) {
+        <a [routerLink]="['edit']" class="btn btn-outline"><app-icon name="edit" /> Edit</a>
       }
     </div>
-  }
+  </header>
 
-  @if (activeTab() === 'medical') {
+  <dl class="facts panel">
+    <div>
+      <dt>Age</dt>
+      <dd>
+        {{
+          (pet.age ?? null) === null
+            ? 'Not known'
+            : pet.age === 0
+              ? 'Under a year'
+              : pet.age + (pet.age === 1 ? ' year' : ' years')
+        }}
+      </dd>
+    </div>
+    <div>
+      <dt>Weight</dt>
+      <dd>{{ pet.petWeight ? pet.petWeight + ' kg' : 'Not known' }}</dd>
+    </div>
+    <div>
+      <dt>Gender</dt>
+      <dd>{{ pet.gender || 'Not known' }}</dd>
+    </div>
+    <div>
+      <dt>Color</dt>
+      <dd>{{ pet.color || 'Not known' }}</dd>
+    </div>
+    @if (pet.owner && showOwner()) {
+      <div>
+        <dt>Owner</dt>
+        <dd>
+          @if (canOpenOwner()) {
+            <a [routerLink]="['/pet-owners', pet.owner.petOwnerId]">{{ pet.owner.ownerName }}</a>
+          } @else {
+            {{ pet.owner.ownerName }}
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Owner's phone</dt>
+        <dd>{{ pet.owner.contactNumber }}</dd>
+      </div>
+      <div>
+        <dt>Owner's email</dt>
+        <dd>{{ pet.owner.email }}</dd>
+      </div>
+    }
+  </dl>
+
+  <section class="history">
+    <div class="history-title">
+      <h2>Medical history</h2>
+      @if (canWrite() && !recordsError()) {
+        <button
+          type="button"
+          class="btn-sm"
+          [attr.aria-expanded]="adding()"
+          (click)="adding.set(!adding())"
+        >
+          @if (!adding()) {
+            <app-icon name="plus" [size]="16" />
+          }
+          {{ adding() ? 'Close' : 'Add a record' }}
+        </button>
+      }
+    </div>
     @if (recordsError()) {
-      <p class="no-data">{{ recordsError() }}</p>
+      <p class="empty-line">{{ recordsError() }}</p>
     } @else {
-      @if (canWrite()) {
+      @if (adding()) {
         <form class="record-form" [formGroup]="recordForm" (ngSubmit)="addRecord()">
-          <h3>Add a record</h3>
           <div class="form-row">
             <label
               >Type
@@ -138,20 +137,18 @@
             <div class="record-body">
               <span class="record-type">{{ record.recordType }}</span>
               @if (record.diagnosis) {
-                <p class="diagnosis"><strong>Diagnosis:</strong> {{ record.diagnosis }}</p>
+                <p><strong>Diagnosis:</strong> {{ record.diagnosis }}</p>
               }
               @if (record.treatmentDescription) {
-                <p class="treatment">
-                  <strong>Treatment:</strong> {{ record.treatmentDescription }}
-                </p>
+                <p><strong>Treatment:</strong> {{ record.treatmentDescription }}</p>
               }
               <span class="vet-badge">{{
-                record.vetName ? '👨‍⚕️ ' + record.vetName : 'Added by the owner'
+                record.vetName ? '' + record.vetName : 'Added by the owner'
               }}</span>
               <div class="record-actions">
                 @if (record.attachment) {
                   <button type="button" class="link-button" (click)="download(record)">
-                    📎 {{ record.attachment.fileName }} ({{
+                    <app-icon name="clip" [size]="16" /> {{ record.attachment.fileName }} ({{
                       record.attachment.sizeBytes / 1024 | number: '1.0-0'
                     }}
                     KB)
@@ -189,14 +186,14 @@
             </div>
           </div>
         } @empty {
-          <p class="no-data">No medical records found.</p>
+          <p class="empty-line">No medical records found.</p>
         }
       </div>
     }
-  }
+  </section>
 } @else {
-  <a routerLink="/pets" class="back-link">← Back</a>
-  <p class="no-data">This pet could not be found.</p>
+  <a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+  <app-empty-state icon="paw" title="This pet could not be found" />
 }
 
 <app-confirm-dialog

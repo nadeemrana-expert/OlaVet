@@ -4,12 +4,12 @@
     <p class="subtitle">{{ subtitle() }}</p>
   </div>
   @if (canBook()) {
-    <a routerLink="new" class="btn btn-primary">+ New Appointment</a>
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> New appointment</a>
   }
 </div>
 
 @if (vetId()) {
-  <p class="filter" role="status">
+  <p class="notice" role="status">
     Upcoming visits with {{ filteredVet() }}. Open one to cancel it, which refunds the owner.
     <a routerLink="/appointments">Show all appointments</a>
   </p>
@@ -21,7 +21,7 @@
       [attr.aria-pressed]="activeTab() === 'vet'"
       (click)="switchTab('vet')"
     >
-      🏥 Vet Appointments
+      Vet Appointments
     </button>
     <button
       type="button"
@@ -29,7 +29,7 @@
       [attr.aria-pressed]="activeTab() === 'lab'"
       (click)="switchTab('lab')"
     >
-      🔬 {{ isVet() ? "Patients' Lab Tests" : 'Lab Appointments' }}
+      {{ isVet() ? "Patients' Lab Tests" : 'Lab Appointments' }}
     </button>
   </div>
 }
@@ -38,22 +38,22 @@
   <app-loading-spinner message="Loading appointments…" />
 } @else if (!result()?.items?.length) {
   <app-empty-state
-    icon="📅"
+    icon="calendar"
     title="No appointments"
     [message]="
       vetId()
         ? 'This vet has no upcoming visits.'
         : canBook()
-          ? 'Book one with + New Appointment.'
+          ? 'Book one with New appointment.'
           : 'New bookings appear here.'
     "
   />
 } @else if (result(); as page) {
-  <div class="table-card">
+  <div class="table-card stack">
     <table>
       <thead>
         <tr>
-          <th>Date & Time</th>
+          <th>When</th>
           <th>Pet</th>
           @if (!isOwner()) {
             <th>Owner</th>
@@ -68,19 +68,21 @@
       <tbody>
         @for (appt of page.items; track link(appt).join('/')) {
           <tr>
-            <td>{{ appt.appointmentDateTime | date: 'MMM d, y, h:mm a' }}</td>
-            <td>{{ appt.petName }}</td>
+            <td>{{ appt.appointmentDateTime | date: 'EEE d MMM y, h:mm a' }}</td>
+            <td data-label="Pet">{{ appt.petName }}</td>
             @if (!isOwner()) {
-              <td>{{ appt.ownerName || '—' }}</td>
+              <td data-label="Owner">{{ appt.ownerName || '—' }}</td>
             }
             @if (showProvider()) {
-              <td>{{ provider(appt) || '—' }}</td>
+              <td [attr.data-label]="activeTab() === 'vet' ? 'Vet' : 'Lab'">
+                {{ provider(appt) || '—' }}
+              </td>
             }
-            <td>
+            <td data-label="Status">
               <span [class]="appt.status | statusBadge">{{ appt.status }}</span>
             </td>
             <td>
-              <a [routerLink]="link(appt)" class="btn-sm">View</a>
+              <a [routerLink]="link(appt)" class="btn-sm">Open</a>
             </td>
           </tr>
         }

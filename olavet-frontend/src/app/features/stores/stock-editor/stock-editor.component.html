@@ -1,6 +1,6 @@
 <div class="bar">
   <app-search-box placeholder="Find in your stock…" (searchChange)="filter.set($event)" />
-  <label class="low-only">
+  <label class="check">
     <input type="checkbox" [checked]="lowOnly()" (change)="lowOnly.set(!lowOnly())" />
     Low stock only ({{ lowCount() }})
   </label>
@@ -10,7 +10,10 @@
     [attr.aria-expanded]="adding()"
     (click)="adding.set(!adding())"
   >
-    {{ adding() ? 'Done adding' : '+ Add medicine' }}
+    @if (!adding()) {
+      <app-icon name="plus" />
+    }
+    {{ adding() ? 'Done adding' : 'Add medicine' }}
   </button>
 </div>
 
@@ -107,7 +110,7 @@
                 Save
               </button>
               @if (row.problem) {
-                <p class="problem" role="alert">{{ row.problem }}</p>
+                <p class="error" role="alert">{{ row.problem }}</p>
               }
             }
           </td>

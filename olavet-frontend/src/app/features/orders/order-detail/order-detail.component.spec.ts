@@ -93,7 +93,7 @@ describe('OrderDetailComponent', () => {
     expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
       'goes back to the wallet',
     );
-    el.querySelector<HTMLButtonElement>('.btn-confirm')!.click();
+    el.querySelector<HTMLButtonElement>('.confirm')!.click();
 
     const patch = http.expectOne('/api/orders/5/status');
     expect(patch.request.body).toEqual({ status: 'Cancelled' });

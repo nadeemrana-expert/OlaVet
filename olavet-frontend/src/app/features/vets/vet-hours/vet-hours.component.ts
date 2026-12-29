@@ -22,6 +22,8 @@ import { RoleNames } from '../../../core/constants/permissions';
 import { Availability, DAYS_OF_WEEK, DayOfWeek } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** The API's limits (OlaVet.Application/Validators/VetValidators.cs, ReplaceAvailabilityValidator). */
 export const MAX_WINDOWS = 28;
@@ -75,7 +77,14 @@ export function windowProblems(windows: readonly Availability[]): string[][] {
 @Component({
   selector: 'app-vet-hours',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, ConfirmDialogComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    LoadingSpinnerComponent,
+    ConfirmDialogComponent,
+    EmptyStateComponent,
+    IconComponent,
+  ],
   templateUrl: './vet-hours.component.html',
   styleUrl: './vet-hours.component.scss',
 })

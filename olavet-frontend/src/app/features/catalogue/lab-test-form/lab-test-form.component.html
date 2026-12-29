@@ -1,12 +1,14 @@
 <div class="form-page">
-  <a routerLink="/catalogue/lab-tests" class="back-link">← Back</a>
+  <a routerLink="/catalogue/lab-tests" class="back-link"
+    ><app-icon name="back" [size]="16" /> Back</a
+  >
   @if (loading()) {
     <app-loading-spinner />
   } @else if (notFound()) {
     <p>This lab test could not be found.</p>
   } @else {
     <h1>{{ id === null ? 'Add Lab Test' : 'Edit Lab Test' }}</h1>
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
       <div class="form-group">
         <label for="labTestName">Name *</label>
         <input id="labTestName" formControlName="labTestName" />
@@ -64,8 +66,8 @@
         </label>
       }
       <div class="form-actions">
-        <a routerLink="/catalogue/lab-tests" class="btn btn-cancel">Cancel</a>
         <button type="submit" class="btn btn-primary" [disabled]="saving()">Save</button>
+        <a routerLink="/catalogue/lab-tests" class="btn btn-cancel">Cancel</a>
       </div>
     </form>
   }

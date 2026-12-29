@@ -28,7 +28,7 @@ describe('ConfirmDialogComponent', () => {
 
   it('confirms only from the confirm button', async () => {
     const { el, events } = await open();
-    (el.querySelector('.btn-confirm') as HTMLButtonElement).click();
+    (el.querySelector('.confirm') as HTMLButtonElement).click();
     expect(events).toEqual(['confirmed']);
   });
 

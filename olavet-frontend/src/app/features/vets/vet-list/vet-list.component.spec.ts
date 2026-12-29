@@ -72,15 +72,15 @@ describe('VetListComponent', () => {
       .flush({ accessToken: 't', roles: [], permissions } as Partial<AuthResponse>);
   };
 
-  it('offers "Add Vet" only to users allowed to create vets', async () => {
+  it('offers "Add vet" only to users allowed to create vets', async () => {
     signIn(['vets.read']);
     const owner = TestBed.createComponent(VetListComponent);
     await owner.whenStable();
-    expect((owner.nativeElement as HTMLElement).textContent).not.toContain('Add Vet');
+    expect((owner.nativeElement as HTMLElement).textContent).not.toContain('Add vet');
 
     signIn(['vets.read', 'vets.create']);
     await owner.whenStable();
-    expect((owner.nativeElement as HTMLElement).textContent).toContain('Add Vet');
+    expect((owner.nativeElement as HTMLElement).textContent).toContain('Add vet');
     http.match(() => true).forEach((r) => r.flush(page([])));
   });
 

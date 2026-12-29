@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-pagination',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IconComponent],
   template: `
     @if (totalPages() > 1) {
       <nav class="pagination" aria-label="Pages">
@@ -12,7 +14,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
           [disabled]="currentPage() === 1"
           class="page-btn"
         >
-          ← Prev
+          <app-icon name="left" [size]="16" /> Prev
         </button>
         @for (p of pages(); track p) {
           <button
@@ -31,10 +33,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
           [disabled]="currentPage() === totalPages()"
           class="page-btn"
         >
-          Next →
+          Next <app-icon name="right" [size]="16" />
         </button>
         <span class="page-info"
-          >Page {{ currentPage() }} of {{ totalPages() }} ({{ totalCount() }} items)</span
+          >Page {{ currentPage() }} of {{ totalPages() }}, {{ totalCount() }} in all</span
         >
       </nav>
     }
@@ -44,36 +46,40 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
       .pagination {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
         flex-wrap: wrap;
-        margin-top: 1rem;
+        gap: 0.25rem;
+        margin-top: 1.1rem;
       }
       .page-btn {
-        padding: 0.4rem 0.75rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        background: #fff;
-        cursor: pointer;
-        font-size: 0.85rem;
-        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        min-width: 38px;
+        min-height: 38px;
+        padding: 0.25rem 0.65rem;
+        border: 0;
+        border-radius: var(--radius);
+        background: none;
+        color: var(--petrol);
+        font-weight: 600;
+
         &:hover:not(:disabled):not(.active) {
-          background: #f7fafc;
-          border-color: #667eea;
+          background: var(--petrol-wash);
         }
         &:disabled {
-          opacity: 0.4;
-          cursor: not-allowed;
+          color: var(--ink-soft);
+          opacity: 0.55;
         }
         &.active {
-          background: #667eea;
+          background: var(--petrol);
           color: #fff;
-          border-color: #667eea;
         }
       }
       .page-info {
         margin-left: auto;
-        font-size: 0.8rem;
-        color: #888;
+        color: var(--ink-soft);
+        font-size: 0.92rem;
       }
     `,
   ],

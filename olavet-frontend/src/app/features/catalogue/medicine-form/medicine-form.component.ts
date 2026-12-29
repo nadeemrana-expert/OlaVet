@@ -11,14 +11,14 @@ import { CatalogueService } from '../../../core/services/catalogue.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { MedicineType } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Adds a medicine to the catalogue, or edits, retires and restores one (admins only). */
 @Component({
   selector: 'app-medicine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, IconComponent],
   templateUrl: './medicine-form.component.html',
-  styleUrl: '../catalogue-form.scss',
 })
 export class MedicineFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);

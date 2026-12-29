@@ -9,10 +9,10 @@ const list = () =>
 
 export const catalogueRoutes: Routes = [
   { path: '', redirectTo: 'medicines', pathMatch: 'full' },
-  { path: 'medicines', data: { kind: 'medicines' }, loadComponent: list },
-  { path: 'medicines/new', loadComponent: medicineForm },
-  { path: 'medicines/:id', loadComponent: medicineForm },
-  { path: 'lab-tests', data: { kind: 'lab-tests' }, loadComponent: list },
-  { path: 'lab-tests/new', loadComponent: labTestForm },
-  { path: 'lab-tests/:id', loadComponent: labTestForm },
+  { path: 'medicines', title: 'Catalogue', data: { kind: 'medicines' }, loadComponent: list },
+  { path: 'medicines/new', title: 'Catalogue', loadComponent: medicineForm },
+  { path: 'medicines/:id', title: 'Catalogue', loadComponent: medicineForm },
+  { path: 'lab-tests', title: 'Catalogue', data: { kind: 'lab-tests' }, loadComponent: list },
+  { path: 'lab-tests/new', title: 'Catalogue', loadComponent: labTestForm },
+  { path: 'lab-tests/:id', title: 'Catalogue', loadComponent: labTestForm },
 ];

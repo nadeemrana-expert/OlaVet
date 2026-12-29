@@ -1,17 +1,19 @@
 <div class="hours-page">
-  <a [routerLink]="['/vets', vetId()]" class="back-link">← Back to the profile</a>
+  <a [routerLink]="['/vets', vetId()]" class="back-link"
+    ><app-icon name="back" [size]="16" /> Back to the profile</a
+  >
 
   @if (loading()) {
     <app-loading-spinner message="Loading hours…" />
   } @else if (notFound()) {
-    <p class="notice">This vet could not be found.</p>
+    <app-empty-state icon="vet" title="This vet could not be found" />
   } @else if (othersHours()) {
     <p class="notice">You can only change your own hours.</p>
   } @else {
-    <h1>Weekly hours — {{ vetName() }}</h1>
+    <h1>Weekly hours</h1>
     <p class="hint">
-      Times are the clinic's local time. Each window is split into bookable slots of the given
-      length.
+      {{ vetName() }}. Times are the clinic's local time. Each window is split into bookable slots
+      of the given length.
     </p>
 
     <form [formGroup]="form" (ngSubmit)="save()" class="hours-card">
@@ -52,11 +54,11 @@
             </label>
             <button
               type="button"
-              class="btn-remove"
+              class="btn-icon danger"
               (click)="remove(i)"
               [attr.aria-label]="'Remove window ' + (i + 1)"
             >
-              ✕
+              <app-icon name="trash" />
             </button>
             @for (p of problems()[i]; track p) {
               <p class="problem" role="alert">{{ p }}</p>
@@ -74,16 +76,15 @@
           (click)="add()"
           [disabled]="windows.length >= maxWindows"
         >
-          + Add window
+          <app-icon name="plus" /> Add hours
         </button>
         @if (windows.length >= maxWindows) {
           <span class="limit">At most {{ maxWindows }} windows a week.</span>
         }
-        <span class="spacer"></span>
-        <a [routerLink]="['/vets', vetId()]" class="btn btn-cancel">Cancel</a>
         <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
           {{ saving() ? 'Saving…' : 'Save hours' }}
         </button>
+        <a [routerLink]="['/vets', vetId()]" class="btn btn-cancel">Cancel</a>
       </div>
     </form>
   }

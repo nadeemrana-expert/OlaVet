@@ -22,8 +22,8 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   template: `
-    <div class="form-page">
-      <h1>Change Password</h1>
+    <div class="form-page narrow">
+      <h1>Change password</h1>
       <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
         <div class="form-group">
           <label for="currentPassword">Current password</label>
@@ -67,15 +67,14 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
         </div>
         <p class="hint">You will be signed out everywhere and sign in with the new password.</p>
         <div class="form-actions">
-          <a routerLink="/dashboard" class="btn btn-cancel">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             Change password
           </button>
+          <a routerLink="/dashboard" class="btn btn-cancel">Cancel</a>
         </div>
       </form>
     </div>
   `,
-  styleUrl: './change-password.component.scss',
 })
 export class ChangePasswordComponent {
   private readonly auth = inject(AuthService);

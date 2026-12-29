@@ -1,0 +1,33 @@
+/* The sign-in and register forms. */
+form {
+  width: min(400px, 100%);
+}
+h1 {
+  margin-bottom: 1.6rem;
+}
+.btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.25rem;
+}
+.password {
+  position: relative;
+
+  input {
+    padding-right: 3.25rem;
+  }
+  button {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+  }
+}
+.switch {
+  margin-top: 1.5rem;
+  color: var(--ink-soft);
+}

@@ -17,6 +17,8 @@ import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-lab-detail',
@@ -29,27 +31,32 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
     TimeAgoPipe,
     LabTestsEditorComponent,
     MoneyPipe,
+    IconComponent,
+    StarsComponent,
   ],
   template: `
     @if (loading()) {
       <app-loading-spinner />
     } @else if (lab(); as lab) {
       @if (!isOwnLab()) {
-        <a routerLink="/labs" class="back-link">← Back</a>
+        <a routerLink="/labs" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
       }
-      <div class="detail-card">
-        <h1>{{ lab.labName }}</h1>
-        <div class="info-row">
-          <span>{{ lab.specialization }}</span>
-          <span>📍 {{ lab.labAddress }}</span>
-          <span>📞 {{ lab.contactNumber }}</span>
+      <div class="page-header">
+        <div>
+          <h1>{{ lab.labName }}</h1>
+          <p class="subtitle place">
+            <span>{{ lab.specialization }}</span>
+            <span><app-icon name="pin" [size]="15" /> {{ lab.labAddress }}</span>
+            <span><app-icon name="phone" [size]="15" /> {{ lab.contactNumber }}</span>
+            <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
+          </p>
         </div>
         @if (canBook()) {
           <a
-            class="book-link"
+            class="btn btn-primary"
             routerLink="/appointments/new"
             [queryParams]="{ kind: 'lab', labId: lab.labId }"
-            >Book tests here →</a
+            >Book tests here</a
           >
         }
       </div>
@@ -84,19 +91,19 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
               <strong>{{ t.price | money }}</strong>
             </div>
           } @empty {
-            <p class="no-data">No tests are offered at the moment.</p>
+            <p class="empty-line">No tests are offered at the moment.</p>
           }
         }
       }
       @if (tab() === 'appointments') {
         @for (a of lab.appointments; track a.labAppointmentId) {
           <div class="item-card">
-            <span>{{ a.appointmentDateTime | date: 'MMM d, y, h:mm a' }}</span>
+            <span>{{ a.appointmentDateTime | date: 'EEE d MMM y, h:mm a' }}</span>
             <span>{{ a.petName }} — {{ a.ownerName }}</span>
             <span [class]="a.status | statusBadge">{{ a.status }}</span>
           </div>
         } @empty {
-          <p class="no-data">
+          <p class="empty-line">
             {{ isOwnLab() ? 'No appointments yet.' : 'You have no appointments at this lab.' }}
           </p>
         }
@@ -104,89 +111,53 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
       @if (tab() === 'reviews') {
         @for (r of reviews(); track r.reviewId) {
           <div class="item-card">
-            <span class="stars">⭐ {{ r.rating }}</span>
+            <app-stars [rating]="r.rating" />
             <p>{{ r.comments }}</p>
             <span class="meta">{{ r.reviewDateTime | timeAgo }}</span>
           </div>
         } @empty {
-          <p class="no-data">No reviews.</p>
+          <p class="empty-line">No reviews.</p>
         }
       }
     }
   `,
   styles: [
     `
-      .detail-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem 2rem;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        h1 {
-          margin: 0 0 0.5rem;
-        }
-      }
-      .book-link {
-        display: inline-block;
-        margin-top: 0.75rem;
-        color: #667eea;
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .info-row {
+      .place {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
-        font-size: 0.85rem;
-        color: #888;
-      }
-      .tabs {
-        display: flex;
-        border-bottom: 2px solid #eee;
-        margin-bottom: 1.25rem;
-        button {
-          padding: 0.75rem 1.5rem;
-          background: none;
-          border: none;
-          border-bottom: 2px solid transparent;
-          margin-bottom: -2px;
-          cursor: pointer;
-          color: #999;
-          font-weight: 500;
-          &.active {
-            color: #667eea;
-            border-bottom-color: #667eea;
-          }
+        gap: 0.1rem 1.25rem;
+
+        > span {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
         }
       }
       .item-card {
-        background: #fff;
-        border-radius: 10px;
-        padding: 1rem 1.25rem;
-        margin-bottom: 0.75rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
         display: flex;
-        gap: 1rem;
-        align-items: center;
         flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1.5rem;
+        padding: 0.85rem 0;
+        border-bottom: 1px solid var(--line);
+
+        > :first-child {
+          min-width: 200px;
+        }
+        > p {
+          flex: 1 1 260px;
+        }
       }
       .test-name {
         flex: 1;
       }
+      .meta {
+        color: var(--ink-soft);
+        font-size: 0.94rem;
+      }
       .test-name .meta {
         margin-left: 0.5rem;
-      }
-      .stars {
-        color: #ecc94b;
-      }
-      .meta {
-        font-size: 0.8rem;
-        color: #999;
-      }
-      .no-data {
-        color: #aaa;
-        text-align: center;
-        padding: 2rem;
       }
     `,
   ],

@@ -29,6 +29,9 @@ import {
 } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent, speciesIcon } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-pet-detail',
@@ -40,6 +43,9 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
     RouterLink,
     LoadingSpinnerComponent,
     ConfirmDialogComponent,
+    AvatarComponent,
+    EmptyStateComponent,
+    IconComponent,
   ],
   templateUrl: './pet-detail.component.html',
   styleUrl: './pet-detail.component.scss',
@@ -62,7 +68,9 @@ export class PetDetailComponent implements OnInit {
   /** Set when the records can't be shown to you (e.g. a vet who hasn't seen this pet). */
   protected readonly recordsError = signal('');
   protected readonly saving = signal(false);
-  protected readonly activeTab = signal<'info' | 'medical'>('info');
+  /** Whether the "add a record" form is open. */
+  protected readonly adding = signal(false);
+  protected readonly icon = speciesIcon;
   protected readonly pendingDelete = signal<MedicalRecord | null>(null);
   private readonly draftFile = signal<File | null>(null);
   private readonly newFileInput = viewChild<ElementRef<HTMLInputElement>>('newFile');
@@ -86,6 +94,8 @@ export class PetDetailComponent implements OnInit {
   protected readonly canBook = computed(() =>
     this.auth.hasPermission(Permissions.AppointmentsCreate),
   );
+  /** Owners know whose pet it is. */
+  protected readonly showOwner = computed(() => !this.auth.hasRole(RoleNames.PetOwner));
   /** Admins, and vets (this owner is their client). Owners themselves have no page under /pet-owners. */
   protected readonly canOpenOwner = computed(() =>
     [RoleNames.Admin, RoleNames.Vet].some((role) => this.auth.hasRole(role)),
@@ -139,6 +149,7 @@ export class PetDetailComponent implements OnInit {
         next: () => {
           this.saving.set(false);
           this.resetDraft();
+          this.adding.set(false);
           this.notify.success('Record saved');
           this.loadRecords(pet.petId);
         },

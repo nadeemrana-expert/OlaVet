@@ -12,6 +12,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 interface OwnerPage {
   owners: PetOwner[];
@@ -29,6 +30,7 @@ interface OwnerPage {
     SearchBoxComponent,
     LoadingSpinnerComponent,
     EmptyStateComponent,
+    IconComponent,
   ],
   template: `
     <div class="page-header">
@@ -39,7 +41,7 @@ interface OwnerPage {
         </p>
       </div>
       @if (canCreate()) {
-        <a routerLink="new" class="btn btn-primary">+ Add Owner</a>
+        <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add owner</a>
       }
     </div>
     <div class="toolbar">
@@ -48,9 +50,9 @@ interface OwnerPage {
     @if (loading()) {
       <app-loading-spinner message="Loading owners…" />
     } @else if (owners().length === 0) {
-      <app-empty-state icon="👤" title="No owners found" />
+      <app-empty-state icon="users" title="No owners found" />
     } @else {
-      <div class="table-card">
+      <div class="table-card stack">
         <table>
           <thead>
             <tr>
@@ -58,7 +60,7 @@ interface OwnerPage {
               <th>Email</th>
               <th>Phone</th>
               @if (isAdmin()) {
-                <th>Balance</th>
+                <th class="num">Balance</th>
               }
               <th><span class="sr-only">Actions</span></th>
             </tr>
@@ -69,14 +71,14 @@ interface OwnerPage {
                 <td>
                   <a [routerLink]="[o.petOwnerId]">{{ o.ownerName }}</a>
                 </td>
-                <td>{{ o.email }}</td>
-                <td>{{ o.contactNumber }}</td>
+                <td data-label="Email">{{ o.email }}</td>
+                <td data-label="Phone">{{ o.contactNumber }}</td>
                 @if (isAdmin()) {
-                  <td>{{ o.wallet | money }}</td>
+                  <td class="num" data-label="Balance">{{ o.wallet | money }}</td>
                 }
                 <td>
                   <a [routerLink]="[o.petOwnerId]" class="btn-sm"
-                    >View<span class="sr-only"> {{ o.ownerName }}</span></a
+                    >Open<span class="sr-only"> {{ o.ownerName }}</span></a
                   >
                 </td>
               </tr>
@@ -94,13 +96,6 @@ interface OwnerPage {
       }
     }
   `,
-  styles: [
-    `
-      .toolbar {
-        margin-bottom: 1.25rem;
-      }
-    `,
-  ],
 })
 export class PetOwnerListComponent {
   private readonly ownerService = inject(PetOwnerService);

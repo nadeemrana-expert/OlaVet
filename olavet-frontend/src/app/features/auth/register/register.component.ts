@@ -8,7 +8,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { passwordRules } from '../../../shared/password-rules';
+import { PASSWORD_HINT, passwordRules } from '../../../shared/password-rules';
 import { NotificationService } from '../../../core/services/notification.service';
 
 /**
@@ -20,13 +20,15 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const confirm = group.get('confirmPassword')?.value;
   return confirm && pass !== confirm ? { mismatch: true } : null;
 }
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { AuthLayoutComponent } from '../auth-layout/auth-layout.component';
 
 @Component({
   selector: 'app-register',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AuthLayoutComponent, IconComponent],
   templateUrl: './register.component.html',
-  styleUrl: './register.component.scss',
+  styleUrl: '../auth-form.scss',
 })
 export class RegisterComponent {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -47,6 +49,7 @@ export class RegisterComponent {
     { validators: passwordsMatch },
   );
   protected readonly f = this.form.controls;
+  protected readonly passwordHint = PASSWORD_HINT;
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
 

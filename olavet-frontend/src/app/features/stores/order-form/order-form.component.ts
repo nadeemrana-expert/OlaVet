@@ -23,12 +23,13 @@ import { NotificationService } from '../../../core/services/notification.service
 import { RoleNames } from '../../../core/constants/permissions';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Ordering from one pharmacy: a quantity for each medicine it stocks. Paid from the owner's wallet. */
 @Component({
   selector: 'app-order-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [MoneyPipe, ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, IconComponent],
   templateUrl: './order-form.component.html',
   styleUrl: './order-form.component.scss',
 })

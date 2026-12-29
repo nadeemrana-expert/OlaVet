@@ -1,142 +1,90 @@
-<div class="auth-container">
-  <div class="auth-card">
-    <div class="auth-header">
-      <h1>🐾 OlaVet</h1>
-      <p>Create your account</p>
+<app-auth-layout>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <h1>Create your account</h1>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="firstName">First name</label>
+        <input id="firstName" formControlName="firstName" autocomplete="given-name" />
+        @if (f['firstName'].touched && f['firstName'].errors) {
+          <span class="error">Enter at least 2 letters</span>
+        }
+      </div>
+      <div class="form-group">
+        <label for="lastName">Last name</label>
+        <input id="lastName" formControlName="lastName" autocomplete="family-name" />
+        @if (f['lastName'].touched && f['lastName'].errors) {
+          <span class="error">Enter at least 2 letters</span>
+        }
+      </div>
     </div>
-
-    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="auth-form">
-      <div class="form-row">
-        <div class="form-group">
-          <label for="firstName">First Name</label>
-          <input
-            id="firstName"
-            type="text"
-            formControlName="firstName"
-            placeholder="John"
-            [class.invalid]="f['firstName'].touched && f['firstName'].invalid"
-          />
-          @if (f['firstName'].touched && f['firstName'].errors) {
-            <span class="error-text">First name is required (min 2 chars)</span>
-          }
-        </div>
-        <div class="form-group">
-          <label for="lastName">Last Name</label>
-          <input
-            id="lastName"
-            type="text"
-            formControlName="lastName"
-            placeholder="Doe"
-            [class.invalid]="f['lastName'].touched && f['lastName'].invalid"
-          />
-          @if (f['lastName'].touched && f['lastName'].errors) {
-            <span class="error-text">Last name is required (min 2 chars)</span>
-          }
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          formControlName="email"
-          placeholder="you@example.com"
-          [class.invalid]="f['email'].touched && f['email'].invalid"
-        />
-        @if (f['email'].touched && f['email'].errors) {
-          <span class="error-text">
-            @if (f['email'].errors['required']) {
-              Email is required
-            }
-            @if (f['email'].errors['email']) {
-              Enter a valid email
-            }
-          </span>
-        }
-      </div>
-
-      <div class="form-group">
-        <label for="phoneNumber">Phone Number <span class="optional">(optional)</span></label>
-        <input
-          id="phoneNumber"
-          type="tel"
-          formControlName="phoneNumber"
-          placeholder="+1 234 567 8900"
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="password">Password</label>
-        <div class="password-wrapper">
-          <input
-            id="password"
-            [type]="showPassword() ? 'text' : 'password'"
-            formControlName="password"
-            placeholder="Min 8 chars, uppercase, number, symbol"
-            [class.invalid]="f['password'].touched && f['password'].invalid"
-          />
-          <button
-            type="button"
-            class="toggle-password"
-            (click)="togglePassword()"
-            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-            [attr.aria-pressed]="showPassword()"
-          >
-            {{ showPassword() ? '🙈' : '👁️' }}
-          </button>
-        </div>
-        @if (f['password'].touched && f['password'].errors) {
-          <span class="error-text"
-            >Password must have 8+ chars with uppercase, lowercase, number & symbol</span
-          >
-        }
-      </div>
-
-      <div class="form-group">
-        <label for="confirmPassword">Confirm Password</label>
-        <input
-          id="confirmPassword"
-          type="password"
-          formControlName="confirmPassword"
-          placeholder="Re-enter your password"
-          [class.invalid]="
-            f['confirmPassword'].touched &&
-            (f['confirmPassword'].invalid || form.hasError('mismatch'))
-          "
-        />
-        @if (f['confirmPassword'].touched) {
-          <span class="error-text">
-            @if (f['confirmPassword'].hasError('required')) {
-              Please confirm your password
-            } @else if (form.hasError('mismatch')) {
-              Passwords do not match
-            }
-          </span>
-        }
-      </div>
-
-      <div class="form-group checkbox-group">
-        <label>
-          <input type="checkbox" formControlName="gdprConsent" />
-          I agree to the Terms of Service and Privacy Policy
-        </label>
-        @if (f['gdprConsent'].touched && f['gdprConsent'].errors) {
-          <span class="error-text">You must accept the terms to continue</span>
-        }
-      </div>
-
-      <button type="submit" class="btn btn-primary" [disabled]="submitting()">
-        @if (submitting()) {
-          <span class="spinner"></span> Creating account...
-        } @else {
-          Create Account
-        }
-      </button>
-    </form>
-
-    <div class="auth-footer">
-      <p>Already have an account? <a routerLink="/auth/login">Sign in</a></p>
+    <div class="form-group">
+      <label for="email">Email</label>
+      <input id="email" type="email" formControlName="email" autocomplete="username" />
+      @if (f['email'].touched && f['email'].errors) {
+        <span class="error">
+          {{ f['email'].errors['required'] ? 'Email is required' : 'Enter a valid email address' }}
+        </span>
+      }
     </div>
-  </div>
-</div>
+    <div class="form-group">
+      <label for="phoneNumber">Phone <span class="hint">(optional)</span></label>
+      <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel" />
+    </div>
+    <div class="form-group">
+      <label for="password">Password</label>
+      <div class="password">
+        <input
+          id="password"
+          [type]="showPassword() ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="new-password"
+          aria-describedby="password-hint"
+        />
+        <button
+          type="button"
+          (click)="togglePassword()"
+          [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          [attr.aria-pressed]="showPassword()"
+        >
+          <app-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="20" />
+        </button>
+      </div>
+      <span
+        id="password-hint"
+        [class]="f['password'].touched && f['password'].errors ? 'error' : 'hint'"
+      >
+        {{ passwordHint }}
+      </span>
+    </div>
+    <div class="form-group">
+      <label for="confirmPassword">Password again</label>
+      <input
+        id="confirmPassword"
+        type="password"
+        formControlName="confirmPassword"
+        autocomplete="new-password"
+        [class.invalid]="f['confirmPassword'].touched && form.hasError('mismatch')"
+      />
+      @if (f['confirmPassword'].touched) {
+        @if (f['confirmPassword'].hasError('required')) {
+          <span class="error">Please confirm your password</span>
+        } @else if (form.hasError('mismatch')) {
+          <span class="error">Passwords do not match</span>
+        }
+      }
+    </div>
+    <div class="form-group">
+      <label class="check">
+        <input type="checkbox" formControlName="gdprConsent" />
+        <span>I agree to the Terms of Service and Privacy Policy</span>
+      </label>
+      @if (f['gdprConsent'].touched && f['gdprConsent'].errors) {
+        <span class="error">You must accept the terms to continue</span>
+      }
+    </div>
+    <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+      {{ submitting() ? 'Creating your account…' : 'Create account' }}
+    </button>
+    <p class="switch">Already have an account? <a routerLink="/auth/login">Sign in</a></p>
+  </form>
+</app-auth-layout>

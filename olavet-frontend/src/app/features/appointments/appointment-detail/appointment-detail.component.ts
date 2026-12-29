@@ -25,6 +25,9 @@ import { NotificationService } from '../../../core/services/notification.service
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 interface StatusAction {
   label: string;
@@ -35,157 +38,173 @@ interface StatusAction {
 @Component({
   selector: 'app-appointment-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, DatePipe, RouterLink, LoadingSpinnerComponent, StatusBadgePipe],
+  imports: [
+    MoneyPipe,
+    DatePipe,
+    RouterLink,
+    LoadingSpinnerComponent,
+    StatusBadgePipe,
+    EmptyStateComponent,
+    IconComponent,
+    StarsComponent,
+  ],
   template: `
     @if (loading()) {
       <app-loading-spinner message="Loading appointment…" />
     } @else if (appointment(); as appt) {
-      <a routerLink="/appointments" class="back-link">← Back</a>
-      <div class="detail-card">
+      <a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+      <div>
         @if (vet(); as vet) {
           <div class="detail-header">
-            <h1>Vet appointment #{{ vet.vetAppointmentId }}</h1>
+            <h1>Vet visit: {{ vet.petName }}</h1>
             <span [class]="vet.status | statusBadge">{{ vet.status }}</span>
           </div>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="label">Date & Time</span
-              ><span class="value">{{
-                vet.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a'
-              }}</span>
+          <dl class="facts panel">
+            <div>
+              <dt>When</dt>
+              <dd>{{ vet.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a' }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Pet</span><span class="value">{{ vet.petName }}</span>
+            <div>
+              <dt>Pet</dt>
+              <dd>{{ vet.petName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Owner</span><span class="value">{{ vet.ownerName }}</span>
+            <div>
+              <dt>Owner</dt>
+              <dd>{{ vet.ownerName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Vet</span><span class="value">{{ vet.vetName }}</span>
+            <div>
+              <dt>Vet</dt>
+              <dd>{{ vet.vetName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Type</span><span class="value">{{ vet.appointmentType }}</span>
+            <div>
+              <dt>Type</dt>
+              <dd>{{ vet.appointmentType }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Fee</span><span class="value">{{ vet.fee | money }}</span>
+            <div>
+              <dt>Fee</dt>
+              <dd>{{ vet.fee | money }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Reason</span><span class="value">{{ vet.reason || '—' }}</span>
+            <div>
+              <dt>Reason</dt>
+              <dd>{{ vet.reason || 'None' }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Notes</span
-              ><span class="value notes">{{ vet.notes || '—' }}</span>
+            <div>
+              <dt>Notes</dt>
+              <dd>{{ vet.notes || 'None' }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Payment</span
-              ><span class="value">{{ paymentText(vet.payment) }}</span>
+            <div>
+              <dt>Payment</dt>
+              <dd>{{ paymentText(vet.payment) }}</dd>
             </div>
-          </div>
+          </dl>
         } @else if (lab(); as lab) {
           <div class="detail-header">
-            <h1>Lab appointment #{{ lab.labAppointmentId }}</h1>
+            <h1>Lab tests: {{ lab.petName }}</h1>
             <span [class]="lab.status | statusBadge">{{ lab.status }}</span>
           </div>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="label">Date & Time</span
-              ><span class="value">{{
-                lab.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a'
-              }}</span>
+          <dl class="facts panel">
+            <div>
+              <dt>When</dt>
+              <dd>{{ lab.appointmentDateTime | date: 'EEEE, MMMM d, y, h:mm a' }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Pet</span><span class="value">{{ lab.petName }}</span>
+            <div>
+              <dt>Pet</dt>
+              <dd>{{ lab.petName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Owner</span><span class="value">{{ lab.ownerName }}</span>
+            <div>
+              <dt>Owner</dt>
+              <dd>{{ lab.ownerName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Lab</span><span class="value">{{ lab.labName }}</span>
+            <div>
+              <dt>Lab</dt>
+              <dd>{{ lab.labName }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Total fee</span
-              ><span class="value">{{ lab.totalFee | money }}</span>
+            <div>
+              <dt>Total fee</dt>
+              <dd>{{ lab.totalFee | money }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Notes</span
-              ><span class="value notes">{{ lab.notes || '—' }}</span>
+            <div>
+              <dt>Notes</dt>
+              <dd>{{ lab.notes || 'None' }}</dd>
             </div>
-            <div class="info-item">
-              <span class="label">Payment</span
-              ><span class="value">{{ paymentText(lab.payment) }}</span>
+            <div>
+              <dt>Payment</dt>
+              <dd>{{ paymentText(lab.payment) }}</dd>
             </div>
-          </div>
+          </dl>
           <h2 class="tests-title">Tests</h2>
-          <table class="tests">
-            <thead>
-              <tr>
-                <th>Test</th>
-                <th>Fee</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (test of lab.tests; track test.labAppointmentTestId) {
+          <div class="table-card">
+            <table class="tests">
+              <thead>
                 <tr>
-                  <td>{{ test.testName }}</td>
-                  <td>{{ test.fee | money }}</td>
-                  <td>
-                    @if (test.testResult || !canRecordResults()) {
-                      <p class="result-text">{{ test.testResult || 'Awaiting result' }}</p>
-                    }
-                    @if (canRecordResults()) {
-                      <div class="result-entry">
-                        <input
-                          #resultInput
-                          [value]="results()[test.labAppointmentTestId] ?? ''"
-                          (input)="setResult(test.labAppointmentTestId, resultInput.value)"
-                          maxlength="2000"
-                          [placeholder]="
-                            test.testResult ? 'Correct the result' : 'Enter the result'
-                          "
-                          [attr.aria-label]="'Result for ' + test.testName"
-                        />
+                  <th>Test</th>
+                  <th class="num">Fee</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (test of lab.tests; track test.labAppointmentTestId) {
+                  <tr>
+                    <td>{{ test.testName }}</td>
+                    <td class="num">{{ test.fee | money }}</td>
+                    <td>
+                      @if (test.testResult || !canRecordResults()) {
+                        <p class="result-text">{{ test.testResult || 'Awaiting result' }}</p>
+                      }
+                      @if (canRecordResults()) {
+                        <div class="result-entry">
+                          <input
+                            #resultInput
+                            [value]="results()[test.labAppointmentTestId] ?? ''"
+                            (input)="setResult(test.labAppointmentTestId, resultInput.value)"
+                            maxlength="2000"
+                            [placeholder]="
+                              test.testResult ? 'Correct the result' : 'Enter the result'
+                            "
+                            [attr.aria-label]="'Result for ' + test.testName"
+                          />
+                          <button
+                            type="button"
+                            class="btn-sm"
+                            [disabled]="saving() || !results()[test.labAppointmentTestId]?.trim()"
+                            (click)="recordResult(test.labAppointmentTestId)"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      }
+                      @if (test.resultFile) {
                         <button
                           type="button"
-                          class="btn btn-primary"
-                          [disabled]="saving() || !results()[test.labAppointmentTestId]?.trim()"
-                          (click)="recordResult(test.labAppointmentTestId)"
+                          class="link-button"
+                          (click)="downloadResultFile(test.labAppointmentTestId)"
                         >
-                          Save
+                          <app-icon name="clip" [size]="16" /> {{ test.resultFile.fileName }}
                         </button>
-                      </div>
-                    }
-                    @if (test.resultFile) {
-                      <button
-                        type="button"
-                        class="file-link"
-                        (click)="downloadResultFile(test.labAppointmentTestId)"
-                      >
-                        📎 {{ test.resultFile.fileName }}
-                      </button>
-                    }
-                    @if (canRecordResults()) {
-                      <label class="file-link">
-                        {{ test.resultFile ? 'Replace report' : 'Upload report (PDF or image)' }}
-                        <input
-                          type="file"
-                          hidden
-                          [accept]="acceptedTypes"
-                          [disabled]="saving()"
-                          (change)="uploadResultFile(test.labAppointmentTestId, $event)"
-                        />
-                      </label>
-                    }
-                    @if (test.resultDate) {
-                      <span class="result-date">{{
-                        test.resultDate | date: 'MMM d, y, h:mm a'
-                      }}</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+                      }
+                      @if (canRecordResults()) {
+                        <label class="link-button">
+                          {{ test.resultFile ? 'Replace report' : 'Upload report (PDF or image)' }}
+                          <input
+                            type="file"
+                            hidden
+                            [accept]="acceptedTypes"
+                            [disabled]="saving()"
+                            (change)="uploadResultFile(test.labAppointmentTestId, $event)"
+                          />
+                        </label>
+                      }
+                      @if (test.resultDate) {
+                        <span class="result-date">{{
+                          test.resultDate | date: 'MMM d, y, h:mm a'
+                        }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
 
         @if (actions().length) {
@@ -258,9 +277,7 @@ interface StatusAction {
                 }
               </div>
             } @else if (appt.review; as review) {
-              <p class="stars-read" [attr.aria-label]="review.rating + ' out of 5'">
-                {{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}
-              </p>
+              <app-stars [rating]="review.rating" />
               @if (review.comments) {
                 <p>{{ review.comments }}</p>
               }
@@ -284,153 +301,73 @@ interface StatusAction {
         }
       </div>
     } @else {
-      <a routerLink="/appointments" class="back-link">← Back</a>
-      <p>Appointment not found.</p>
+      <a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+      <app-empty-state icon="calendar" title="Appointment not found" />
     }
   `,
   styles: [
     `
-      .detail-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      }
       .detail-header {
         display: flex;
-        justify-content: space-between;
+        flex-wrap: wrap;
         align-items: center;
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-          font-size: 1.4rem;
-        }
+        gap: 0.5rem 1rem;
+        margin-bottom: 1.25rem;
       }
-      .info-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 1rem;
+      .tests-title {
+        margin: 2rem 0 0.8rem;
       }
-      .info-item {
-        display: flex;
-        flex-direction: column;
-        padding: 0.5rem 0;
+      .tests td {
+        vertical-align: top;
       }
-      .label {
-        font-size: 0.8rem;
-        color: #888;
-        margin-bottom: 0.2rem;
-      }
-      .value {
-        font-size: 0.95rem;
-        color: #333;
-        font-weight: 500;
-      }
-      .notes {
+      .result-text {
         white-space: pre-line;
       }
-      .actions {
-        margin-top: 1.5rem;
-        padding-top: 1.25rem;
-        border-top: 1px solid #edf2f7;
+      .result-entry {
         display: flex;
-        flex-direction: column;
         gap: 0.5rem;
-        label {
-          font-size: 0.8rem;
-          color: #888;
+        margin: 0.35rem 0;
+
+        input {
+          min-width: 180px;
+          min-height: 38px;
         }
-        textarea {
-          padding: 0.5rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          font: inherit;
+      }
+      .result-date {
+        display: block;
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+      }
+      .actions,
+      .review {
+        display: grid;
+        gap: 0.7rem;
+        max-width: 640px;
+        margin-top: 2rem;
+
+        label {
+          font-weight: 600;
+        }
+        .tests-title {
+          margin: 0;
         }
       }
       .buttons {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-      .hint {
-        margin: 0;
-        font-size: 0.8rem;
-        color: #888;
-      }
-      .result-text {
-        margin: 0 0 0.35rem;
-        color: #333;
-        white-space: pre-line;
-      }
-      .result-entry {
-        display: flex;
-        gap: 0.4rem;
-        input {
-          flex: 1;
-          padding: 0.35rem 0.5rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 6px;
-        }
-        .btn {
-          padding: 0.35rem 0.8rem;
-        }
-      }
-      .result-date {
-        display: block;
-        font-size: 0.75rem;
-        color: #888;
-        margin-top: 0.2rem;
-      }
-      .file-link {
-        display: block;
-        margin-top: 0.3rem;
-        background: none;
-        border: none;
-        padding: 0;
-        color: #667eea;
-        cursor: pointer;
-        font-size: 0.8rem;
-      }
-      .review {
-        margin-top: 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        textarea {
-          padding: 0.5rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          font: inherit;
-        }
+        gap: 0.6rem;
       }
       .stars button {
+        width: 44px;
+        height: 44px;
+        border: 0;
         background: none;
-        border: none;
-        font-size: 1.6rem;
-        color: #cbd5e0;
-        cursor: pointer;
-        padding: 0 0.1rem;
+        color: var(--line-strong);
+        font-size: 1.8rem;
+        line-height: 1;
+
         &.on {
-          color: #ecc94b;
-        }
-      }
-      .stars-read {
-        margin: 0;
-        color: #ecc94b;
-        font-size: 1.2rem;
-      }
-      .tests-title {
-        font-size: 1.1rem;
-        margin: 1.5rem 0 0.5rem;
-      }
-      .tests {
-        width: 100%;
-        border-collapse: collapse;
-        th,
-        td {
-          text-align: left;
-          padding: 0.5rem;
-          border-bottom: 1px solid #edf2f7;
+          color: #b57800;
         }
       }
     `,

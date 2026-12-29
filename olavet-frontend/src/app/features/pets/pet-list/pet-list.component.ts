@@ -13,6 +13,8 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { SPECIES } from '../species';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { IconComponent, speciesIcon } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-pet-list',
@@ -24,6 +26,8 @@ import { SPECIES } from '../species';
     LoadingSpinnerComponent,
     EmptyStateComponent,
     ConfirmDialogComponent,
+    AvatarComponent,
+    IconComponent,
   ],
   templateUrl: './pet-list.component.html',
   styleUrl: './pet-list.component.scss',
@@ -48,6 +52,8 @@ export class PetListComponent {
   protected readonly pendingDelete = signal<Pet | null>(null);
 
   protected readonly canCreate = computed(() => this.auth.hasPermission(Permissions.PetsCreate));
+  protected readonly canBook = computed(() => this.auth.hasRole(RoleNames.PetOwner));
+  protected readonly icon = speciesIcon;
   protected readonly canUpdate = computed(() => this.auth.hasPermission(Permissions.PetsUpdate));
   protected readonly canDelete = computed(() => this.auth.hasPermission(Permissions.PetsDelete));
 
@@ -95,6 +101,18 @@ export class PetListComponent {
         this.result.set(result);
         this.loading.set(false);
       });
+  }
+
+  /** "Female, 4 years, 10.9 kg": what is known, in that order. */
+  protected about(pet: Pet): string {
+    const age = pet.age ?? null;
+    return [
+      pet.gender,
+      age === null ? null : age === 0 ? 'under a year' : `${age} ${age === 1 ? 'year' : 'years'}`,
+      pet.petWeight ? `${pet.petWeight} kg` : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
   }
 
   protected onSearch(term: string): void {

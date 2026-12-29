@@ -14,180 +14,116 @@ import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { PetOwnerWithPets, WalletTransaction } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { IconComponent, speciesIcon } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-pet-owner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, DatePipe, RouterLink, LoadingSpinnerComponent],
+  imports: [
+    MoneyPipe,
+    DatePipe,
+    RouterLink,
+    LoadingSpinnerComponent,
+    AvatarComponent,
+    EmptyStateComponent,
+    IconComponent,
+  ],
   template: `
     @if (loading()) {
       <app-loading-spinner message="Loading owner…" />
     } @else if (owner(); as owner) {
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
-      <div class="detail-card">
-        <div class="header">
-          <h1>{{ owner.ownerName }}</h1>
-          @if (canEdit()) {
-            <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
-          }
-        </div>
-        <div class="info-grid">
-          <div class="info">
-            <span>Email</span><strong>{{ owner.email }}</strong>
-          </div>
-          <div class="info">
-            <span>Phone</span><strong>{{ owner.contactNumber }}</strong>
-          </div>
-          <div class="info">
-            <span>Address</span><strong>{{ owner.homeAddress || '—' }}</strong>
-          </div>
-          <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
-          @if (owner.wallet !== null && owner.wallet !== undefined) {
-            <div class="info">
-              <span>Wallet Balance</span><strong>{{ owner.wallet | money }}</strong>
-            </div>
-          }
-        </div>
+      <a routerLink="/pet-owners" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+      <div class="page-header">
+        <h1>{{ owner.ownerName }}</h1>
+        @if (canEdit()) {
+          <a [routerLink]="['edit']" class="btn btn-outline"><app-icon name="edit" /> Edit</a>
+        }
       </div>
-      @if (owner.pets.length) {
-        <div class="section-card">
-          <h3>Pets ({{ owner.pets.length }})</h3>
-          <div class="pets-grid">
-            @for (pet of owner.pets; track pet.petId) {
-              <a [routerLink]="['/pets', pet.petId]" class="pet-chip"
-                >🐾 {{ pet.name }} <span class="sp">{{ pet.species }}</span></a
-              >
-            }
-          </div>
+      <dl class="facts panel">
+        <div>
+          <dt>Phone</dt>
+          <dd>{{ owner.contactNumber || 'Not given' }}</dd>
         </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{{ owner.email }}</dd>
+        </div>
+        <div>
+          <dt>Address</dt>
+          <dd>{{ owner.homeAddress || 'Not given' }}</dd>
+        </div>
+        <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
+        @if (owner.wallet !== null && owner.wallet !== undefined) {
+          <div>
+            <dt>Wallet balance</dt>
+            <dd>{{ owner.wallet | money }}</dd>
+          </div>
+        }
+      </dl>
+      @if (owner.pets.length) {
+        <section>
+          <h2>Pets</h2>
+          <ul class="rows">
+            @for (pet of owner.pets; track pet.petId) {
+              <li>
+                <app-avatar [icon]="icon(pet.species)" [size]="44" />
+                <div>
+                  <p class="row-title">
+                    <a class="pet-chip" [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
+                  </p>
+                  <p class="row-meta">{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</p>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
       }
       @if (wallet().length) {
-        <div class="section-card">
-          <h3>Wallet history</h3>
-          <table class="ledger">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>What</th>
-                <th class="num">Amount</th>
-                <th class="num">Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (t of wallet(); track t.walletTransactionId) {
+        <section>
+          <h2>Wallet history</h2>
+          <div class="table-card">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
-                  <td>{{ t.reference || t.type }}</td>
-                  <td class="num" [class.out]="t.amount < 0" [class.in]="t.amount > 0">
-                    {{ t.amount > 0 ? '+' : '' }}{{ t.amount | money }}
-                  </td>
-                  <td class="num">{{ t.balanceAfter | money }}</td>
+                  <th>Date</th>
+                  <th>What</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Balance</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (t of wallet(); track t.walletTransactionId) {
+                  <tr>
+                    <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
+                    <td>{{ t.reference || t.type }}</td>
+                    <td class="num" [class.in]="t.amount > 0">
+                      {{ t.amount > 0 ? '+' : '' }}{{ t.amount | money }}
+                    </td>
+                    <td class="num">{{ t.balanceAfter | money }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
       }
     } @else {
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
-      <p>This owner could not be found.</p>
+      <a routerLink="/pet-owners" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
+      <app-empty-state icon="users" title="This owner could not be found" />
     }
   `,
   styles: [
     `
-      .detail-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        margin-bottom: 1.5rem;
+      section {
+        margin-top: 2rem;
       }
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-        }
+      h2 {
+        margin-bottom: 0.8rem;
       }
-      .info-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 1rem;
-      }
-      .info {
-        display: flex;
-        flex-direction: column;
-        span {
-          font-size: 0.8rem;
-          color: #888;
-        }
-        strong {
-          font-size: 0.95rem;
-          color: #333;
-        }
-      }
-      .section-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        h3 {
-          margin: 0 0 1rem;
-        }
-      }
-      .pets-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-      .section-card + .section-card {
-        margin-top: 1.5rem;
-      }
-      .ledger {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9rem;
-        th,
-        td {
-          text-align: left;
-          padding: 0.5rem;
-          border-bottom: 1px solid #edf2f7;
-        }
-        th {
-          color: #888;
-          font-weight: 600;
-        }
-        .num {
-          text-align: right;
-        }
-        .out {
-          color: #c53030;
-        }
-        .in {
-          color: #2f855a;
-        }
-      }
-      .pet-chip {
-        padding: 0.4rem 0.9rem;
-        background: #f0f4ff;
-        border-radius: 20px;
-        color: #333;
-        text-decoration: none;
-        font-size: 0.85rem;
-        .sp {
-          color: #888;
-          font-size: 0.75rem;
-          margin-left: 0.3rem;
-        }
-        &:hover {
-          background: #667eea;
-          color: #fff;
-          .sp {
-            color: rgba(255, 255, 255, 0.7);
-          }
-        }
+      .in {
+        color: var(--good);
       }
     `,
   ],
@@ -197,6 +133,7 @@ export class PetOwnerDetailComponent implements OnInit {
   private readonly ownerService = inject(PetOwnerService);
   private readonly auth = inject(AuthService);
 
+  protected readonly icon = speciesIcon;
   protected readonly owner = signal<PetOwnerWithPets | null>(null);
   protected readonly wallet = signal<WalletTransaction[]>([]);
   protected readonly loading = signal(true);

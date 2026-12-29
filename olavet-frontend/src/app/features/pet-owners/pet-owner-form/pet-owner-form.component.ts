@@ -4,16 +4,17 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PetOwner, UpdatePetOwnerRequest } from '../../../core/models';
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-pet-owner-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent],
   template: `
     <div class="form-page">
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
+      <a routerLink="/pet-owners" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
       <h1>{{ ownerId() !== null ? 'Edit Owner' : 'Add Owner' }}</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
+      <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
         <div class="form-group">
           <label for="ownerName">Name *</label>
           <input id="ownerName" formControlName="ownerName" />
@@ -42,68 +43,14 @@ import { NotificationService } from '../../../core/services/notification.service
           <input id="homeAddress" formControlName="homeAddress" />
         </div>
         <div class="form-actions">
-          <a routerLink="/pet-owners" class="btn btn-cancel">Cancel</a>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             {{ ownerId() !== null ? 'Update' : 'Create' }}
           </button>
+          <a routerLink="/pet-owners" class="btn btn-cancel">Cancel</a>
         </div>
       </form>
     </div>
   `,
-  styles: [
-    `
-      .form-page {
-        max-width: 640px;
-        margin: 0 auto;
-      }
-      h1 {
-        margin: 0 0 1.5rem;
-        font-size: 1.5rem;
-      }
-      .form-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      }
-      .form-group {
-        margin-bottom: 1.25rem;
-        display: flex;
-        flex-direction: column;
-        label {
-          font-weight: 500;
-          margin-bottom: 0.35rem;
-          font-size: 0.9rem;
-        }
-        input {
-          padding: 0.6rem 0.9rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          font-size: 0.9rem;
-          &:focus {
-            outline: none;
-            border-color: #667eea;
-          }
-        }
-        .error {
-          color: #e53e3e;
-          font-size: 0.8rem;
-          margin-top: 0.25rem;
-        }
-      }
-      .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-      }
-      .form-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.75rem;
-        margin-top: 1rem;
-      }
-    `,
-  ],
 })
 export class PetOwnerFormComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);

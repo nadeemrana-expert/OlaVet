@@ -1,5 +1,5 @@
 <div class="form-page">
-  <a routerLink="/appointments" class="back-link">← Back</a>
+  <a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
   <h1>Book an appointment</h1>
 
   <div class="kind-switch" role="group" aria-label="What to book">
@@ -9,7 +9,7 @@
       [attr.aria-pressed]="kind() === 'vet'"
       (click)="setKind('vet')"
     >
-      🏥 Vet visit
+      <app-icon name="vet" /> Vet visit
     </button>
     <button
       type="button"
@@ -17,11 +17,11 @@
       [attr.aria-pressed]="kind() === 'lab'"
       (click)="setKind('lab')"
     >
-      🔬 Lab tests
+      <app-icon name="lab" /> Lab tests
     </button>
   </div>
 
-  <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
+  <form class="form-body" [formGroup]="form" (ngSubmit)="submit()">
     <div class="form-group">
       <label for="petId">Pet *</label>
       <select id="petId" formControlName="petId">
@@ -44,7 +44,7 @@
               <option [ngValue]="null" disabled>Choose a vet…</option>
               @for (v of vets(); track v.vetId) {
                 <option [ngValue]="v.vetId">
-                  {{ v.vetName }}{{ v.specialization ? ' — ' + v.specialization : '' }} ·
+                  {{ v.vetName }}{{ v.specialization ? ', ' + v.specialization : '' }},
                   {{ v.fee | money }}
                 </option>
               }
@@ -88,11 +88,11 @@
         <fieldset class="form-group">
           <legend>Visit</legend>
           <div class="radio-row">
-            <label
+            <label class="check"
               ><input type="radio" formControlName="appointmentType" value="Clinic" /> At the
               clinic</label
             >
-            <label
+            <label class="check"
               ><input type="radio" formControlName="appointmentType" value="Video" /> Video
               call</label
             >
@@ -117,7 +117,7 @@
               <option [ngValue]="null" disabled>Choose a lab…</option>
               @for (l of labs(); track l.labId) {
                 <option [ngValue]="l.labId">
-                  {{ l.labName }}{{ l.discount ? ' — ' + l.discount + '% off' : '' }}
+                  {{ l.labName }}{{ l.discount ? ', ' + l.discount + '% off' : '' }}
                 </option>
               }
             </select>
@@ -132,7 +132,7 @@
               [max]="labMax"
             />
             @if (labForm.controls.dateTime.touched && labForm.controls.dateTime.errors; as e) {
-              <span class="error-text">
+              <span class="error">
                 @if (e['past']) {
                   Choose a time in the future.
                 } @else if (e['tooFar']) {
@@ -176,7 +176,7 @@
               }
             </ul>
             @if (selectedTests().size > maxTests) {
-              <span class="error-text">No more than {{ maxTests }} tests per appointment.</span>
+              <span class="error">No more than {{ maxTests }} tests per appointment.</span>
             }
           }
         </fieldset>
@@ -189,7 +189,7 @@
     }
 
     @if (price() !== null) {
-      <div class="summary" [class.warn]="short()" aria-live="polite">
+      <div class="notice" [class.warn]="short()" aria-live="polite">
         <strong>{{ price() | money }}</strong> will be paid from the wallet when you book.
         @if (wallet() !== null) {
           <span>Your balance: {{ wallet() | money }}.</span>
@@ -201,13 +201,10 @@
     }
 
     <div class="form-actions">
-      <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
       <button type="submit" class="btn btn-primary" [disabled]="!canSubmit()">
-        @if (saving()) {
-          <span class="spinner" aria-hidden="true"></span>
-        }
-        Book
+        {{ saving() ? 'Booking…' : 'Book' }}
       </button>
+      <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
     </div>
   </form>
 </div>

@@ -20,6 +20,8 @@ import { MedicalRecord, PagedResult, Pet } from '../../core/models';
 import { SearchBoxComponent } from '../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { IconComponent, speciesIcon } from '../../shared/components/icon/icon.component';
 
 /** How many pets the picker lists; a search narrows it down. */
 const PICKER_SIZE = 20;
@@ -31,7 +33,15 @@ const PICKER_SIZE = 20;
 @Component({
   selector: 'app-medical-records',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, SearchBoxComponent, LoadingSpinnerComponent, EmptyStateComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    SearchBoxComponent,
+    LoadingSpinnerComponent,
+    EmptyStateComponent,
+    AvatarComponent,
+    IconComponent,
+  ],
   template: `
     <div class="page-header">
       <div>
@@ -57,8 +67,11 @@ const PICKER_SIZE = 20;
                   [attr.aria-pressed]="pet.petId === petId()"
                   (click)="choose(pet.petId)"
                 >
-                  <strong>{{ pet.name }}</strong>
-                  <span>{{ pet.species }}{{ pet.breed ? ' · ' + pet.breed : '' }}</span>
+                  <app-avatar [icon]="icon(pet.species)" [size]="38" />
+                  <span class="who">
+                    <strong>{{ pet.name }}</strong>
+                    <small>{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</small>
+                  </span>
                 </button>
               </li>
             } @empty {
@@ -74,48 +87,43 @@ const PICKER_SIZE = 20;
       <section class="records" aria-label="Medical history" [attr.aria-busy]="loading()">
         @if (petId() === null) {
           <app-empty-state
-            icon="📋"
+            icon="records"
             title="Choose a pet"
             message="Its medical history shows here."
           />
         } @else if (loading()) {
           <app-loading-spinner message="Loading records…" />
         } @else if (message()) {
-          <app-empty-state icon="📋" [title]="message()" />
+          <app-empty-state icon="records" [title]="message()" />
         } @else {
           <div class="records-header">
             <h2>{{ petName() }}</h2>
-            <a [routerLink]="['/pets', petId()]">Open the pet's page to add or edit records →</a>
+            <a [routerLink]="['/pets', petId()]">Open the pet's page to add or edit records</a>
           </div>
-          <div class="records-timeline">
+          <ol class="records-timeline">
             @for (r of records(); track r.recordId) {
-              <div class="record-item">
-                <div class="timeline-dot" aria-hidden="true"></div>
-                <div class="record-content">
-                  <div class="record-header">
-                    <span class="record-type">{{ r.recordType }}</span>
-                    <span class="record-date">{{ r.recordDate | date: 'mediumDate' }}</span>
-                  </div>
+              <li>
+                <span class="date">{{ r.recordDate | date: 'd MMM y' }}</span>
+                <div>
+                  <strong>{{ r.recordType }}</strong>
                   @if (r.diagnosis) {
-                    <p><strong>Diagnosis:</strong> {{ r.diagnosis }}</p>
+                    <p>{{ r.diagnosis }}</p>
                   }
                   @if (r.treatmentDescription) {
-                    <p><strong>Treatment:</strong> {{ r.treatmentDescription }}</p>
+                    <p>Treatment: {{ r.treatmentDescription }}</p>
                   }
-                  <span class="vet">{{
-                    r.vetName ? '👨‍⚕️ ' + r.vetName : 'Added by the owner'
-                  }}</span>
+                  <small>{{ r.vetName ?? 'Added by the owner' }}</small>
                   @if (r.attachment) {
-                    <button type="button" class="file" (click)="download(r)">
-                      📎 {{ r.attachment.fileName }}
+                    <button type="button" class="link-button" (click)="download(r)">
+                      <app-icon name="clip" [size]="16" /> {{ r.attachment.fileName }}
                     </button>
                   }
                 </div>
-              </div>
+              </li>
             } @empty {
-              <app-empty-state icon="📋" title="No medical records yet" />
+              <app-empty-state icon="records" title="No medical records yet" />
             }
-          </div>
+          </ol>
         }
       </section>
     </div>
@@ -124,140 +132,89 @@ const PICKER_SIZE = 20;
     `
       .layout {
         display: grid;
-        grid-template-columns: minmax(220px, 300px) 1fr;
-        gap: 1.5rem;
+        grid-template-columns: minmax(230px, 290px) minmax(0, 1fr);
         align-items: start;
+        gap: 2.5rem;
       }
-      .picker {
-        ul {
-          list-style: none;
-          margin-top: 0.75rem;
-          display: grid;
-          gap: 0.4rem;
-          max-height: 65vh;
-          overflow-y: auto;
+      .picker ul {
+        display: grid;
+        gap: 2px;
+        max-height: 68vh;
+        margin-top: 0.75rem;
+        overflow-y: auto;
+      }
+      .picker button {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.5rem 0.6rem;
+        border: 0;
+        border-radius: var(--radius);
+        background: none;
+        text-align: left;
+
+        &:hover {
+          background: var(--wash);
         }
-        button {
-          width: 100%;
-          text-align: left;
-          padding: 0.6rem 0.9rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          background: #fff;
-          cursor: pointer;
-          span {
-            display: block;
-            font-size: 0.8rem;
-            color: #666;
-          }
-          &:hover {
-            border-color: #667eea;
-          }
-          &.active {
-            border-color: #667eea;
-            background: #f0f4ff;
-          }
+        &.active {
+          background: var(--petrol-wash);
+          box-shadow: inset 3px 0 0 var(--marigold);
         }
-        .none,
-        .more {
-          color: #666;
-          font-size: 0.85rem;
-          padding: 0.5rem 0;
+      }
+      .who {
+        min-width: 0;
+        line-height: 1.3;
+
+        strong,
+        small {
+          display: block;
         }
+      }
+      .none,
+      .more {
+        padding: 0.6rem;
+        color: var(--ink-soft);
+        font-size: 0.92rem;
       }
       .records-header {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: baseline;
-        gap: 0.5rem 1rem;
-        margin-bottom: 1.25rem;
-        h2 {
-          font-size: 1.25rem;
-        }
-        a {
-          font-size: 0.9rem;
-        }
+        gap: 0.25rem 1.25rem;
+        padding-bottom: 0.8rem;
+        border-bottom: 1px solid var(--line);
       }
-      @media (max-width: 768px) {
+      .records-timeline li {
+        display: grid;
+        grid-template-columns: 7rem minmax(0, 1fr);
+        gap: 0.25rem 1.5rem;
+        padding: 1.1rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .date {
+        color: var(--ink-soft);
+      }
+      .link-button {
+        display: flex;
+        margin-top: 0.35rem;
+      }
+      app-empty-state {
+        display: block;
+        margin-top: 1rem;
+      }
+      @media (max-width: 860px) {
         .layout {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.5rem;
         }
         .picker ul {
-          max-height: 30vh;
+          max-height: 32vh;
         }
-      }
-      .records-timeline {
-        position: relative;
-        padding-left: 2rem;
-      }
-      .record-item {
-        position: relative;
-        margin-bottom: 1.25rem;
-      }
-      .timeline-dot {
-        position: absolute;
-        left: -2rem;
-        top: 0.5rem;
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: #667eea;
-        border: 2px solid #fff;
-        box-shadow: 0 0 0 2px #667eea;
-      }
-      .record-item::before {
-        content: '';
-        position: absolute;
-        left: calc(-2rem + 5px);
-        top: 1rem;
-        bottom: -1.25rem;
-        width: 2px;
-        background: #e2e8f0;
-      }
-      .record-item:last-child::before {
-        display: none;
-      }
-      .record-content {
-        background: #fff;
-        border-radius: 10px;
-        padding: 1rem 1.25rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-      }
-      .record-header {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 0.5rem;
-      }
-      .record-type {
-        padding: 2px 8px;
-        border-radius: 10px;
-        background: #e2e8f0;
-        font-size: 0.75rem;
-        font-weight: 600;
-      }
-      .record-date {
-        font-size: 0.8rem;
-        color: #999;
-      }
-      p {
-        margin: 0.25rem 0;
-        font-size: 0.9rem;
-        color: #555;
-      }
-      .vet {
-        font-size: 0.8rem;
-        color: #888;
-      }
-      .file {
-        display: block;
-        margin-top: 0.4rem;
-        background: none;
-        border: none;
-        padding: 0;
-        color: #667eea;
-        cursor: pointer;
-        font-size: 0.85rem;
+        .records-timeline li {
+          grid-template-columns: 1fr;
+        }
       }
     `,
   ],
@@ -276,6 +233,7 @@ export class MedicalRecordsComponent {
     },
   });
 
+  protected readonly icon = speciesIcon;
   protected readonly search = signal('');
   protected readonly loadingPets = signal(true);
   private readonly petPage = signal<PagedResult<Pet> | null>(null);

@@ -13,11 +13,12 @@ import { Review } from '../../../core/models';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-review-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadingSpinnerComponent, EmptyStateComponent, TimeAgoPipe],
+  imports: [LoadingSpinnerComponent, EmptyStateComponent, TimeAgoPipe, StarsComponent],
   template: `
     <div class="page-header">
       <div>
@@ -26,79 +27,57 @@ import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
       </div>
     </div>
     @if (loading()) {
-      <app-loading-spinner />
+      <app-loading-spinner message="Loading reviews…" />
     } @else if (reviews().length === 0) {
-      <app-empty-state icon="⭐" title="No reviews yet" [message]="heading().empty" />
+      <app-empty-state icon="star" title="No reviews yet" [message]="heading().empty" />
     } @else {
-      <div class="reviews-list">
+      <ul>
         @for (r of reviews(); track r.reviewType + '-' + r.reviewId) {
-          <div class="review-card">
-            <div class="review-header">
-              <div class="stars" [attr.aria-label]="r.rating + ' out of 5 stars'" role="img">
-                @for (s of starSlots; track s) {
-                  <span [class.filled]="s <= r.rating" aria-hidden="true">★</span>
-                }
-              </div>
-              <span class="date">{{ r.reviewDateTime | timeAgo }}</span>
+          <li>
+            <div class="top">
+              <app-stars [rating]="r.rating" />
+              <small>{{ r.reviewDateTime | timeAgo }}</small>
             </div>
-            <p class="comment">{{ r.comments }}</p>
-            <div class="review-meta">
-              <!-- Your own name (as the author or as the one reviewed) needs no repeating. -->
+            <p>{{ r.comments || 'No comment.' }}</p>
+            <!-- Your own name (as the author or as the one reviewed) needs no repeating. -->
+            <small>
               @if (!isOwner()) {
-                <span>By: {{ r.ownerName || 'Anonymous' }}</span>
+                {{ r.ownerName || 'Anonymous' }}
+              }
+              @if (isAdmin()) {
+                about
               }
               @if (isOwner() || isAdmin()) {
-                <span>
-                  For: {{ r.entityName || 'N/A' }} ({{
-                    r.reviewType === 'Store' ? 'Pharmacy' : r.reviewType
-                  }})
-                </span>
+                {{ r.entityName || 'N/A' }}
+                ({{
+                  r.reviewType === 'Store' ? 'pharmacy' : r.reviewType === 'Lab' ? 'lab' : 'vet'
+                }})
               }
-            </div>
-          </div>
+            </small>
+          </li>
         }
-      </div>
+      </ul>
     }
   `,
   styles: [
     `
-      .reviews-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-      .review-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.25rem 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      }
-      .review-header {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 0.5rem;
-      }
-      .stars {
-        color: #ddd;
-        font-size: 1.1rem;
-        .filled {
-          color: #ecc94b;
+      li {
+        max-width: 72ch;
+        padding: 1.1rem 0;
+        border-bottom: 1px solid var(--line);
+
+        &:first-child {
+          padding-top: 0;
         }
       }
-      .date {
-        font-size: 0.8rem;
-        color: #999;
-      }
-      .comment {
-        margin: 0 0 0.5rem;
-        font-size: 0.95rem;
-        color: #555;
-      }
-      .review-meta {
+      .top {
         display: flex;
-        gap: 1.5rem;
-        font-size: 0.8rem;
-        color: #999;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      li p {
+        margin: 0.2rem 0 0.3rem;
+        font-size: 1.05rem;
       }
     `,
   ],
@@ -140,7 +119,6 @@ export class ReviewListComponent implements OnInit {
 
   protected readonly reviews = signal<Review[]>([]);
   protected readonly loading = signal(true);
-  protected readonly starSlots = [1, 2, 3, 4, 5];
 
   ngOnInit(): void {
     this.dashboardService.getRecentReviews(50).subscribe({

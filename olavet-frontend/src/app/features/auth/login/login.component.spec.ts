@@ -100,6 +100,6 @@ describe('LoginComponent', () => {
     await harness.fixture.whenStable();
 
     expect(submitButton(el).disabled).toBe(false);
-    expect(submitButton(el).textContent).toContain('Sign In');
+    expect(submitButton(el).textContent).toContain('Sign in');
   });
 });

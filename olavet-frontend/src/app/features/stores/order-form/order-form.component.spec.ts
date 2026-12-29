@@ -82,7 +82,7 @@ describe('OrderFormComponent', () => {
 
     await setQuantity('Amoxicillin', 2);
     await setQuantity('Flea shampoo', 1);
-    expect(el.querySelector('.total')?.textContent).toContain('1,450');
+    expect(el.querySelector('button[type=submit]')?.textContent).toContain('1,450');
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await submit();

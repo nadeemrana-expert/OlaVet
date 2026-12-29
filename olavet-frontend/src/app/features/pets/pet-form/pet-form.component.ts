@@ -14,13 +14,13 @@ import { AuthService } from '../../../core/services/auth.service';
 import { RoleNames } from '../../../core/constants/permissions';
 import { Pet, UpdatePetRequest } from '../../../core/models';
 import { SPECIES } from '../species';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-pet-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent],
   templateUrl: './pet-form.component.html',
-  styleUrl: './pet-form.component.scss',
 })
 export class PetFormComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);

@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { VetService } from '../../../core/services/vet.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { Permissions } from '../../../core/constants/permissions';
+import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { PagedResult, Vet } from '../../../core/models';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 interface VetPage {
   vets: Vet[];
@@ -24,15 +26,16 @@ interface VetPage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MoneyPipe,
-    DecimalPipe,
     RouterLink,
     PaginationComponent,
     SearchBoxComponent,
     LoadingSpinnerComponent,
     EmptyStateComponent,
+    AvatarComponent,
+    IconComponent,
+    StarsComponent,
   ],
   templateUrl: './vet-list.component.html',
-  styleUrl: './vet-list.component.scss',
 })
 export class VetListComponent {
   private readonly vetService = inject(VetService);
@@ -41,12 +44,12 @@ export class VetListComponent {
   protected readonly pageSize = 10;
   protected readonly searchTerm = signal('');
   protected readonly currentPage = signal(1);
-  protected readonly viewMode = signal<'grid' | 'table'>('grid');
 
   protected readonly loading = signal(true);
   protected readonly vets = signal<Vet[]>([]);
   protected readonly result = signal<PagedResult<Vet> | null>(null);
   protected readonly canManage = computed(() => this.auth.hasPermission(Permissions.VetsCreate));
+  protected readonly canBook = computed(() => this.auth.hasRole(RoleNames.PetOwner));
 
   constructor() {
     // Reloads whenever the search or the page changes. switchMap drops the request still in flight, so a
@@ -67,10 +70,6 @@ export class VetListComponent {
   protected onSearch(term: string): void {
     this.searchTerm.set(term);
     this.currentPage.set(1);
-  }
-
-  protected renderStars(rating: number): string {
-    return '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
   }
 
   private fetch(term: string, page: number) {

@@ -9,11 +9,22 @@ import { Store } from '../../../core/models';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
 
 @Component({
   selector: 'app-store-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SearchBoxComponent, LoadingSpinnerComponent, EmptyStateComponent],
+  imports: [
+    RouterLink,
+    SearchBoxComponent,
+    LoadingSpinnerComponent,
+    EmptyStateComponent,
+    AvatarComponent,
+    IconComponent,
+    StarsComponent,
+  ],
   template: `
     <div class="page-header">
       <div>
@@ -29,73 +40,52 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
     @if (loading()) {
       <app-loading-spinner message="Loading pharmacies…" />
     } @else if (stores().length === 0) {
-      <app-empty-state icon="💊" title="No pharmacies found" />
+      <app-empty-state icon="pill" title="No pharmacies found" />
     } @else {
-      <div class="store-grid">
+      <ul class="rows">
         @for (s of stores(); track s.storeId) {
-          <div class="store-card">
-            <div class="store-icon" aria-hidden="true">💊</div>
-            <h3>
-              <a [routerLink]="[s.storeId]">{{ s.storeName }}</a>
-            </h3>
-            <p class="location">📍 {{ s.storeAddress }}</p>
-            <p class="contact">📞 {{ s.contactNumber }}</p>
-            <a [routerLink]="[s.storeId]" class="view-btn">View medicines →</a>
-          </div>
+          <li>
+            <app-avatar icon="pill" [size]="50" />
+            <div>
+              <p class="row-title">
+                <a [routerLink]="[s.storeId]">{{ s.storeName }}</a>
+              </p>
+              <p class="row-meta">
+                @if (s.openingTime && s.closingTime) {
+                  <span
+                    ><app-icon name="clock" [size]="15" /> {{ s.openingTime }} to
+                    {{ s.closingTime }}</span
+                  >
+                }
+                <app-stars [rating]="s.averageRating" [count]="s.reviewCount" />
+              </p>
+              <p class="row-meta">
+                <span><app-icon name="pin" [size]="15" /> {{ s.storeAddress }}</span>
+                <span><app-icon name="phone" [size]="15" /> {{ s.contactNumber }}</span>
+              </p>
+            </div>
+            <div class="row-end">
+              @if (isOwner()) {
+                <a
+                  class="btn-sm"
+                  [routerLink]="[s.storeId, 'order']"
+                  [attr.aria-label]="'Order from ' + s.storeName"
+                  >Order</a
+                >
+              } @else {
+                <a
+                  class="btn-sm"
+                  [routerLink]="[s.storeId]"
+                  [attr.aria-label]="'Open ' + s.storeName"
+                  >Open</a
+                >
+              }
+            </div>
+          </li>
         }
-      </div>
+      </ul>
     }
   `,
-  styles: [
-    `
-      .toolbar {
-        margin-bottom: 1.25rem;
-      }
-      .store-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 1.25rem;
-      }
-      .store-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        transition: transform 0.15s;
-        &:hover {
-          transform: translateY(-3px);
-        }
-      }
-      .store-icon {
-        font-size: 2.5rem;
-        margin-bottom: 0.5rem;
-      }
-      h3 a {
-        color: #333;
-        text-decoration: none;
-        &:hover {
-          color: #667eea;
-        }
-      }
-      .location,
-      .contact {
-        margin: 0.25rem 0;
-        font-size: 0.85rem;
-        color: #888;
-      }
-      .view-btn {
-        display: inline-block;
-        margin-top: 0.75rem;
-        color: #667eea;
-        font-size: 0.85rem;
-        text-decoration: none;
-        &:hover {
-          text-decoration: underline;
-        }
-      }
-    `,
-  ],
 })
 export class StoreListComponent {
   private readonly storeService = inject(StoreService);

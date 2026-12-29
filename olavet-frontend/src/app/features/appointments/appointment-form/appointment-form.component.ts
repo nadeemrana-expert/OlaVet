@@ -30,6 +30,7 @@ import { VetService } from '../../../core/services/vet.service';
 
 type Kind = 'vet' | 'lab';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Vets can be booked up to 90 days ahead; labs up to a year (the API's limits). */
 const VET_DAYS_AHEAD = 90;
@@ -75,7 +76,7 @@ const id = (value: string | null): number | null => {
 @Component({
   selector: 'app-appointment-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, MoneyPipe, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, MoneyPipe, DatePipe, IconComponent],
   templateUrl: './appointment-form.component.html',
   styleUrl: './appointment-form.component.scss',
 })

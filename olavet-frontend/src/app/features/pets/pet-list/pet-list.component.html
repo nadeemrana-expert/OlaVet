@@ -4,14 +4,14 @@
     <p class="subtitle">{{ heading().subtitle }}</p>
   </div>
   @if (canCreate()) {
-    <a routerLink="new" class="btn btn-primary">+ Add Pet</a>
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add pet</a>
   }
 </div>
 
 <div class="toolbar">
   <app-search-box placeholder="Search by name or breed…" (searchChange)="onSearch($event)" />
-  <select class="species-select" aria-label="Species" (change)="onSpeciesFilter($event)">
-    <option value="">All Species</option>
+  <select class="species" aria-label="Species" (change)="onSpeciesFilter($event)">
+    <option value="">All species</option>
     @for (s of species; track s) {
       <option [value]="s">{{ s }}</option>
     }
@@ -22,58 +22,61 @@
   <app-loading-spinner message="Loading pets…" />
 } @else if (pets().length === 0) {
   <app-empty-state
-    icon="🐾"
+    icon="paw"
     title="No pets found"
     [message]="filtered() ? 'Try a different search or species.' : heading().empty"
   />
 } @else {
-  <div class="pet-grid">
+  <ul class="rows">
     @for (pet of pets(); track pet.petId) {
-      <div class="pet-card">
-        <div class="pet-avatar" aria-hidden="true">
-          {{ pet.species === 'Dog' ? '🐕' : pet.species === 'Cat' ? '🐈' : '🐾' }}
-        </div>
-        <div class="pet-info">
-          <h3>
+      <li>
+        <app-avatar [icon]="icon(pet.species)" [size]="50" />
+        <div>
+          <p class="row-title">
             <a [routerLink]="[pet.petId]">{{ pet.name }}</a>
-          </h3>
-          <span class="species-badge">{{ pet.species }}</span>
-          <p class="breed">{{ pet.breed }}</p>
-          <div class="pet-meta">
-            @if ((pet.age ?? null) !== null) {
-              <span>Age: {{ pet.age }}</span>
-            }
-            <span>{{ pet.gender }}</span>
-            @if ((pet.petWeight ?? null) !== null) {
-              <span>{{ pet.petWeight }} kg</span>
-            }
-          </div>
+          </p>
+          <p class="row-meta">
+            <span>{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</span>
+            <span>{{ about(pet) }}</span>
+          </p>
         </div>
-        <div class="pet-actions">
+        <div class="row-end">
+          @if (canBook()) {
+            <a
+              class="btn-sm"
+              routerLink="/appointments/new"
+              [queryParams]="{ petId: pet.petId }"
+              [attr.aria-label]="'Book a visit for ' + pet.name"
+              >Book a visit</a
+            >
+          }
           @if (canUpdate()) {
             <a
               [routerLink]="[pet.petId, 'edit']"
               class="btn-icon"
-              title="Edit"
               [attr.aria-label]="'Edit ' + pet.name"
-              >✏️</a
-            >
+              ><app-icon name="edit"
+            /></a>
           }
           @if (canDelete()) {
             <button
               type="button"
               class="btn-icon danger"
               (click)="pendingDelete.set(pet)"
-              title="Delete"
               [attr.aria-label]="'Delete ' + pet.name"
             >
-              🗑️
+              <app-icon name="trash" />
             </button>
           }
+          @if (!canBook() && !canUpdate()) {
+            <a [routerLink]="[pet.petId]" class="btn-sm" [attr.aria-label]="'Open ' + pet.name"
+              >Open</a
+            >
+          }
         </div>
-      </div>
+      </li>
     }
-  </div>
+  </ul>
 
   @if (result(); as page) {
     <app-pagination

@@ -10,14 +10,14 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CatalogueService } from '../../../core/services/catalogue.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Adds a lab test to the catalogue, or edits, retires and restores one (admins only). */
 @Component({
   selector: 'app-lab-test-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, IconComponent],
   templateUrl: './lab-test-form.component.html',
-  styleUrl: '../catalogue-form.scss',
 })
 export class LabTestFormComponent {
   private readonly fb = inject(NonNullableFormBuilder);

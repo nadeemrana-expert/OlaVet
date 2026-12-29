@@ -5,31 +5,9 @@
       {{ canManage() ? 'Manage veterinary staff' : 'Compare specializations, fees and reviews' }}
     </p>
   </div>
-  <div class="header-actions">
-    <div class="view-toggle">
-      <button
-        type="button"
-        [class.active]="viewMode() === 'grid'"
-        [attr.aria-pressed]="viewMode() === 'grid'"
-        (click)="viewMode.set('grid')"
-        aria-label="Grid view"
-      >
-        ▦
-      </button>
-      <button
-        type="button"
-        [class.active]="viewMode() === 'table'"
-        [attr.aria-pressed]="viewMode() === 'table'"
-        (click)="viewMode.set('table')"
-        aria-label="Table view"
-      >
-        ☰
-      </button>
-    </div>
-    @if (canManage()) {
-      <a routerLink="new" class="btn btn-primary">+ Add Vet</a>
-    }
-  </div>
+  @if (canManage()) {
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add vet</a>
+  }
 </div>
 
 <div class="toolbar">
@@ -42,76 +20,50 @@
 @if (loading()) {
   <app-loading-spinner message="Loading veterinarians…" />
 } @else if (vets().length === 0) {
-  <app-empty-state icon="👨‍⚕️" title="No veterinarians found" message="Try adjusting your search." />
+  <app-empty-state
+    icon="vet"
+    title="No veterinarians found"
+    message="Try a different name or specialization."
+  />
 } @else {
-  @if (viewMode() === 'grid') {
-    <div class="vet-grid">
-      @for (vet of vets(); track vet.vetId) {
-        <div class="vet-card">
-          <div class="vet-avatar">👨‍⚕️</div>
-          <h3>
+  <ul class="rows">
+    @for (vet of vets(); track vet.vetId) {
+      <li>
+        <app-avatar [name]="vet.vetName" [size]="50" />
+        <div>
+          <p class="row-title">
             <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
-          </h3>
-          @if (!vet.takesBookings) {
-            <span class="badge badge-default">Not taking bookings</span>
-          }
-          <p class="specialization">{{ vet.specialization }}</p>
-          <div class="rating">
-            @if (vet.reviewCount) {
-              <span class="stars" aria-hidden="true">{{ renderStars(vet.averageRating) }}</span>
-              <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
-              <span class="review-count">({{ vet.reviewCount }})</span>
-            } @else {
-              <span class="review-count">No reviews yet</span>
+            @if (!vet.takesBookings) {
+              <span class="badge">Not taking bookings</span>
             }
-          </div>
-          <div class="vet-meta">
-            <span>💰 {{ vet.fee | money }}</span>
-            <span>📞 {{ vet.contactNumber }}</span>
-          </div>
-          <a [routerLink]="[vet.vetId]" class="view-btn">View Profile →</a>
+          </p>
+          <p class="row-meta">
+            <span>{{ vet.specialization }}</span>
+            <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+            @if (canManage()) {
+              <span><app-icon name="phone" [size]="15" /> {{ vet.contactNumber }}</span>
+            }
+          </p>
         </div>
-      }
-    </div>
-  } @else {
-    <div class="table-card">
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Specialization</th>
-            <th>Rating</th>
-            <th>Fee</th>
-            <th>Contact</th>
-            <th><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (vet of vets(); track vet.vetId) {
-            <tr>
-              <td>
-                <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
-                @if (!vet.takesBookings) {
-                  <span class="badge badge-default">Not taking bookings</span>
-                }
-              </td>
-              <td>{{ vet.specialization }}</td>
-              <td>
-                @if (vet.reviewCount) {
-                  ⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})
-                } @else {
-                  No reviews yet
-                }
-              </td>
-              <td>{{ vet.fee | money }}</td>
-              <td>{{ vet.contactNumber }}</td>
-              <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>
-            </tr>
+        <div class="row-end">
+          <span class="price">{{ vet.fee | money }}</span>
+          @if (canBook() && vet.takesBookings) {
+            <a
+              class="btn-sm"
+              routerLink="/appointments/new"
+              [queryParams]="{ vetId: vet.vetId }"
+              [attr.aria-label]="'Book ' + vet.vetName"
+              >Book</a
+            >
+          } @else {
+            <a class="btn-sm" [routerLink]="[vet.vetId]" [attr.aria-label]="'Open ' + vet.vetName"
+              >Open</a
+            >
           }
-        </tbody>
-      </table>
-    </div>
-  }
+        </div>
+      </li>
+    }
+  </ul>
 
   @if (result(); as page) {
     <app-pagination

@@ -7,20 +7,24 @@ import { Permissions } from '../../core/constants/permissions';
 export const petsRoutes: Routes = [
   {
     path: '',
+    title: 'Pets',
     loadComponent: () => import('./pet-list/pet-list.component').then((m) => m.PetListComponent),
   },
   {
     path: 'new',
+    title: 'Pet details',
     loadComponent: () => import('./pet-form/pet-form.component').then((m) => m.PetFormComponent),
     canActivate: [permissionGuard(Permissions.PetsCreate)],
   },
   {
     path: ':id',
+    title: 'Pet',
     loadComponent: () =>
       import('./pet-detail/pet-detail.component').then((m) => m.PetDetailComponent),
   },
   {
     path: ':id/edit',
+    title: 'Pet details',
     loadComponent: () => import('./pet-form/pet-form.component').then((m) => m.PetFormComponent),
     canActivate: [permissionGuard(Permissions.PetsUpdate)],
   },

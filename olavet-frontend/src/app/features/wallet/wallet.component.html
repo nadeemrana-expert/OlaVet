@@ -40,7 +40,7 @@
   @if (ledger(); as page) {
     @if (page.items.length === 0) {
       <app-empty-state
-        icon="💰"
+        icon="wallet"
         title="Nothing yet"
         message="Top-ups, payments and refunds show here."
       />
@@ -59,7 +59,7 @@
           <tbody>
             @for (t of page.items; track t.walletTransactionId) {
               <tr>
-                <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
+                <td>{{ t.createdAt | date: 'd MMM y, h:mm a' }}</td>
                 <td>{{ typeLabels[t.type] }}</td>
                 <td>{{ t.reference || '—' }}</td>
                 <td class="num" [class.in]="t.amount > 0">
@@ -82,11 +82,15 @@
     <app-loading-spinner message="Loading history…" />
   } @else {
     <app-empty-state
-      icon="💰"
+      icon="wallet"
       title="The history could not be loaded"
       message="Please try again."
     />
   }
 } @else {
-  <app-empty-state icon="💰" title="Your wallet could not be loaded" message="Please try again." />
+  <app-empty-state
+    icon="wallet"
+    title="Your wallet could not be loaded"
+    message="Please try again."
+  />
 }

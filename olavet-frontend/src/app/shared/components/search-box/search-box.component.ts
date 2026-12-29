@@ -10,14 +10,15 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-search-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, IconComponent],
   template: `
     <div class="search-box">
-      <span class="search-icon" aria-hidden="true">🔍</span>
+      <app-icon name="search" />
       <input
         [formControl]="searchControl"
         [placeholder]="placeholder()"
@@ -26,7 +27,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
       />
       @if (value()) {
         <button type="button" class="clear-btn" (click)="clear()" aria-label="Clear search">
-          ✕
+          <app-icon name="close" [size]="16" />
         </button>
       }
     </div>
@@ -37,37 +38,35 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
         position: relative;
         display: flex;
         align-items: center;
-        background: #fff;
-        border: 2px solid #e2e8f0;
-        border-radius: 10px;
-        transition: border-color 0.2s;
-        &:focus-within {
-          border-color: #667eea;
-        }
+        color: var(--ink-soft);
       }
-      .search-icon {
-        padding: 0 0.75rem;
-        font-size: 1rem;
+      app-icon {
+        position: absolute;
+        left: 0.8rem;
+        pointer-events: none;
       }
       input {
-        flex: 1;
-        padding: 0.65rem 0;
-        border: none;
-        outline: none;
-        font-size: 0.95rem;
-        background: transparent;
+        padding-inline: 2.5rem;
+        color: var(--ink);
       }
       /* The browser's own clear button would sit next to ours. */
       input::-webkit-search-cancel-button {
         display: none;
       }
       .clear-btn {
+        position: absolute;
+        right: 0.3rem;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border: 0;
         background: none;
-        border: none;
-        padding: 0 0.75rem;
-        cursor: pointer;
-        color: #999;
-        font-size: 0.9rem;
+        color: inherit;
+
+        app-icon {
+          position: static;
+        }
       }
     `,
   ],

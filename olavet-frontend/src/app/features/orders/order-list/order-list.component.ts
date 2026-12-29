@@ -12,6 +12,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 /** Medicine orders: the API scopes the list (owners see theirs, store managers their store's, admins all). */
 @Component({
@@ -25,9 +26,9 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     LoadingSpinnerComponent,
     EmptyStateComponent,
     StatusBadgePipe,
+    IconComponent,
   ],
   templateUrl: './order-list.component.html',
-  styleUrl: './order-list.component.scss',
 })
 export class OrderListComponent {
   private readonly storeService = inject(StoreService);

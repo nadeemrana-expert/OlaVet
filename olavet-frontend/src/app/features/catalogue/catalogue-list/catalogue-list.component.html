@@ -4,7 +4,7 @@
     <p class="subtitle">What pharmacies can stock and labs can offer, with the standard prices</p>
   </div>
   <a [routerLink]="['/catalogue', kind(), 'new']" class="btn btn-primary">
-    {{ isMedicines() ? '+ Add Medicine' : '+ Add Lab Test' }}
+    <app-icon name="plus" /> {{ isMedicines() ? 'Add medicine' : 'Add lab test' }}
   </a>
 </div>
 
@@ -22,7 +22,7 @@
     [placeholder]="isMedicines() ? 'Search by name or manufacturer…' : 'Search by name or type…'"
     (searchChange)="onSearch($event)"
   />
-  <label>
+  <label class="check">
     <input type="checkbox" [checked]="includeRetired()" (change)="toggleRetired()" />
     Show retired
   </label>
@@ -32,7 +32,7 @@
   <app-loading-spinner message="Loading the catalogue…" />
 } @else if (!result()?.items?.length) {
   <app-empty-state
-    icon="📚"
+    icon="catalogue"
     title="Nothing found"
     message="Try another search, or show retired ones too."
   />

@@ -2,143 +2,137 @@
   <app-loading-spinner message="Loading vet profile…" />
 } @else if (vet(); as vet) {
   @if (!isOwnProfile()) {
-    <a routerLink="/vets" class="back-link">← Back</a>
+    <a routerLink="/vets" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
   }
-  <div class="profile-header">
-    <div class="avatar">👨‍⚕️</div>
+  <header class="profile">
+    <app-avatar [name]="vet.vetName" [size]="76" />
     <div class="profile-info">
       <h1>{{ vet.vetName }}</h1>
-      <p class="specialization">{{ vet.specialization }}</p>
-      <div class="contact-row">
-        <span>📧 {{ vet.email }}</span>
-        <span>📞 {{ vet.contactNumber }}</span>
-        <span>💰 {{ vet.fee | money }}</span>
-      </div>
+      <p>{{ vet.specialization }}</p>
+      <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
     </div>
-    <div class="header-actions">
+    <div class="profile-actions">
       @if (!vet.takesBookings) {
-        <span class="badge badge-default">Not taking bookings</span>
+        <span class="badge">Not taking bookings</span>
       } @else if (canBook()) {
         <a
           routerLink="/appointments/new"
           [queryParams]="{ vetId: vet.vetId }"
-          class="btn btn-outline"
+          class="btn btn-primary"
           >Book appointment</a
         >
       }
       @if (canEditHours()) {
-        <a [routerLink]="['hours']" class="btn btn-outline">Edit hours</a>
+        <a
+          [routerLink]="['hours']"
+          [class]="isOwnProfile() ? 'btn btn-primary' : 'btn btn-outline'"
+        >
+          <app-icon name="clock" /> Edit hours
+        </a>
       }
       @if (canEdit()) {
-        <a [routerLink]="['edit']" class="btn btn-outline">Edit Profile</a>
+        <a [routerLink]="['edit']" class="btn btn-outline"><app-icon name="edit" /> Edit profile</a>
       }
     </div>
-  </div>
+  </header>
 
-  <div class="tabs">
-    <button type="button" [class.active]="activeTab() === 'info'" (click)="activeTab.set('info')">
-      Profile
-    </button>
-    <button
-      type="button"
-      [class.active]="activeTab() === 'reviews'"
-      (click)="activeTab.set('reviews')"
-    >
-      Reviews
-    </button>
-    <button
-      type="button"
-      [class.active]="activeTab() === 'schedule'"
-      (click)="activeTab.set('schedule')"
-    >
-      Schedule
-    </button>
-  </div>
-
-  @if (activeTab() === 'info') {
-    <div class="info-grid">
-      <div class="card">
-        <h3>Qualifications</h3>
-        @if (vet.qualifications.length) {
-          @for (q of vet.qualifications; track q) {
-            <div class="qual-item">
-              <strong>{{ q.qualificationName }}</strong>
-              <span
-                >{{ q.institute }}
-                @if (q.yearOfDegree) {
-                  ({{ q.yearOfDegree }})
-                }
-              </span>
-            </div>
-          }
-        } @else {
-          <p class="no-data">No qualifications listed.</p>
-        }
+  <dl class="facts panel">
+    <div>
+      <dt>Fee per visit</dt>
+      <dd>{{ vet.fee | money }}</dd>
+    </div>
+    <div>
+      <dt>Phone</dt>
+      <dd>{{ vet.contactNumber }}</dd>
+    </div>
+    @if (vet.email) {
+      <div>
+        <dt>Email</dt>
+        <dd>{{ vet.email }}</dd>
       </div>
-      <div class="card">
-        <h3>Services Offered</h3>
-        @if (vet.services.length) {
-          <div class="service-tags">
-            @for (s of vet.services; track s) {
-              <span class="tag">{{ s.serviceType }}</span>
-            }
-          </div>
-        } @else {
-          <p class="no-data">No services listed.</p>
-        }
+    }
+    @if (vet.clinicLocation) {
+      <div>
+        <dt>Clinic</dt>
+        <dd>{{ vet.clinicLocation }}</dd>
       </div>
-      @if (ratingDistribution(); as distribution) {
-        <div class="card">
-          <h3>Rating Distribution</h3>
-          @for (item of stars; track item) {
-            <div class="rating-bar">
-              <span class="label">{{ item }}★</span>
-              <div class="bar">
-                <div
-                  class="fill"
-                  [style.width.%]="(starCount(item) / (distribution.totalReviews || 1)) * 100"
-                ></div>
-              </div>
-              <span class="count">{{ starCount(item) }}</span>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  }
+    }
+    @if (vet.yearsOfExperience) {
+      <div>
+        <dt>Experience</dt>
+        <dd>{{ vet.yearsOfExperience }} years</dd>
+      </div>
+    }
+  </dl>
 
-  @if (activeTab() === 'reviews') {
-    <div class="reviews-list">
-      @for (review of reviews(); track review.reviewId) {
-        <div class="review-card">
-          <div class="review-header">
-            <span class="stars">{{ renderStars(review.rating) }}</span>
-            <span class="review-date">{{ review.reviewDateTime | timeAgo }}</span>
-          </div>
-          <p class="review-comment">{{ review.comments }}</p>
-          <span class="reviewer">— {{ review.ownerName }}</span>
-        </div>
-      } @empty {
-        <p class="no-data">No reviews yet.</p>
-      }
-    </div>
-  }
+  <div class="columns">
+    <section>
+      <h2>Weekly hours</h2>
+      <ul class="hours">
+        @for (day of week(); track day.name) {
+          <li [class.closed]="!day.windows.length">
+            <span>{{ day.name }}</span>
+            <span>{{ day.windows.length ? day.windows.join(', ') : 'Closed' }}</span>
+          </li>
+        }
+      </ul>
 
-  @if (activeTab() === 'schedule') {
-    <div class="card">
-      <h3>Availability</h3>
-      @if (vet.availability.length) {
-        <div class="schedule-grid">
-          @for (slot of vet.availability; track slot) {
-            <div class="schedule-item">
-              <span class="day">{{ slot.dayOfWeek }}</span>
-              <span class="time">{{ slot.startTime }} – {{ slot.endTime }}</span>
-            </div>
+      <h2>Services</h2>
+      @if (vet.services.length) {
+        <p class="tags">
+          @for (s of vet.services; track s) {
+            <span class="badge">{{ s.serviceType }}</span>
           }
-        </div>
+        </p>
       } @else {
-        <p class="no-data">No availability set.</p>
+        <p class="empty-line">No services listed.</p>
       }
-    </div>
-  }
+
+      <h2>Qualifications</h2>
+      <ul class="plain-list">
+        @for (q of vet.qualifications; track q) {
+          <li>
+            <strong>{{ q.qualificationName }}</strong>
+            <small>{{ q.institute }}{{ q.yearOfDegree ? ', ' + q.yearOfDegree : '' }}</small>
+          </li>
+        } @empty {
+          <li class="empty-line">No qualifications listed.</li>
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h2>Reviews</h2>
+      @if (ratingDistribution(); as distribution) {
+        @if (distribution.totalReviews) {
+          <ul class="ratings" aria-label="How many reviews gave each rating">
+            @for (item of stars; track item) {
+              <li>
+                <span>{{ item }} ★</span>
+                <span class="track" aria-hidden="true">
+                  <span
+                    [style.width.%]="(starCount(item) / distribution.totalReviews) * 100"
+                  ></span>
+                </span>
+                <span>{{ starCount(item) }}</span>
+              </li>
+            }
+          </ul>
+        }
+      }
+      <ul class="plain-list">
+        @for (review of reviews(); track review.reviewId) {
+          <li>
+            <app-stars [rating]="review.rating" />
+            <p>{{ review.comments || 'No comment.' }}</p>
+            <small>{{ review.ownerName }}, {{ review.reviewDateTime | timeAgo }}</small>
+          </li>
+        } @empty {
+          <li class="empty-line">No reviews yet.</li>
+        }
+      </ul>
+    </section>
+  </div>
+} @else {
+  <app-empty-state icon="vet" title="This vet could not be found" />
 }
