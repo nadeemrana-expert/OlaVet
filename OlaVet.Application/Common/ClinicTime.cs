@@ -22,6 +22,13 @@ public static class ClinicTime
         DayRangeUtc(LocalDate(clock.GetUtcNow(), zone), zone).FromUtc;
 
     /// <summary>
+    /// Where "upcoming" begins and history ends, in UTC. Staff keep the whole of today in sight, to close each visit;
+    /// for an owner a visit is behind them an hour after it began.
+    /// </summary>
+    public static DateTime UpcomingFromUtc(bool forOwner, TimeProvider clock, TimeZoneInfo zone) =>
+        forOwner ? clock.GetUtcNow().UtcDateTime.AddHours(-1) : StartOfTodayUtc(clock, zone);
+
+    /// <summary>
     /// The start of the first slot that is still to come and not booked, looking <paramref name="days"/> local days
     /// ahead (today included); null when there is none.
     /// </summary>

@@ -239,6 +239,20 @@ public sealed class AppointmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ForAnOwner_AVisitIsHistory_AnHourAfterItBegan()
+    {
+        // "Now" is 10:00 on Monday.
+        var over = Booked(_rex, _ali, Local(Monday, 8, 30), AppointmentStatus.Confirmed);
+        var underWay = Booked(_rex, _ali, Local(Monday, 9, 30), AppointmentStatus.Confirmed);
+
+        async Task<IEnumerable<int>> List(AppointmentPeriod when) =>
+            (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(new() { When = when })).Data!.Items.Select(a => a.VetAppointmentId);
+
+        (await List(AppointmentPeriod.Upcoming)).Should().Equal(underWay.VetAppointmentId);
+        (await List(AppointmentPeriod.History)).Should().Equal(over.VetAppointmentId);
+    }
+
+    [Fact]
     public async Task VetAppointmentLists_CanBeNarrowed_ButNotWidened()
     {
         var pending = Booked(_rex, _ali, Local(NextMonday, 9));
@@ -364,6 +378,23 @@ public sealed class AppointmentServiceTests : IDisposable
         (await List(new() { Status = AppointmentStatus.Completed })).Should().ContainSingle(a => a.PetName == "Tom");
         (await List(new() { PetId = _rex.PetId })).Should().ContainSingle(a => a.PetName == "Rex");
         (await List(new() { Search = "other" })).Should().ContainSingle(a => a.LabName == "Other Lab");
+    }
+
+    [Fact]
+    public async Task Appointments_SayWhichPetItIs_AndWhereToGo()
+    {
+        (_rex.Color, _ali.ClinicLocation, _lab.LabAddress) = ("Black and tan", "14-B Main Boulevard", "31 Link Road");
+        var tests = new LabAppointment { Pet = _rex, PetOwner = _ann, Lab = _lab, AppointmentDateTime = Local(NextMonday, 9).UtcDateTime };
+        _db.LabAppointments.Add(tests);
+        await _db.SaveChangesAsync();
+
+        (await BookRexWithAli(Local(NextMonday, 9))).Should().BeEquivalentTo(
+            new { PetSpecies = "Dog", PetColor = "Black and tan", Location = "14-B Main Boulevard" });
+
+        var expected = new { PetSpecies = "Dog", PetColor = "Black and tan", Location = "31 Link Road" };
+        var labs = Labs(FakeCurrentUser.Admin());
+        (await labs.GetPagedAsync(new())).Data!.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
+        (await labs.GetByIdAsync(tests.LabAppointmentId)).Data.Should().BeEquivalentTo(expected);
     }
 
     // ------------------------------------------------------------------ payment and workflow

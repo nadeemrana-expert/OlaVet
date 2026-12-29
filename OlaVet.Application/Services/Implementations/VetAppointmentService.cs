@@ -35,14 +35,14 @@ public class VetAppointmentService(
             return Result<PagedResult<VetAppointmentDto>>.Forbidden();
         }
 
-        var today = ClinicTime.StartOfTodayUtc(clock, Zone);
+        var upcomingFrom = ClinicTime.UpcomingFromUtc(forOwner: scope.PetOwnerId is not null, clock, Zone);
         var filter = scope with
         {
             VetId = scope.VetId ?? query.VetId,
             PetId = query.PetId,
             Statuses = query.Status is { } status ? [status] : null,
-            UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? today : null,
-            HistoryBeforeUtc = query.When == AppointmentPeriod.History ? today : null,
+            UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? upcomingFrom : null,
+            HistoryBeforeUtc = query.When == AppointmentPeriod.History ? upcomingFrom : null,
             Search = query.Search,
         };
         var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, query.Page, query.PageSize,

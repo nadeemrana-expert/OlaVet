@@ -8,7 +8,10 @@ namespace OlaVet.Application.DTOs.Appointment;
 /// <summary>The two halves of a list of appointments. Every appointment is in exactly one of them.</summary>
 public enum AppointmentPeriod
 {
-    /// <summary>Still to happen: pending or confirmed, today (all of it) or later. Soonest first.</summary>
+    /// <summary>
+    /// Still to happen: pending or confirmed, today (all of it) or later. For an owner, until an hour after it began.
+    /// Soonest first.
+    /// </summary>
     Upcoming,
 
     /// <summary>The rest: over, called off, or from an earlier day. Newest first.</summary>
