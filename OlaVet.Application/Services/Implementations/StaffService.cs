@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Auth;
 using OlaVet.Application.Security;
@@ -8,7 +9,9 @@ using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class StaffService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock, ILogger<StaffService> logger) : IStaffService
+public class StaffService(
+    IUnitOfWork unitOfWork, ICurrentUser currentUser, IOptions<ClinicSettings> clinic, TimeProvider clock, ILogger<StaffService> logger)
+    : IStaffService
 {
     public async Task<Result<IReadOnlyList<StaffAccountDto>>> GetAllAsync(CancellationToken ct = default)
     {
@@ -44,8 +47,9 @@ public class StaffService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         return ToDto(user, await UpcomingAsync(ct));
     }
 
+    /// <summary>Counted like the upcoming list it links to: from the start of today.</summary>
     private Task<IReadOnlyDictionary<int, int>> UpcomingAsync(CancellationToken ct) =>
-        unitOfWork.VetAppointments.CountUpcomingByVetAsync(clock.GetUtcNow().UtcDateTime, ct);
+        unitOfWork.VetAppointments.CountUpcomingByVetAsync(ClinicTime.StartOfTodayUtc(clock, clinic.Value.TimeZoneInfo), ct);
 
     private static StaffAccountDto ToDto(ApplicationUser user, IReadOnlyDictionary<int, int> upcoming) => new()
     {

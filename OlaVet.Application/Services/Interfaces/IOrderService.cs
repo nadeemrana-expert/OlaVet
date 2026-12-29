@@ -9,7 +9,7 @@ namespace OlaVet.Application.Services.Interfaces;
 /// </summary>
 public interface IOrderService
 {
-    Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(OrderListQuery query, CancellationToken ct = default);
     Task<Result<MedicineOrderDto>> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<MedicineOrderSummaryDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
 

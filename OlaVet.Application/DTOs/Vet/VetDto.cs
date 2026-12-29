@@ -3,6 +3,8 @@
 // Request and response shapes for vets (the JSON contract the frontend uses).
 // =============================================
 
+using OlaVet.Domain.Interfaces;
+
 namespace OlaVet.Application.DTOs.Vet;
 
 /// <summary>A vet with their rating, as returned by every list and lookup.</summary>
@@ -25,6 +27,26 @@ public record VetDto
     /// <summary>0 when the vet has no reviews yet.</summary>
     public double AverageRating { get; init; }
     public int ReviewCount { get; init; }
+
+    /// <summary>The start of the first free slot (UTC); null when the next two weeks are full or no hours are set.</summary>
+    public DateTime? NextAvailableAt { get; init; }
+}
+
+/// <summary>GET /vets. Everything is optional.</summary>
+public record VetListQuery
+{
+    public int Page { get; init; } = 1;
+
+    /// <summary>1 to 100.</summary>
+    public int PageSize { get; init; } = 10;
+
+    /// <summary>Part of the name, the specialization or the clinic's address, in any case.</summary>
+    public string? Search { get; init; }
+
+    /// <summary>One of GET /vets/specializations.</summary>
+    public string? Specialization { get; init; }
+
+    public VetSort Sort { get; init; }
 }
 
 /// <summary>GET /vets/{id}/details</summary>

@@ -20,6 +20,15 @@ public sealed record VetAppointmentFilter
     public DateTime? ToUtc { get; init; }
 
     public IReadOnlyCollection<AppointmentStatus>? Statuses { get; init; }
+
+    /// <summary>Only those still to happen: pending or confirmed, at or after this UTC instant.</summary>
+    public DateTime? UpcomingFromUtc { get; init; }
+
+    /// <summary>Only the others: before this UTC instant, or no longer going ahead.</summary>
+    public DateTime? HistoryBeforeUtc { get; init; }
+
+    /// <summary>Part of the pet's, the owner's or the vet's name, in any case.</summary>
+    public string? Search { get; init; }
 }
 
 public sealed record LabAppointmentFilter
@@ -34,4 +43,13 @@ public sealed record LabAppointmentFilter
     public DateTime? FromUtc { get; init; }
     public DateTime? ToUtc { get; init; }
     public IReadOnlyCollection<AppointmentStatus>? Statuses { get; init; }
+
+    /// <summary>Only those still to happen: pending or confirmed, at or after this UTC instant.</summary>
+    public DateTime? UpcomingFromUtc { get; init; }
+
+    /// <summary>Only the others: before this UTC instant, or no longer going ahead.</summary>
+    public DateTime? HistoryBeforeUtc { get; init; }
+
+    /// <summary>Part of the pet's, the owner's or the lab's name, in any case.</summary>
+    public string? Search { get; init; }
 }

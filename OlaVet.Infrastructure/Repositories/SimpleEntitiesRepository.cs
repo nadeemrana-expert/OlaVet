@@ -118,7 +118,9 @@ public class LabAppointmentRepository : Repository<LabAppointment>, ILabAppointm
     private IQueryable<LabAppointment> Filter(LabAppointmentFilter f) => _dbSet.AsNoTracking().Apply(f, _context);
 
     private static IQueryable<LabAppointment> WithSummary(IQueryable<LabAppointment> query) =>
-        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Lab);
+        query.Include(a => a.Pet).Include(a => a.PetOwner).Include(a => a.Lab)
+            .Include(a => a.LabAppointmentTests).ThenInclude(t => t.LabTest)
+            .Include(a => a.LabAppointmentTests).ThenInclude(t => t.ResultFile);
 
     public async Task<IEnumerable<LabAppointment>> GetByLabAndDateAsync(int labId, DateTime date)
     {

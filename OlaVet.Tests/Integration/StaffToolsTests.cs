@@ -293,7 +293,7 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
 
         // The profile still opens (past visits link to it), and the admin finds the paid visit and refunds it.
         (await owner.Http.GetAsync($"/api/vets/{vetId}/details")).StatusCode.Should().Be(HttpStatusCode.OK);
-        var left = Items(await admin.Http.GetFromJsonAsync<JsonElement>($"/api/appointments/vet?vetId={vetId}&upcoming=true")).ToList();
+        var left = Items(await admin.Http.GetFromJsonAsync<JsonElement>($"/api/appointments/vet?vetId={vetId}&when=upcoming")).ToList();
         left.Should().ContainSingle();
         (await admin.Http.PatchAsJsonAsync($"/api/appointments/vet/{left[0].GetProperty("vetAppointmentId").GetInt32()}/status", new { status = "Cancelled" }))
             .StatusCode.Should().Be(HttpStatusCode.OK);

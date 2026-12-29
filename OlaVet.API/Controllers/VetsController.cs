@@ -23,8 +23,14 @@ public class VetsController(IVetService vets) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedResult<VetDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
-        this.ToActionResult(await vets.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
+    public async Task<IActionResult> GetAll([FromQuery] VetListQuery query, CancellationToken ct) =>
+        this.ToActionResult(await vets.GetPagedAsync(query, ct));
+
+    /// <summary>What the listed vets specialize in: the choices for the <c>specialization</c> filter.</summary>
+    [HttpGet("specializations")]
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSpecializations(CancellationToken ct) =>
+        this.ToActionResult(await vets.GetSpecializationsAsync(ct));
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<VetDto>(StatusCodes.Status200OK)]

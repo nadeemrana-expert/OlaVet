@@ -14,7 +14,7 @@ using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogger<PetService> logger) : IPetService
+public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock, ILogger<PetService> logger) : IPetService
 {
     public async Task<Result<PagedResult<PetDto>>> GetPagedAsync(int page, int pageSize, string? search = null,
         string? species = null, CancellationToken ct = default)
@@ -38,19 +38,20 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
             orderBy: p => p.Name,
             cancellationToken: ct);
 
-        return new PagedResult<PetDto>(paged.Items.Select(p => p.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
+        return new PagedResult<PetDto>(await ToDtosAsync(paged.Items, ct), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
     public async Task<Result<PetDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var pet = await unitOfWork.Pets.GetByIdAsync(id, ct);
-        return await CheckReadAccessAsync(pet, id, ct) ?? Result<PetDto>.Success(pet!.ToDto());
+        return await CheckReadAccessAsync(pet, id, ct) ?? await ToDtoAsync(pet!, ct);
     }
 
     public async Task<Result<PetWithOwnerDto>> GetWithOwnerAsync(int id, CancellationToken ct = default)
     {
         var pet = await unitOfWork.Pets.GetWithOwnerAsync(id);
-        return (await CheckReadAccessAsync(pet, id, ct))?.As<PetWithOwnerDto>() ?? Result<PetWithOwnerDto>.Success(pet!.ToWithOwnerDto());
+        return (await CheckReadAccessAsync(pet, id, ct))?.As<PetWithOwnerDto>()
+            ?? pet!.ToWithOwnerDto((await ContextAsync([pet!], ct)).GetValueOrDefault(id));
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default)
@@ -62,19 +63,19 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
 
         // A vet or lab technician gets only this owner's pets they're connected to (often fewer than all).
         var pets = await unitOfWork.Pets.GetByOwnerIdAsync(ownerId, currentUser.ToCareScope());
-        return ToList(pets);
+        return Result<IReadOnlyList<PetDto>>.Success(await ToDtosAsync(pets, ct));
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetBySpeciesAsync(string species, CancellationToken ct = default)
     {
         var pets = await unitOfWork.Pets.GetBySpeciesAsync(species, currentUser.ToCareScope());
-        return ToList(pets);
+        return Result<IReadOnlyList<PetDto>>.Success(await ToDtosAsync(pets, ct));
     }
 
     public async Task<Result<IReadOnlyList<PetDto>>> GetDueForCheckupAsync(int daysThreshold, CancellationToken ct = default)
     {
         var pets = await unitOfWork.Pets.GetDueForCheckupAsync(daysThreshold, currentUser.ToCareScope());
-        return ToList(pets);
+        return Result<IReadOnlyList<PetDto>>.Success(await ToDtosAsync(pets, ct));
     }
 
     public async Task<Result<PetDto>> CreateAsync(CreatePetDto dto, CancellationToken ct = default)
@@ -100,7 +101,7 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
         await unitOfWork.Pets.AddAsync(pet, ct);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Pet {PetId} created for owner {OwnerId}", pet.PetId, pet.PetOwnerId);
-        return pet.ToDto();
+        return await ToDtoAsync(pet, ct);
     }
 
     public async Task<Result<PetDto>> UpdateAsync(int id, UpdatePetDto dto, CancellationToken ct = default)
@@ -114,7 +115,7 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
         var found = pet!; // CheckAccess returned null, so the pet exists
         found.Apply(dto);
         await unitOfWork.SaveChangesAsync(ct);
-        return found.ToDto();
+        return await ToDtoAsync(found, ct);
     }
 
     public async Task<Result> DeleteAsync(int id, CancellationToken ct = default)
@@ -159,6 +160,22 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, ILogge
         return visible ? null : Result<PetDto>.NotFound($"Pet with ID {id} not found");
     }
 
-    private static Result<IReadOnlyList<PetDto>> ToList(IEnumerable<Pet> pets) =>
-        Result<IReadOnlyList<PetDto>>.Success(pets.Select(p => p.ToDto()).ToList());
+    private async Task<PetDto> ToDtoAsync(Pet pet, CancellationToken ct) => (await ToDtosAsync([pet], ct))[0];
+
+    private async Task<IReadOnlyList<PetDto>> ToDtosAsync(IEnumerable<Pet> pets, CancellationToken ct)
+    {
+        var list = pets.ToList();
+        var context = await ContextAsync(list, ct);
+        return list.Select(p => p.ToDto(context.GetValueOrDefault(p.PetId))).ToList();
+    }
+
+    private async Task<IReadOnlyDictionary<int, PetContext>> ContextAsync(IReadOnlyCollection<Pet> pets, CancellationToken ct)
+    {
+        var context = await unitOfWork.Pets.GetContextAsync(pets.Select(p => p.PetId).ToList(), clock.GetUtcNow().UtcDateTime, ct);
+
+        // A lab knows the pets booked with it, not where else they go.
+        return currentUser.IsInRole(RoleNames.LabTechnician)
+            ? context.ToDictionary(c => c.Key, c => c.Value with { NextVisitUtc = null, LastVisitUtc = null })
+            : context;
+    }
 }

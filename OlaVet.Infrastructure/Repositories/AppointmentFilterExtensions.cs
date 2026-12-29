@@ -1,4 +1,5 @@
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
@@ -15,6 +16,25 @@ internal static class AppointmentFilterExtensions
         if (f.FromUtc is { } from) query = query.Where(a => a.AppointmentDateTime >= from);
         if (f.ToUtc is { } to) query = query.Where(a => a.AppointmentDateTime < to);
         if (f.Statuses is { } statuses) query = query.Where(a => statuses.Contains(a.Status));
+        if (f.UpcomingFromUtc is { } upcoming)
+        {
+            query = query.Where(a => a.AppointmentDateTime >= upcoming &&
+                (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed));
+        }
+
+        if (f.HistoryBeforeUtc is { } history)
+        {
+            query = query.Where(a => a.AppointmentDateTime < history ||
+                (a.Status != AppointmentStatus.Pending && a.Status != AppointmentStatus.Confirmed));
+        }
+
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            var term = f.Search.Trim().ToLower();
+            query = query.Where(a => a.Pet.Name.ToLower().Contains(term) || a.PetOwner.OwnerName.ToLower().Contains(term) ||
+                a.Vet.VetName.ToLower().Contains(term));
+        }
+
         return query;
     }
 
@@ -28,6 +48,25 @@ internal static class AppointmentFilterExtensions
         if (f.FromUtc is { } from) query = query.Where(a => a.AppointmentDateTime >= from);
         if (f.ToUtc is { } to) query = query.Where(a => a.AppointmentDateTime < to);
         if (f.Statuses is { } statuses) query = query.Where(a => statuses.Contains(a.Status));
+        if (f.UpcomingFromUtc is { } upcoming)
+        {
+            query = query.Where(a => a.AppointmentDateTime >= upcoming &&
+                (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed));
+        }
+
+        if (f.HistoryBeforeUtc is { } history)
+        {
+            query = query.Where(a => a.AppointmentDateTime < history ||
+                (a.Status != AppointmentStatus.Pending && a.Status != AppointmentStatus.Confirmed));
+        }
+
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            var term = f.Search.Trim().ToLower();
+            query = query.Where(a => a.Pet.Name.ToLower().Contains(term) || a.PetOwner.OwnerName.ToLower().Contains(term) ||
+                a.Lab.LabName.ToLower().Contains(term));
+        }
+
         return query;
     }
 }

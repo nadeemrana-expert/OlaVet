@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Appointment;
 using OlaVet.Application.DTOs.Lab;
@@ -15,6 +16,7 @@ namespace OlaVet.Application.Services.Implementations;
 public class LabAppointmentService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
+    IOptions<ClinicSettings> clinic,
     TimeProvider clock,
     IFileIntake fileIntake,
     ILogger<LabAppointmentService> logger) : ILabAppointmentService
@@ -22,14 +24,24 @@ public class LabAppointmentService(
     private const int MaxListed = 100;
     private const int MaxUpcomingDays = 90;
 
-    public async Task<Result<PagedResult<LabAppointmentSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<Result<PagedResult<LabAppointmentSummaryDto>>> GetPagedAsync(AppointmentListQuery query, CancellationToken ct = default)
     {
         if (Scope() is not { } scope)
         {
             return Result<PagedResult<LabAppointmentSummaryDto>>.Forbidden();
         }
 
-        var paged = await unitOfWork.LabAppointments.GetPagedAsync(scope, page, pageSize, newestFirst: true, ct);
+        var today = ClinicTime.StartOfTodayUtc(clock, clinic.Value.TimeZoneInfo);
+        var filter = scope with
+        {
+            PetId = query.PetId,
+            Statuses = query.Status is { } status ? [status] : null,
+            UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? today : null,
+            HistoryBeforeUtc = query.When == AppointmentPeriod.History ? today : null,
+            Search = query.Search,
+        };
+        var paged = await unitOfWork.LabAppointments.GetPagedAsync(filter, query.Page, query.PageSize,
+            newestFirst: query.When != AppointmentPeriod.Upcoming, ct);
         return new PagedResult<LabAppointmentSummaryDto>(
             paged.Items.Select(a => a.ToSummaryDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }

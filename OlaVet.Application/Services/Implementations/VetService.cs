@@ -18,23 +18,33 @@ public class VetService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     IOptions<ClinicSettings> clinic,
+    TimeProvider clock,
     ILogger<VetService> logger) : IVetService
 {
-    public async Task<Result<PagedResult<VetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
+    /// <summary>How far ahead a list looks for a vet's first free slot (today included).</summary>
+    private const int DaysAhead = 14;
+
+    public async Task<Result<PagedResult<VetDto>>> GetPagedAsync(VetListQuery query, CancellationToken ct = default)
     {
-        var paged = await unitOfWork.Vets.GetPagedAsync(page, pageSize, Listed, v => v.VetName, cancellationToken: ct);
-        var dtos = await WithRatings(paged.Items);
-        return new PagedResult<VetDto>(dtos, paged.TotalCount, paged.Page, paged.PageSize);
+        var filter = new VetFilter
+        {
+            BookableOnly = !currentUser.IsAdmin(), Search = query.Search, Specialization = query.Specialization, Sort = query.Sort,
+        };
+        var paged = await unitOfWork.Vets.GetPagedAsync(filter, query.Page, query.PageSize, ct);
+        return new PagedResult<VetDto>(await ToDtos(paged.Items, ct), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
+    public async Task<Result<IReadOnlyList<string>>> GetSpecializationsAsync(CancellationToken ct = default) =>
+        Result<IReadOnlyList<string>>.Success(await unitOfWork.Vets.GetSpecializationsAsync(bookableOnly: !currentUser.IsAdmin(), ct));
+
     public async Task<Result<IReadOnlyList<VetDto>>> GetAllAsync(CancellationToken ct = default) =>
-        Result<IReadOnlyList<VetDto>>.Success(await WithRatings((await unitOfWork.Vets.FindAsync(Listed, ct)).OrderBy(v => v.VetName)));
+        Result<IReadOnlyList<VetDto>>.Success(await ToDtos((await unitOfWork.Vets.FindAsync(Listed, ct)).OrderBy(v => v.VetName), ct));
 
     public async Task<Result<VetDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var vet = await unitOfWork.Vets.GetByIdAsync(id, ct);
         return vet is { IsActive: true }
-            ? (await WithRatings([vet]))[0]
+            ? (await ToDtos([vet], ct))[0]
             : NotFound<VetDto>(id);
     }
 
@@ -46,27 +56,25 @@ public class VetService(
             return NotFound<VetDetailsDto>(id);
         }
 
-        var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Vet, [id]);
-        var takesBookings = (await unitOfWork.Vets.GetTakingBookingsAsync([id], ct)).Contains(id);
-        return vet.ToDetailsDto(ratings.GetValueOrDefault(id), takesBookings);
+        return vet.ToDetailsDto((await ToDtos([vet], ct))[0]);
     }
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetTopRatedAsync(int count, CancellationToken ct = default) =>
-        Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.GetTopRatedAsync(Math.Clamp(count, 1, 50))));
+        Result<IReadOnlyList<VetDto>>.Success(await ToDtos(await unitOfWork.Vets.GetTopRatedAsync(Math.Clamp(count, 1, 50)), ct));
 
     public async Task<Result<IReadOnlyList<VetDto>>> SearchAsync(string term, CancellationToken ct = default) =>
         string.IsNullOrWhiteSpace(term)
             ? Result<IReadOnlyList<VetDto>>.Failure("Search term is required", ErrorType.Validation)
-            : Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.SearchAsync(term.Trim(), bookableOnly: !currentUser.IsAdmin())));
+            : Result<IReadOnlyList<VetDto>>.Success(await ToDtos(await unitOfWork.Vets.SearchAsync(term.Trim(), bookableOnly: !currentUser.IsAdmin()), ct));
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetBySpecializationAsync(string specialization, CancellationToken ct = default) =>
-        Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.GetBySpecializationAsync(specialization.Trim(), bookableOnly: !currentUser.IsAdmin())));
+        Result<IReadOnlyList<VetDto>>.Success(await ToDtos(await unitOfWork.Vets.GetBySpecializationAsync(specialization.Trim(), bookableOnly: !currentUser.IsAdmin()), ct));
 
     public async Task<Result<IReadOnlyList<VetDto>>> GetAvailableAsync(DateTimeOffset at, CancellationToken ct = default)
     {
         // Schedules are local wall-clock times, so compare in the clinic's time zone, not UTC.
         var local = TimeZoneInfo.ConvertTime(at, clinic.Value.TimeZoneInfo).DateTime;
-        return Result<IReadOnlyList<VetDto>>.Success(await WithRatings(await unitOfWork.Vets.GetAvailableVetsAsync(local)));
+        return Result<IReadOnlyList<VetDto>>.Success(await ToDtos(await unitOfWork.Vets.GetAvailableVetsAsync(local), ct));
     }
 
     public async Task<Result<IReadOnlyList<ReviewDto>>> GetReviewsAsync(int id, CancellationToken ct = default)
@@ -120,7 +128,7 @@ public class VetService(
 
         vet.Apply(dto);
         await unitOfWork.SaveChangesAsync(ct);
-        return (await WithRatings([vet]))[0];
+        return (await ToDtos([vet], ct))[0];
     }
 
     public async Task<Result<IReadOnlyList<AvailabilityDto>>> ReplaceAvailabilityAsync(int id, ReplaceAvailabilityDto dto,
@@ -193,13 +201,23 @@ public class VetService(
     /// </summary>
     private Expression<Func<Vet, bool>> Listed => currentUser.IsAdmin() ? v => v.IsActive : Vet.TakesBookings;
 
-    /// <summary>Maps vets to DTOs with their ratings, fetched for all of them in one grouped query.</summary>
-    private async Task<IReadOnlyList<VetDto>> WithRatings(IEnumerable<Vet> vets)
+    /// <summary>Maps vets to DTOs with their rating and first free slot, each fetched for all of them at once.</summary>
+    private async Task<IReadOnlyList<VetDto>> ToDtos(IEnumerable<Vet> vets, CancellationToken ct)
     {
         var list = vets.ToList();
-        var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Vet, list.Select(v => v.VetId).ToList());
-        var takingBookings = await unitOfWork.Vets.GetTakingBookingsAsync(list.Select(v => v.VetId).ToList());
-        return list.Select(v => v.ToDto(ratings.GetValueOrDefault(v.VetId), takingBookings.Contains(v.VetId))).ToList();
+        var ids = list.Select(v => v.VetId).ToList();
+        var now = clock.GetUtcNow();
+        var zone = clinic.Value.TimeZoneInfo;
+
+        var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Vet, ids);
+        var takingBookings = await unitOfWork.Vets.GetTakingBookingsAsync(ids, ct);
+        var diaries = await unitOfWork.Vets.GetDiariesAsync(takingBookings, now.UtcDateTime, now.UtcDateTime.AddDays(DaysAhead), ct);
+
+        DateTime? FirstFree(int vetId) => diaries.TryGetValue(vetId, out var diary)
+            ? ClinicTime.FirstFreeSlot(diary.Windows, diary.BookedUtc, now, zone, DaysAhead)
+            : null;
+
+        return list.Select(v => v.ToDto(ratings.GetValueOrDefault(v.VetId), takingBookings.Contains(v.VetId), FirstFree(v.VetId))).ToList();
     }
 
     private async Task<bool> LicenseTaken(string? license, int? exceptVetId, CancellationToken ct) =>

@@ -35,7 +35,7 @@ public sealed class PetServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private PetService As(ICurrentUser user) => new(new UnitOfWork(_db), user, NullLogger<PetService>.Instance);
+    private PetService As(ICurrentUser user) => new(new UnitOfWork(_db), user, TimeProvider.System, NullLogger<PetService>.Instance);
 
     [Fact]
     public async Task Owners_GetTheSamePagedShape_ContainingOnlyTheirPets()
@@ -52,6 +52,36 @@ public sealed class PetServiceTests : IDisposable
         var page = (await As(FakeCurrentUser.Admin()).GetPagedAsync(1, 10)).Data!;
 
         page.TotalCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Pets_ComeWithTheirOwner_AndTheirNextAndLastVisit()
+    {
+        var now = DateTime.UtcNow;
+        VetAppointment AtVet(DateTime at, AppointmentStatus status) =>
+            new() { Pet = _annsDog, PetOwner = _ann, VetId = 1, AppointmentDateTime = at, Status = status };
+        LabAppointment AtLab(DateTime at, AppointmentStatus status) =>
+            new() { Pet = _annsDog, PetOwner = _ann, LabId = 1, AppointmentDateTime = at, Status = status };
+        _db.AddRange(
+            AtVet(now.AddDays(-30), AppointmentStatus.Completed),
+            AtVet(now.AddDays(-2), AppointmentStatus.NoShow),
+            AtVet(now.AddDays(1), AppointmentStatus.Cancelled),
+            AtVet(now.AddDays(9), AppointmentStatus.Confirmed),
+            AtLab(now.AddDays(-10), AppointmentStatus.Completed),
+            AtLab(now.AddDays(4), AppointmentStatus.Pending));
+        await _db.SaveChangesAsync();
+
+        var rex = (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(1, 10)).Data!.Items.Single();
+
+        rex.OwnerName.Should().Be("Ann");
+        rex.NextVisitAt.Should().Be(now.AddDays(4), "the lab comes before the vet, and the cancelled visit doesn't count");
+        rex.LastVisitAt.Should().Be(now.AddDays(-10), "a visit nobody came to isn't one");
+
+        var fido = (await As(FakeCurrentUser.Admin()).GetWithOwnerAsync(_bobsDog.PetId)).Data!;
+        (fido.OwnerName, fido.NextVisitAt, fido.LastVisitAt).Should().Be(("Bob", null, null));
+
+        var forLab = (await As(FakeCurrentUser.LabTechnician(1)).GetByIdAsync(_annsDog.PetId)).Data!;
+        (forLab.OwnerName, forLab.NextVisitAt, forLab.LastVisitAt).Should().Be(("Ann", null, null), "a lab isn't told where else a pet goes");
     }
 
     // Vets see the pets they have an appointment with: covered on PostgreSQL by Integration/CareScopeTests.

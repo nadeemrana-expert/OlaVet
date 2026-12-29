@@ -8,7 +8,10 @@ namespace OlaVet.Application.Services.Interfaces;
 /// <summary>Vet profiles. Anyone signed in can browse; a vet may only edit their own profile.</summary>
 public interface IVetService
 {
-    Task<Result<PagedResult<VetDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<PagedResult<VetDto>>> GetPagedAsync(VetListQuery query, CancellationToken ct = default);
+
+    /// <summary>What the listed vets specialize in, each once: the choices for a filter.</summary>
+    Task<Result<IReadOnlyList<string>>> GetSpecializationsAsync(CancellationToken ct = default);
     Task<Result<IReadOnlyList<VetDto>>> GetAllAsync(CancellationToken ct = default);
     Task<Result<VetDto>> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Result<VetDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default);

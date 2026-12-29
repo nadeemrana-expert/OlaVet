@@ -5,6 +5,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
@@ -23,6 +24,36 @@ public class PetRepository : Repository<Pet>, IPetRepository
             .FirstOrDefaultAsync(p => p.PetId == petId);
     }
     
+    public async Task<IReadOnlyDictionary<int, PetContext>> GetContextAsync(IReadOnlyCollection<int> petIds, DateTime nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _dbSet
+            .Where(p => petIds.Contains(p.PetId))
+            .Select(p => new
+            {
+                p.PetId,
+                p.PetOwner.OwnerName,
+                NextAtVet = p.VetAppointments
+                    .Where(a => a.AppointmentDateTime >= nowUtc &&
+                                (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
+                    .Min(a => (DateTime?)a.AppointmentDateTime),
+                NextAtLab = p.LabAppointments
+                    .Where(a => a.AppointmentDateTime >= nowUtc &&
+                                (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
+                    .Min(a => (DateTime?)a.AppointmentDateTime),
+                LastAtVet = p.VetAppointments
+                    .Where(a => a.Status == AppointmentStatus.Completed)
+                    .Max(a => (DateTime?)a.AppointmentDateTime),
+                LastAtLab = p.LabAppointments
+                    .Where(a => a.Status == AppointmentStatus.Completed)
+                    .Max(a => (DateTime?)a.AppointmentDateTime),
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(r => r.PetId, r => new PetContext(r.OwnerName,
+            new[] { r.NextAtVet, r.NextAtLab }.Min(), new[] { r.LastAtVet, r.LastAtLab }.Max()));
+    }
+
     public async Task<IEnumerable<Pet>> GetByOwnerIdAsync(int ownerId, CareScope scope)
     {
         return await _dbSet

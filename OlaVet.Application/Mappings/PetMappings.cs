@@ -5,12 +5,13 @@
 
 using OlaVet.Application.DTOs.Pet;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Mappings;
 
 public static class PetMappings
 {
-    public static PetDto ToDto(this Pet pet) => new()
+    public static PetDto ToDto(this Pet pet, PetContext? context) => new()
     {
         PetId = pet.PetId,
         PetOwnerId = pet.PetOwnerId,
@@ -24,9 +25,12 @@ public static class PetMappings
         Gender = pet.Gender,
         IsActive = pet.IsActive,
         CreatedDate = pet.CreatedDate,
+        OwnerName = context?.OwnerName ?? string.Empty,
+        NextVisitAt = context?.NextVisitUtc,
+        LastVisitAt = context?.LastVisitUtc,
     };
 
-    public static PetWithOwnerDto ToWithOwnerDto(this Pet pet) => new()
+    public static PetWithOwnerDto ToWithOwnerDto(this Pet pet, PetContext? context) => new()
     {
         PetId = pet.PetId,
         PetOwnerId = pet.PetOwnerId,
@@ -40,6 +44,9 @@ public static class PetMappings
         Gender = pet.Gender,
         IsActive = pet.IsActive,
         CreatedDate = pet.CreatedDate,
+        OwnerName = context?.OwnerName ?? string.Empty,
+        NextVisitAt = context?.NextVisitUtc,
+        LastVisitAt = context?.LastVisitUtc,
         Owner = pet.PetOwner is null ? null : new PetOwnerContactDto
         {
             PetOwnerId = pet.PetOwner.PetOwnerId,

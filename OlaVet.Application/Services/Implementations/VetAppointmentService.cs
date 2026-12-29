@@ -27,22 +27,26 @@ public class VetAppointmentService(
 
     private TimeZoneInfo Zone => clinic.Value.TimeZoneInfo;
 
-    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, int? vetId = null,
-        bool upcoming = false, CancellationToken ct = default)
+    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(VetAppointmentListQuery query, CancellationToken ct = default)
     {
         // A filter narrows what you may see, never replaces it: a vet can't ask for a colleague's list.
-        if (Scope() is not { } scope || (vetId is not null && scope.VetId is not null && scope.VetId != vetId))
+        if (Scope() is not { } scope || (query.VetId is not null && scope.VetId is not null && scope.VetId != query.VetId))
         {
             return Result<PagedResult<VetAppointmentDto>>.Forbidden();
         }
 
+        var today = ClinicTime.StartOfTodayUtc(clock, Zone);
         var filter = scope with
         {
-            VetId = scope.VetId ?? vetId,
-            FromUtc = upcoming ? clock.GetUtcNow().UtcDateTime : null,
-            Statuses = upcoming ? Active : null,
+            VetId = scope.VetId ?? query.VetId,
+            PetId = query.PetId,
+            Statuses = query.Status is { } status ? [status] : null,
+            UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? today : null,
+            HistoryBeforeUtc = query.When == AppointmentPeriod.History ? today : null,
+            Search = query.Search,
         };
-        var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, page, pageSize, newestFirst: !upcoming, ct);
+        var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, query.Page, query.PageSize,
+            newestFirst: query.When != AppointmentPeriod.Upcoming, ct);
         return new PagedResult<VetAppointmentDto>(paged.Items.Select(a => a.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 

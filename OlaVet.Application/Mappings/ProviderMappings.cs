@@ -17,7 +17,7 @@ public static class ProviderMappings
 
     // ------------------------------------------------------------------ vets
 
-    public static VetDto ToDto(this Vet vet, RatingSummary? rating, bool takesBookings) => new()
+    public static VetDto ToDto(this Vet vet, RatingSummary? rating, bool takesBookings, DateTime? nextAvailable = null) => new()
     {
         VetId = vet.VetId,
         VetName = vet.VetName,
@@ -32,17 +32,19 @@ public static class ProviderMappings
         TakesBookings = takesBookings,
         AverageRating = rating?.AverageRating ?? 0,
         ReviewCount = rating?.ReviewCount ?? 0,
+        NextAvailableAt = nextAvailable,
     };
 
-    public static VetDetailsDto ToDetailsDto(this Vet vet, RatingSummary? rating, bool takesBookings)
+    /// <summary><paramref name="dto"/> with what only the vet's own page shows.</summary>
+    public static VetDetailsDto ToDetailsDto(this Vet vet, VetDto dto)
     {
-        var dto = vet.ToDto(rating, takesBookings);
         return new VetDetailsDto
         {
             VetId = dto.VetId, VetName = dto.VetName, Specialization = dto.Specialization,
             ClinicLocation = dto.ClinicLocation, Fee = dto.Fee, ContactNumber = dto.ContactNumber, Email = dto.Email,
             YearsOfExperience = dto.YearsOfExperience, LicenseNumber = dto.LicenseNumber, IsActive = dto.IsActive,
             TakesBookings = dto.TakesBookings, AverageRating = dto.AverageRating, ReviewCount = dto.ReviewCount,
+            NextAvailableAt = dto.NextAvailableAt,
             Qualifications = vet.EducationQualifications
                 .OrderByDescending(q => q.YearOfDegree)
                 .Select(q => new QualificationDto { QualificationName = q.QualificationName, Institute = q.Institute, YearOfDegree = q.YearOfDegree })

@@ -17,6 +17,25 @@ public static class ClinicTime
     public static (DateTime FromUtc, DateTime ToUtc) DayRangeUtc(DateOnly localDate, TimeZoneInfo zone, int days = 1) =>
         (ToUtc(localDate.ToDateTime(TimeOnly.MinValue), zone), ToUtc(localDate.AddDays(days).ToDateTime(TimeOnly.MinValue), zone));
 
+    /// <summary>When the clinic's current day began, in UTC.</summary>
+    public static DateTime StartOfTodayUtc(TimeProvider clock, TimeZoneInfo zone) =>
+        DayRangeUtc(LocalDate(clock.GetUtcNow(), zone), zone).FromUtc;
+
+    /// <summary>
+    /// The start of the first slot that is still to come and not booked, looking <paramref name="days"/> local days
+    /// ahead (today included); null when there is none.
+    /// </summary>
+    public static DateTime? FirstFreeSlot(IReadOnlyCollection<VetAvailability> availability, IReadOnlySet<DateTime> bookedUtc,
+        DateTimeOffset now, TimeZoneInfo zone, int days)
+    {
+        var today = LocalDate(now, zone);
+        return Enumerable.Range(0, days)
+            .SelectMany(d => VetSlots(availability, today.AddDays(d), zone))
+            .Where(s => s.StartUtc > now.UtcDateTime && !bookedUtc.Contains(s.StartUtc))
+            .Select(s => (DateTime?)s.StartUtc)
+            .FirstOrDefault();
+    }
+
     /// <summary>
     /// The slots a vet offers on a local date: each available window for that weekday, cut into
     /// <see cref="VetAvailability.SlotDurationMinutes"/> pieces that end inside the window.

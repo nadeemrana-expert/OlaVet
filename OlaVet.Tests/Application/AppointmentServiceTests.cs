@@ -64,7 +64,7 @@ public sealed class AppointmentServiceTests : IDisposable
     private LabAppointmentService Labs(ICurrentUser user, DateTimeOffset? now = null)
     {
         var clock = new FixedClock(now ?? Now);
-        return new(new UnitOfWork(_db), user, clock, TestFiles.Intake(user, clock), NullLogger<LabAppointmentService>.Instance);
+        return new(new UnitOfWork(_db), user, Karachi, clock, TestFiles.Intake(user, clock), NullLogger<LabAppointmentService>.Instance);
     }
 
     /// <summary>A local Karachi wall-clock time as the instant a browser would send.</summary>
@@ -174,14 +174,14 @@ public sealed class AppointmentServiceTests : IDisposable
         var annWithAli = Booked(_rex, _ali, Local(NextMonday, 9));
         var bobWithSara = Booked(_tom, _sara, Local(NextMonday, 10));
 
-        (await Vets(FakeCurrentUser.Admin()).GetPagedAsync(1, 10)).Data!.TotalCount.Should().Be(2);
-        (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(1, 10)).Data!.Items
+        (await Vets(FakeCurrentUser.Admin()).GetPagedAsync(new())).Data!.TotalCount.Should().Be(2);
+        (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(new())).Data!.Items
             .Should().ContainSingle(a => a.VetAppointmentId == annWithAli.VetAppointmentId);
-        (await Vets(FakeCurrentUser.Vet(_sara.VetId)).GetPagedAsync(1, 10)).Data!.Items
+        (await Vets(FakeCurrentUser.Vet(_sara.VetId)).GetPagedAsync(new())).Data!.Items
             .Should().ContainSingle(a => a.VetAppointmentId == bobWithSara.VetAppointmentId);
 
-        (await Vets(FakeCurrentUser.LabTechnician(_lab.LabId)).GetPagedAsync(1, 10)).ErrorType.Should().Be(ErrorType.Forbidden);
-        (await Vets(FakeCurrentUser.Unlinked(RoleNames.PetOwner)).GetPagedAsync(1, 10)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Vets(FakeCurrentUser.LabTechnician(_lab.LabId)).GetPagedAsync(new())).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Vets(FakeCurrentUser.Unlinked(RoleNames.PetOwner)).GetPagedAsync(new())).ErrorType.Should().Be(ErrorType.Forbidden);
 
         (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetByIdAsync(bobWithSara.VetAppointmentId))
             .ErrorType.Should().Be(ErrorType.NotFound, "someone else's appointment looks missing");
@@ -215,6 +215,51 @@ public sealed class AppointmentServiceTests : IDisposable
         var upcoming = (await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetUpcomingAsync(days: 8)).Data!;
 
         upcoming.Select(a => a.Status).Should().Equal("Pending", "Confirmed");
+    }
+
+    [Fact]
+    public async Task EveryVisit_IsEitherUpcomingOrHistory()
+    {
+        // "Now" is 10:00 on Monday; the clinic's day began at 19:00 UTC on Sunday.
+        var earlierToday = Booked(_rex, _ali, Local(Monday, 9), AppointmentStatus.Confirmed);
+        var nextWeek = Booked(_rex, _ali, Local(NextMonday, 9));
+        var justAfterMidnight = Booked(_tom, _ali, Local(Monday, 0, 15));
+        var doneToday = Booked(_tom, _ali, Local(Monday, 9, 30), AppointmentStatus.Completed);
+        var calledOff = Booked(_tom, _ali, Local(NextMonday, 10), AppointmentStatus.Cancelled);
+        var neverClosed = Booked(_tom, _ali, Local(Monday.AddDays(-1), 23, 45), AppointmentStatus.Confirmed);
+
+        async Task<IEnumerable<int>> List(AppointmentPeriod when) =>
+            (await Vets(FakeCurrentUser.Admin()).GetPagedAsync(new() { When = when })).Data!.Items.Select(a => a.VetAppointmentId);
+
+        (await List(AppointmentPeriod.Upcoming)).Should().Equal(
+            [justAfterMidnight.VetAppointmentId, earlierToday.VetAppointmentId, nextWeek.VetAppointmentId],
+            "today's visits stay until someone closes them, soonest first");
+        (await List(AppointmentPeriod.History)).Should().Equal(
+            calledOff.VetAppointmentId, doneToday.VetAppointmentId, neverClosed.VetAppointmentId);
+    }
+
+    [Fact]
+    public async Task VetAppointmentLists_CanBeNarrowed_ButNotWidened()
+    {
+        var pending = Booked(_rex, _ali, Local(NextMonday, 9));
+        var confirmed = Booked(_tom, _ali, Local(NextMonday, 10), AppointmentStatus.Confirmed);
+        var withSara = Booked(_tom, _sara, Local(NextMonday, 10));
+
+        async Task<IEnumerable<int>> List(ICurrentUser user, VetAppointmentListQuery query) =>
+            (await Vets(user).GetPagedAsync(query)).Data!.Items.Select(a => a.VetAppointmentId).Order();
+
+        var admin = FakeCurrentUser.Admin();
+        (await List(admin, new() { Status = AppointmentStatus.Confirmed })).Should().Equal(confirmed.VetAppointmentId);
+        (await List(admin, new() { PetId = _tom.PetId })).Should().Equal(confirmed.VetAppointmentId, withSara.VetAppointmentId);
+        (await List(admin, new() { VetId = _sara.VetId })).Should().Equal(withSara.VetAppointmentId);
+        (await List(admin, new() { Search = " REX " })).Should().Equal([pending.VetAppointmentId], "by pet");
+        (await List(admin, new() { Search = "bob" })).Should().Equal([confirmed.VetAppointmentId, withSara.VetAppointmentId], "by owner");
+        (await List(admin, new() { Search = "sara" })).Should().Equal([withSara.VetAppointmentId], "by vet");
+
+        var ann = FakeCurrentUser.Owner(_ann.PetOwnerId);
+        (await List(ann, new() { PetId = _tom.PetId })).Should().BeEmpty("Tom is Bob's");
+        (await List(ann, new() { Search = "bob" })).Should().BeEmpty();
+        (await Vets(FakeCurrentUser.Vet(_ali.VetId)).GetPagedAsync(new() { VetId = _sara.VetId })).ErrorType.Should().Be(ErrorType.Forbidden);
     }
 
     [Fact]
@@ -281,7 +326,7 @@ public sealed class AppointmentServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         async Task<IEnumerable<int>> Visible(ICurrentUser user) =>
-            (await Labs(user).GetPagedAsync(1, 10)).Data!.Items.Select(a => a.LabAppointmentId);
+            (await Labs(user).GetPagedAsync(new())).Data!.Items.Select(a => a.LabAppointmentId);
 
         (await Visible(FakeCurrentUser.Admin())).Should().HaveCount(2);
         (await Visible(FakeCurrentUser.LabTechnician(_otherLab.LabId))).Should().Equal(tomAtOther.LabAppointmentId);
@@ -290,8 +335,35 @@ public sealed class AppointmentServiceTests : IDisposable
         (await Visible(FakeCurrentUser.Vet(_sara.VetId))).Should().BeEmpty();
 
         (await Labs(FakeCurrentUser.Vet(_sara.VetId)).GetByIdAsync(rexAtLab.LabAppointmentId)).ErrorType.Should().Be(ErrorType.NotFound);
-        (await Labs(FakeCurrentUser.LabTechnician(null)).GetPagedAsync(1, 10)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await Labs(FakeCurrentUser.LabTechnician(null)).GetPagedAsync(new())).ErrorType.Should().Be(ErrorType.Forbidden);
         (await Labs(FakeCurrentUser.StoreManager(1)).GetUpcomingAsync(7)).ErrorType.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public async Task LabAppointmentLists_SayWhichTests_AndTakeTheSameFilters()
+    {
+        LabAppointment AtLab(Pet pet, Lab lab, DateTimeOffset at, AppointmentStatus status, params LabTest[] tests) => new()
+        {
+            Pet = pet, PetOwner = pet.PetOwner, Lab = lab, AppointmentDateTime = at.UtcDateTime, Status = status,
+            LabAppointmentTests = tests.Select(t => new LabAppointmentTest { LabTest = t, Fee = t.TestFee }).ToList(),
+        };
+        var rex = AtLab(_rex, _lab, Local(NextMonday, 9), AppointmentStatus.Pending, _cbc, _thyroid);
+        var tom = AtLab(_tom, _otherLab, Local(Monday.AddDays(-7), 9), AppointmentStatus.Completed, _cbc);
+        _db.LabAppointments.AddRange(rex, tom);
+        await _db.SaveChangesAsync();
+
+        async Task<IReadOnlyList<LabAppointmentSummaryDto>> List(AppointmentListQuery query) =>
+            (await Labs(FakeCurrentUser.Admin()).GetPagedAsync(query)).Data!.Items.ToList();
+
+        var upcoming = (await List(new() { When = AppointmentPeriod.Upcoming })).Should().ContainSingle().Subject;
+        upcoming.LabAppointmentId.Should().Be(rex.LabAppointmentId);
+        upcoming.Tests.Select(t => t.TestName).Should().Equal("CBC", "Thyroid");
+        upcoming.TotalFee.Should().Be(1333.33m);
+
+        (await List(new() { When = AppointmentPeriod.History })).Should().ContainSingle(a => a.LabAppointmentId == tom.LabAppointmentId);
+        (await List(new() { Status = AppointmentStatus.Completed })).Should().ContainSingle(a => a.PetName == "Tom");
+        (await List(new() { PetId = _rex.PetId })).Should().ContainSingle(a => a.PetName == "Rex");
+        (await List(new() { Search = "other" })).Should().ContainSingle(a => a.LabName == "Other Lab");
     }
 
     // ------------------------------------------------------------------ payment and workflow

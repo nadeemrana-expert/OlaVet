@@ -8,6 +8,17 @@ using OlaVet.Domain.Enums;
 using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Interfaces;
 
+/// <summary>Which orders to list. Unset (null) properties don't filter.</summary>
+public sealed record MedicineOrderFilter
+{
+    public int? PetOwnerId { get; init; }
+    public int? StoreId { get; init; }
+    public IReadOnlyCollection<OrderStatus>? Statuses { get; init; }
+
+    /// <summary>An order number, or part of the owner's, the store's or a medicine's name, in any case.</summary>
+    public string? Search { get; init; }
+}
+
 public interface IMedicineOrderRepository : IRepository<MedicineOrder>
 {
     /// <summary>
@@ -15,12 +26,9 @@ public interface IMedicineOrderRepository : IRepository<MedicineOrder>
     /// </summary>
     Task<MedicineOrder?> GetWithDetailsAsync(int orderId);
 
-    /// <summary>
-    /// A page of orders, newest first, with store and owner, optionally limited to one owner, one store and/or
-    /// some statuses.
-    /// </summary>
-    Task<PagedResult<MedicineOrder>> GetPagedAsync(int page, int pageSize, int? petOwnerId, int? storeId,
-        IReadOnlyCollection<OrderStatus>? statuses, CancellationToken cancellationToken = default);
+    /// <summary>A page of orders matching the filter, with store, owner and items.</summary>
+    Task<PagedResult<MedicineOrder>> GetPagedAsync(MedicineOrderFilter filter, int page, int pageSize, bool newestFirst,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get orders by owner

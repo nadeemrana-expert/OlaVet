@@ -18,11 +18,11 @@ public interface ILabAppointmentRepository : IRepository<LabAppointment>
     /// </summary>
     Task<LabAppointment?> GetWithDetailsAsync(int appointmentId);
 
-    /// <summary>A page of appointments matching the filter, with pet, owner and lab.</summary>
+    /// <summary>A page of appointments matching the filter, with pet, owner, lab and tests.</summary>
     Task<PagedResult<LabAppointment>> GetPagedAsync(LabAppointmentFilter filter, int page, int pageSize, bool newestFirst,
         CancellationToken cancellationToken = default);
 
-    /// <summary>All appointments matching the filter (soonest first), with pet, owner and lab.</summary>
+    /// <summary>All appointments matching the filter (soonest first), with pet, owner, lab and tests.</summary>
     Task<IReadOnlyList<LabAppointment>> ListAsync(LabAppointmentFilter filter, CancellationToken cancellationToken = default);
     
     /// <summary>

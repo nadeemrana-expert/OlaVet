@@ -7,6 +7,7 @@
 using Microsoft.EntityFrameworkCore;
 using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 
@@ -25,6 +26,69 @@ public class VetRepository : Repository<Vet>, IVetRepository
             .Include(v => v.Services)
             .Include(v => v.Availabilities)
             .FirstOrDefaultAsync(v => v.VetId == vetId);
+    }
+
+    public async Task<PagedResult<Vet>> GetPagedAsync(VetFilter filter, int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = Listed(filter.BookableOnly).AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var term = filter.Search.Trim().ToLower();
+            query = query.Where(v => v.VetName.ToLower().Contains(term) ||
+                (v.Specialization != null && v.Specialization.ToLower().Contains(term)) ||
+                (v.ClinicLocation != null && v.ClinicLocation.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Specialization))
+        {
+            var wanted = filter.Specialization.Trim().ToLower();
+            query = query.Where(v => v.Specialization != null && v.Specialization.ToLower() == wanted);
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var ordered = filter.Sort switch
+        {
+            VetSort.Rating => query
+                .OrderByDescending(v => v.VetReviews.Average(r => (double?)r.Rating) ?? 0)
+                .ThenByDescending(v => v.VetReviews.Count)
+                .ThenBy(v => v.VetName),
+            VetSort.Fee => query.OrderBy(v => v.Fee).ThenBy(v => v.VetName),
+            VetSort.Experience => query.OrderByDescending(v => v.YearsOfExperience ?? 0).ThenBy(v => v.VetName),
+            _ => query.OrderBy(v => v.VetName),
+        };
+        var items = await ordered
+            .ThenBy(v => v.VetId) // breaks ties, so no vet is on two pages and none is on no page
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<Vet>(items, total, page, pageSize);
+    }
+
+    public async Task<IReadOnlyList<string>> GetSpecializationsAsync(bool bookableOnly, CancellationToken cancellationToken = default) =>
+        await Listed(bookableOnly)
+            .Where(v => v.Specialization != null && v.Specialization != "")
+            .Select(v => v.Specialization!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<int, VetDiary>> GetDiariesAsync(IReadOnlyCollection<int> vetIds, DateTime fromUtc,
+        DateTime toUtc, CancellationToken cancellationToken = default)
+    {
+        var windows = (await _context.VetAvailabilities.AsNoTracking()
+            .Where(a => vetIds.Contains(a.VetId))
+            .ToListAsync(cancellationToken)).ToLookup(a => a.VetId);
+        var booked = (await _context.VetAppointments
+            .Where(a => vetIds.Contains(a.VetId) && a.AppointmentDateTime >= fromUtc && a.AppointmentDateTime < toUtc &&
+                        (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
+            .Select(a => new { a.VetId, a.AppointmentDateTime })
+            .ToListAsync(cancellationToken)).ToLookup(a => a.VetId, a => a.AppointmentDateTime);
+
+        return vetIds.Distinct().ToDictionary(id => id, id => new VetDiary(windows[id].ToList(), booked[id].ToHashSet()));
     }
 
     public async Task<IEnumerable<Vet>> SearchAsync(string searchTerm, bool bookableOnly)
