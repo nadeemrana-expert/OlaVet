@@ -57,6 +57,10 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
         font-size: 0.95rem;
         background: transparent;
       }
+      /* The browser's own clear button would sit next to ours. */
+      input::-webkit-search-cancel-button {
+        display: none;
+      }
       .clear-btn {
         background: none;
         border: none;

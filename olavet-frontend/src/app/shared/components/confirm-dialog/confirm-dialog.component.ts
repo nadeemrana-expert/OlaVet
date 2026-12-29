@@ -52,14 +52,15 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
         background: #fff;
         border-radius: 12px;
         padding: 1.75rem;
-        max-width: 400px;
+        max-width: 440px;
         width: 90%;
         box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
         h3 {
           margin: 0 0 0.5rem;
         }
         p {
-          color: #666;
+          color: #444;
+          white-space: pre-line; /* a message may have paragraphs */
           margin: 0 0 1.5rem;
           font-size: 0.9rem;
         }

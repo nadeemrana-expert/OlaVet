@@ -17,7 +17,7 @@
     </div>
     <div class="header-actions">
       @if (!vet.takesBookings) {
-        <span class="badge badge-default">No longer taking bookings</span>
+        <span class="badge badge-default">Not taking bookings</span>
       } @else if (canBook()) {
         <a
           routerLink="/appointments/new"

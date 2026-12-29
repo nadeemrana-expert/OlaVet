@@ -63,6 +63,7 @@ export class AppointmentListComponent {
   protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
   protected readonly isVet = computed(() => this.auth.hasRole(RoleNames.Vet));
   protected readonly subtitle = computed(() => {
+    if (this.vetId()) return "One vet's upcoming visits";
     if (this.isOwner()) return "Your pets' vet visits and lab tests";
     if (this.isVet()) return "Your visits, and your patients' lab tests";
     return this.auth.hasRole(RoleNames.LabTechnician)

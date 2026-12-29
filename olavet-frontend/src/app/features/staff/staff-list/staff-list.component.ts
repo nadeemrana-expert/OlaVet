@@ -151,16 +151,15 @@ export class StaffListComponent implements OnInit {
   protected readonly deactivateMessage = computed(() => {
     const a = this.pending();
     if (!a) return '';
-    const parts = [
-      `${a.firstName} ${a.lastName} will be signed out and can't sign in until you reactivate the account. Nothing they did is removed.`,
-    ];
-    if (a.role === 'Vet') parts.push('Owners can no longer book them.');
-    if (a.upcomingVisits) {
-      parts.push(
-        `They still have ${this.visits(a.upcomingVisits)} booked and paid for: cancel those to refund the owners. This list will link to them.`,
-      );
-    }
-    return parts.join(' ');
+    const name = `${a.firstName} ${a.lastName}`;
+    // The part that needs acting on comes first.
+    const paid = a.upcomingVisits
+      ? [
+          `${this.visits(a.upcomingVisits)} with ${name} ${a.upcomingVisits === 1 ? 'is' : 'are'} booked and paid for, and will NOT be cancelled or refunded by this. Afterwards, open them from this list to cancel and refund each one.`,
+        ]
+      : [];
+    const signIn = `${name} will be signed out and can't sign in until you reactivate the account.${a.role === 'Vet' ? ' Owners can no longer book them.' : ''} Nothing they did is removed.`;
+    return [...paid, signIn].join('\n\n');
   });
 
   protected visits(count: number): string {
