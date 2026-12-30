@@ -1,77 +1,107 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router, provideRouter } from '@angular/router';
+import { MedicalRecord, Pet } from '../../core/models';
+import { TestPage, pageOf } from '../../../testing';
 import { MedicalRecordsComponent } from './medical-records.component';
 
-const pets = (...names: string[]) => ({
-  items: names.map((name, i) => ({ petId: i + 1, petOwnerId: 1, name, species: 'Dog' })),
-  totalCount: names.length,
-  page: 1,
-  pageSize: 20,
-  totalPages: 1,
-});
+const pet = (petId: number, name: string) =>
+  ({ petId, name, species: 'Dog', breed: 'Beagle', ownerName: 'Ann Owner' }) as Pet;
+const record = {
+  recordId: 5,
+  petId: 1,
+  recordType: 'Report',
+  recordDate: '2026-10-28T12:20:00Z',
+  diagnosis: 'Healthy.',
+  vetId: 3,
+  vetName: 'Dr. Sana Malik',
+} as MedicalRecord;
 
 describe('MedicalRecordsComponent', () => {
-  let http: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [MedicalRecordsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+  const open = (role: string, at = '/medical-records') =>
+    TestPage.open(MedicalRecordsComponent, {
+      role,
+      at,
+      session: { permissions: ['records.create'], vetId: role === 'Vet' ? 3 : undefined },
     });
-    http = TestBed.inject(HttpTestingController);
-  });
 
-  afterEach(() => http.verify());
-
-  it('lists the pets to choose from and puts the choice in the URL', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(MedicalRecordsComponent);
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/pets').flush(pets('Rex', 'Misty'));
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Choose a pet');
-
-    const misty = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Misty'),
+  it("starts with an owner's first pet, and puts another one in the address", async () => {
+    const page = await open('PetOwner');
+    await page.answer('/pets', pageOf([pet(1, 'Bruno'), pet(2, 'Mano')]));
+    await page.answer('/medical-records/pet/1', [record]);
+    expect(page.all('.tabs a')).toEqual(['Bruno', 'Mano']);
+    expect(page.all('.tabs [aria-current=page]')).toEqual(['Bruno']);
+    expect(page.all('h2')).toEqual(["Bruno's records"]);
+    expect(page.all('app-record-rows .row-title')).toEqual(['Healthy.']);
+    expect(page.screen.querySelector('.btn-primary')!.getAttribute('href')).toBe(
+      '/pets/1?record=new',
     );
-    misty!.click();
 
-    expect(navigate).toHaveBeenCalledWith(['/medical-records'], {
-      queryParams: { petId: 2 },
-      replaceUrl: false,
-    });
+    await page.press('Mano');
+    expect(page.url).toBe('/medical-records?petId=2');
+    await page.answer('/medical-records/pet/2', []);
+    expect(page.text).toContain('No records yet.');
+    page.http.verify(); // the pets are not asked for again
   });
 
-  it('shows the history of the pet in the URL', async () => {
-    const fixture = TestBed.createComponent(MedicalRecordsComponent);
-    fixture.componentRef.setInput('petId', '1');
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/pets').flush(pets('Rex', 'Misty'));
-    http
-      .expectOne('/api/medical-records/pet/1')
-      .flush([
-        { recordId: 5, petName: 'Rex', recordType: 'Report', diagnosis: 'Healthy', recordDate: '' },
-      ]);
-    await fixture.whenStable();
-
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Healthy');
+  it('needs no tabs for one pet, and names it instead', async () => {
+    const page = await open('PetOwner');
+    await page.answer('/pets', pageOf([pet(1, 'Bruno')]));
+    await page.answer('/medical-records/pet/1', [record]);
+    expect(page.all('.tabs')).toEqual([]);
+    expect(page.all('.whose')).toEqual(['Bruno Beagle Add a record']);
   });
 
-  it('explains a pet whose records the user may not see', async () => {
-    const fixture = TestBed.createComponent(MedicalRecordsComponent);
-    fixture.componentRef.setInput('petId', '9');
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/pets').flush(pets('Rex', 'Misty'));
-    http
-      .expectOne('/api/medical-records/pet/9')
-      .flush(null, { status: 404, statusText: 'Not Found' });
-    await fixture.whenStable();
-
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      "This pet isn't one whose records you can see",
+  it('invites an owner without pets to add one', async () => {
+    const page = await open('PetOwner');
+    await page.answer('/pets', pageOf([]));
+    expect(page.text).toBe(
+      'Medical records No pets yet Add your first one, and its medical records are kept here. Add a pet',
     );
+  });
+
+  it('lets a vet choose one of the latest patients, or look for another', async () => {
+    const page = await open('Vet');
+    await page.answer('/appointments/vet/schedule', [
+      {
+        vetAppointmentId: 7,
+        petId: 1,
+        petName: 'Bruno',
+        appointmentDateTime: new Date().toISOString(),
+        status: 'Confirmed',
+      },
+    ]);
+    await page.answer('/appointments/vet', pageOf([]));
+    expect(page.all('label')).toEqual(['Whose records?']);
+
+    await page.press('Bruno');
+    expect(page.url).toBe('/medical-records?petId=1');
+    await page.answer('/pets/1', pet(1, 'Bruno'));
+    await page.answer('/medical-records/pet/1', [record]);
+    expect(page.all('label')).toEqual(['Another patient']);
+    expect(page.all('.whose')).toEqual(['Bruno Dog, Beagle Ann Owner Add a record']);
+    expect(page.all('app-recent-patients')).toEqual([]);
+  });
+
+  it('gives an admin the search, and the field is free again after a choice', async () => {
+    const page = await open('Admin');
+    page.http.verify(); // nothing is asked for before someone comes to the field
+    const field = page.screen.querySelector<HTMLInputElement>('#patient')!;
+    field.dispatchEvent(new Event('focus'));
+    await page.settle();
+    await page.answer('/pets', pageOf([pet(1, 'Bruno'), pet(2, 'Mano')]));
+    page.screen.querySelectorAll<HTMLElement>('[role=option]')[1].click();
+    await page.settle();
+    expect(page.url).toBe('/medical-records?petId=2');
+    await page.answer('/pets/2', pet(2, 'Mano'));
+    await page.answer('/medical-records/pet/2', [record]);
+    expect(page.text).toContain('Healthy.');
+    expect(field.value).toBe('');
+    expect(page.all('label')).toEqual(['Another pet']);
+  });
+
+  it("says so when the pet isn't one whose records the reader may see", async () => {
+    const page = await open('Vet', '/medical-records?petId=9');
+    await page.fail('/pets/9', 404);
+    await page.fail('/medical-records/pet/9', 404);
+    expect(page.text).toContain('These records could not be found');
+    expect(page.text).not.toContain('Add a record');
   });
 });

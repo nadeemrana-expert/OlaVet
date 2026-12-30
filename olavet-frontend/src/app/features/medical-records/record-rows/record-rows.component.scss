@@ -1,0 +1,100 @@
+// The layout follows the room the list has, not the screen, on the same columns as the visits of one pet
+// (appointment-rows), which stand under it on the pet's page.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+li:not(.open) {
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'date text   edit'
+    'date source source';
+  align-items: start;
+  gap: 0.25rem 1rem;
+}
+li.open {
+  display: block;
+}
+.date {
+  grid-area: date;
+  font-weight: 500;
+  line-height: 1.42rem; // as the diagnosis beside it
+  font-variant-numeric: tabular-nums;
+}
+.text {
+  grid-area: text;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+.treatment {
+  white-space: pre-line;
+}
+.source {
+  grid-area: source;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+
+  p span + span::before {
+    content: ', ';
+  }
+  p::first-letter,
+  p span::first-letter {
+    text-transform: uppercase;
+  }
+}
+.link-button {
+  align-items: baseline;
+  min-height: 34px;
+  padding-block: 0.3rem;
+  overflow-wrap: anywhere;
+
+  app-icon {
+    align-self: flex-start;
+    margin-top: 0.2rem;
+  }
+}
+.edit {
+  grid-area: edit;
+  margin-top: -0.3rem; // on the line of the diagnosis
+}
+
+// ── Plenty of room: who wrote it in a column of its own ──
+@container (min-width: 861px) {
+  li:not(.open) {
+    grid-template-columns: 6rem minmax(0, 5fr) minmax(0, 4fr) 10rem;
+    grid-template-areas: 'date text source edit';
+  }
+  .source p span {
+    display: block;
+
+    & + span::before {
+      content: none;
+    }
+  }
+  .edit {
+    justify-self: end;
+  }
+}
+
+// ── A phone: the date above the text, which needs the width ──
+@container (max-width: 520px) {
+  li:not(.open) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date   edit'
+      'text   text'
+      'source source';
+  }
+  .date {
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+  }
+  .link-button {
+    min-height: 40px;
+    padding-block: 0.6rem;
+  }
+  .edit {
+    margin-block: -0.6rem;
+  }
+}
