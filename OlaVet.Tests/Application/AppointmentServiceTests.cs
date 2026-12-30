@@ -236,6 +236,9 @@ public sealed class AppointmentServiceTests : IDisposable
             "today's visits stay until someone closes them, soonest first");
         (await List(AppointmentPeriod.History)).Should().Equal(
             calledOff.VetAppointmentId, doneToday.VetAppointmentId, neverClosed.VetAppointmentId);
+        (await List(AppointmentPeriod.FromToday)).Should().Equal(
+            [justAfterMidnight.VetAppointmentId, earlierToday.VetAppointmentId, doneToday.VetAppointmentId, nextWeek.VetAppointmentId],
+            "an agenda has the whole day in it, without what was called off");
     }
 
     [Fact]
@@ -363,7 +366,8 @@ public sealed class AppointmentServiceTests : IDisposable
         };
         var rex = AtLab(_rex, _lab, Local(NextMonday, 9), AppointmentStatus.Pending, _cbc, _thyroid);
         var tom = AtLab(_tom, _otherLab, Local(Monday.AddDays(-7), 9), AppointmentStatus.Completed, _cbc);
-        _db.LabAppointments.AddRange(rex, tom);
+        var today = AtLab(_tom, _lab, Local(Monday, 8), AppointmentStatus.Completed, _cbc);
+        _db.LabAppointments.AddRange(rex, tom, today);
         await _db.SaveChangesAsync();
 
         async Task<IReadOnlyList<LabAppointmentSummaryDto>> List(AppointmentListQuery query) =>
@@ -374,8 +378,11 @@ public sealed class AppointmentServiceTests : IDisposable
         upcoming.Tests.Select(t => t.TestName).Should().Equal("CBC", "Thyroid");
         upcoming.TotalFee.Should().Be(1333.33m);
 
-        (await List(new() { When = AppointmentPeriod.History })).Should().ContainSingle(a => a.LabAppointmentId == tom.LabAppointmentId);
-        (await List(new() { Status = AppointmentStatus.Completed })).Should().ContainSingle(a => a.PetName == "Tom");
+        (await List(new() { When = AppointmentPeriod.FromToday })).Select(a => a.LabAppointmentId)
+            .Should().Equal(today.LabAppointmentId, rex.LabAppointmentId);
+        (await List(new() { When = AppointmentPeriod.History })).Select(a => a.LabAppointmentId)
+            .Should().Equal(today.LabAppointmentId, tom.LabAppointmentId);
+        (await List(new() { Status = AppointmentStatus.Pending })).Should().ContainSingle(a => a.PetName == "Rex");
         (await List(new() { PetId = _rex.PetId })).Should().ContainSingle(a => a.PetName == "Rex");
         (await List(new() { Search = "other" })).Should().ContainSingle(a => a.LabName == "Other Lab");
     }

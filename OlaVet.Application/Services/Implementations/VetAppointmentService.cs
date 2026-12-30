@@ -36,17 +36,19 @@ public class VetAppointmentService(
         }
 
         var upcomingFrom = ClinicTime.UpcomingFromUtc(forOwner: scope.PetOwnerId is not null, clock, Zone);
+        var agenda = query.When == AppointmentPeriod.FromToday;
         var filter = scope with
         {
             VetId = scope.VetId ?? query.VetId,
             PetId = query.PetId,
-            Statuses = query.Status is { } status ? [status] : null,
+            Statuses = query.Status is { } status ? [status] : agenda ? AppointmentWorkflow.TakesPlace : null,
+            FromUtc = agenda ? ClinicTime.StartOfTodayUtc(clock, Zone) : null,
             UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? upcomingFrom : null,
             HistoryBeforeUtc = query.When == AppointmentPeriod.History ? upcomingFrom : null,
             Search = query.Search,
         };
         var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, query.Page, query.PageSize,
-            newestFirst: query.When != AppointmentPeriod.Upcoming, ct);
+            newestFirst: query.When is null or AppointmentPeriod.History, ct);
         return new PagedResult<VetAppointmentDto>(paged.Items.Select(a => a.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 

@@ -32,16 +32,18 @@ public class LabAppointmentService(
         }
 
         var upcomingFrom = ClinicTime.UpcomingFromUtc(forOwner: scope.PetOwnerId is not null, clock, clinic.Value.TimeZoneInfo);
+        var agenda = query.When == AppointmentPeriod.FromToday;
         var filter = scope with
         {
             PetId = query.PetId,
-            Statuses = query.Status is { } status ? [status] : null,
+            Statuses = query.Status is { } status ? [status] : agenda ? AppointmentWorkflow.TakesPlace : null,
+            FromUtc = agenda ? ClinicTime.StartOfTodayUtc(clock, clinic.Value.TimeZoneInfo) : null,
             UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? upcomingFrom : null,
             HistoryBeforeUtc = query.When == AppointmentPeriod.History ? upcomingFrom : null,
             Search = query.Search,
         };
         var paged = await unitOfWork.LabAppointments.GetPagedAsync(filter, query.Page, query.PageSize,
-            newestFirst: query.When != AppointmentPeriod.Upcoming, ct);
+            newestFirst: query.When is null or AppointmentPeriod.History, ct);
         return new PagedResult<LabAppointmentSummaryDto>(
             paged.Items.Select(a => a.ToSummaryDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }

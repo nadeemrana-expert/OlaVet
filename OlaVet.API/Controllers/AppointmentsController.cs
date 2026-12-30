@@ -32,8 +32,8 @@ public class AppointmentsController(
     // =============================================
 
     /// <summary>
-    /// Your appointments (pet owner or vet) or all of them (admin). <c>when</c> picks the upcoming ones, soonest
-    /// first, or the history, newest first; the other filters narrow the list further.
+    /// Your appointments (pet owner or vet) or all of them (admin). <c>when</c> picks the upcoming ones or an agenda
+    /// from today on, soonest first, or the history, newest first; the other filters narrow the list further.
     /// </summary>
     [HttpGet("vet")]
     [HasPermission(Permissions.AppointmentsRead)]

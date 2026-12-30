@@ -54,4 +54,8 @@ internal static class AppointmentWorkflow
 
     /// <summary>Whether moving to this status gives the payment back.</summary>
     public static bool Refunds(AppointmentStatus to) => to is AppointmentStatus.Rejected or AppointmentStatus.Cancelled;
+
+    /// <summary>The statuses of an appointment that wasn't called off, whether or not it has taken place yet.</summary>
+    public static readonly AppointmentStatus[] TakesPlace =
+        [AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.NoShow];
 }

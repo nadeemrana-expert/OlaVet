@@ -5,7 +5,9 @@ using OlaVet.Domain.Enums;
 
 namespace OlaVet.Application.DTOs.Appointment;
 
-/// <summary>The two halves of a list of appointments. Every appointment is in exactly one of them.</summary>
+/// <summary>
+/// Which part of a list of appointments. Every appointment is either <see cref="Upcoming"/> or <see cref="History"/>.
+/// </summary>
 public enum AppointmentPeriod
 {
     /// <summary>
@@ -16,6 +18,12 @@ public enum AppointmentPeriod
 
     /// <summary>The rest: over, called off, or from an earlier day. Newest first.</summary>
     History,
+
+    /// <summary>
+    /// An agenda: all of today, with the visits that are done, and everything ahead. What was called off is left out.
+    /// Soonest first.
+    /// </summary>
+    FromToday,
 }
 
 /// <summary>GET /appointments/lab. Everything is optional; without <see cref="When"/> it's all of them, newest first.</summary>

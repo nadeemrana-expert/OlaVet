@@ -37,6 +37,7 @@ public sealed class ReadEndpointTests(SeededPostgresDatabase database) : IAsyncL
         [
             ("api/appointments/vet", "/api/appointments/vet?when=upcoming&status=Pending&search=a"),
             ("api/appointments/vet", "/api/appointments/vet?when=history"),
+            ("api/appointments/vet", "/api/appointments/vet?when=fromToday"),
             ("api/appointments/vet/{id:int}", $"/api/appointments/vet/{i.VetAppointment}"),
             ("api/appointments/vet/owner/{ownerId:int}", $"/api/appointments/vet/owner/{i.Owner}"),
             ("api/appointments/vet/schedule", $"/api/appointments/vet/schedule?vetId={i.Vet}&date={day}"),
@@ -45,6 +46,7 @@ public sealed class ReadEndpointTests(SeededPostgresDatabase database) : IAsyncL
             ("api/appointments/vet/available-slots", $"/api/appointments/vet/available-slots?vetId={i.Vet}&date={day}"),
             ("api/appointments/lab", "/api/appointments/lab?when=upcoming&status=Pending&search=a"),
             ("api/appointments/lab", "/api/appointments/lab?when=history"),
+            ("api/appointments/lab", "/api/appointments/lab?when=fromToday"),
             ("api/appointments/lab/{id:int}", $"/api/appointments/lab/{i.LabAppointment}"),
             ("api/appointments/lab/owner/{ownerId:int}", $"/api/appointments/lab/owner/{i.Owner}"),
             ("api/appointments/lab/upcoming", "/api/appointments/lab/upcoming?days=30"),
