@@ -1,50 +1,119 @@
-.hours-page {
-  max-width: 820px;
+.notice {
+  margin-bottom: 2rem;
 }
-h1 + .hint {
-  max-width: 60ch;
-  margin: 0.35rem 0 1.5rem;
+.week {
+  container-type: inline-size;
 }
-.window {
-  display: grid;
-  grid-template-columns: minmax(130px, 1.4fr) repeat(3, minmax(100px, 1fr)) auto;
-  align-items: end;
-  gap: 0.6rem 0.9rem;
-  padding: 0.9rem 0;
-  border-bottom: 1px solid var(--line);
+.rows > li {
+  grid-template-columns: 6rem 6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem 1.25rem;
 }
-.field {
-  display: grid;
-  gap: 0.3rem;
+.day {
+  font-size: var(--text-l);
+  line-height: 1.35;
 
+  strong {
+    display: block;
+    font-weight: 600;
+  }
   span {
     color: var(--ink-soft);
     font-size: var(--text-m);
   }
 }
-.btn-icon {
-  height: 44px;
+.switch {
+  .link-button {
+    color: var(--ink-soft);
+    text-decoration-color: var(--line-strong);
+  }
 }
-.problem {
-  grid-column: 1 / -1;
-  color: var(--bad);
+.hours .error {
+  margin-top: 0.4rem;
 }
-.empty,
-.limit {
-  color: var(--ink-soft);
+.everywhere {
+  grid-column: 3;
+  justify-self: start;
 }
-.empty {
-  padding: 1rem 0;
-}
-.actions {
+.window {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  gap: 0.5rem;
+
+  & + & {
+    margin-top: 0.5rem;
+  }
+  input {
+    width: 8.25rem;
+
+    &::-webkit-calendar-picker-indicator {
+      opacity: 0.55;
+    }
+  }
 }
-@media (max-width: 640px) {
-  .window {
-    grid-template-columns: 1fr 1fr;
+/* The day and its switch on one line, then its hours, then what can be done with them. */
+@container (max-width: 560px) {
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 0.25rem;
+  }
+  .day {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .switch {
+    display: contents;
+  }
+  .check {
+    align-items: center;
+    min-height: 40px;
+
+    input {
+      margin: 0;
+    }
+  }
+  .hours,
+  .link-button {
+    grid-column: 1 / -1;
+  }
+  .link-button {
+    order: 1;
+    min-height: 40px;
+    margin-bottom: -0.5rem;
+  }
+  .everywhere {
+    order: 2;
+  }
+  .btn-icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+.side {
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .choice {
+    justify-content: center;
+
+    &:not(:has(:checked), :hover) {
+      background: var(--surface);
+    }
+  }
+  .form-group {
+    margin: 1rem 0 0;
+  }
+  .several {
+    margin-bottom: 0.9rem;
+  }
+  .total,
+  .hint {
+    margin-top: 1rem;
+  }
+  .total + .hint {
+    margin-top: 0.4rem;
   }
 }

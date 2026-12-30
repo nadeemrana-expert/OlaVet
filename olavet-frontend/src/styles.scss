@@ -889,6 +889,16 @@ input:is([type='checkbox'], [type='radio']) {
   }
 }
 
+/* Then messages come from above, so that why it didn't save doesn't cover the button to try again. */
+body:has(.save-bar) .toast-container {
+  top: 1.25rem;
+  bottom: auto;
+}
+/* What it says takes two lines on a phone rather than push the buttons down. */
+.save-bar > :first-child {
+  flex: 1 1 8rem;
+}
+
 /* ── Status ── */
 .badge {
   display: inline-block;

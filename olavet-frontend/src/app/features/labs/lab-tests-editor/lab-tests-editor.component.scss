@@ -1,0 +1,132 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  max-width: 54rem;
+  outline: 0;
+}
+.hint {
+  margin-bottom: 1.25rem;
+}
+.table {
+  & + & {
+    margin-top: 2rem;
+  }
+  table {
+    table-layout: fixed;
+  }
+  th:nth-child(2) {
+    width: 18.5rem;
+  }
+  th:nth-child(3) {
+    width: 12rem;
+  }
+  td {
+    padding-block: 0.6rem;
+  }
+}
+.changed td:first-child {
+  box-shadow: inset 3px 0 var(--marigold);
+}
+.error {
+  margin: 0.25rem 0 0 1.8rem;
+}
+.fee {
+  input {
+    width: 7.5rem;
+    margin-right: 0.75rem;
+    text-align: right;
+  }
+  small {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+/* In line with what stands in the fields. */
+.unused {
+  display: inline-block;
+  width: 7.5rem;
+  padding-right: 0.8rem;
+  color: var(--ink-soft);
+  text-align: right;
+}
+.phone {
+  display: none;
+}
+/* What it is and its fee on one line, and under them what that comes to. */
+@container (max-width: 640px) {
+  .table {
+    overflow: visible;
+  }
+  .discounted .check small {
+    display: none;
+  }
+  th:not(:first-child) {
+    display: none;
+  }
+  table,
+  thead,
+  tbody,
+  thead tr,
+  th {
+    display: block;
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+  .changed {
+    box-shadow:
+      -0.6rem 0 var(--surface),
+      calc(-0.6rem - 3px) 0 var(--marigold);
+
+    td:first-child {
+      box-shadow: none;
+    }
+  }
+  .check {
+    min-height: 44px;
+    align-items: center;
+
+    input {
+      margin: 0;
+    }
+  }
+  .fee {
+    display: grid;
+    justify-items: end;
+    align-content: start;
+    align-self: start;
+    grid-row: span 2;
+
+    input,
+    .unused {
+      margin: 0;
+    }
+    .unused {
+      line-height: 44px;
+    }
+  }
+  .table .num {
+    padding-left: 1.8rem;
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+    text-align: left;
+  }
+  .phone {
+    display: inline;
+  }
+  tr:not(.wrong) .num {
+    margin-top: -0.6rem;
+  }
+}

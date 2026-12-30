@@ -1,101 +1,199 @@
-<div class="hours-page">
-  <a [routerLink]="['/vets', vetId()]" class="back-link"
-    ><app-icon name="back" [size]="16" /> Back to the profile</a
+@if (vet.value(); as vet) {
+  <a [routerLink]="['/vets', id]" class="back-link"
+    ><app-icon name="back" [size]="16" /> {{ isAdmin ? vet.vetName : 'Profile and hours' }}</a
   >
-
-  @if (loading()) {
-    <app-loading-spinner message="Loading hours…" />
-  } @else if (notFound()) {
-    <app-empty-state icon="vet" title="This vet could not be found" />
-  } @else if (othersHours()) {
-    <p class="notice">You can only change your own hours.</p>
-  } @else {
-    <h1>Weekly hours</h1>
-    <p class="hint">
-      {{ vetName() }}. Times are the clinic's local time. Each window is split into bookable slots
-      of the given length.
+  <div class="page-header">
+    <div>
+      <h1>Weekly hours</h1>
+      @if (!stored().length) {
+        <p class="subtitle">No hours yet, so nobody can book a visit.</p>
+      }
+    </div>
+  </div>
+  @if (noAccount()) {
+    <p #nextStep class="notice" tabindex="-1">
+      <span>
+        {{ vet.vetName }} can't sign in yet. When the hours are done,
+        <a routerLink="/staff/new">create an account</a> for them.
+      </span>
     </p>
+  }
 
-    <form [formGroup]="form" (ngSubmit)="save()" class="hours-card">
-      <div formArrayName="windows">
-        @for (w of windows.controls; track w; let i = $index) {
-          <div
-            class="window"
-            [formGroupName]="i"
-            [class.invalid]="problems()[i]?.length"
-            role="group"
-            [attr.aria-label]="'Window ' + (i + 1)"
-          >
-            <label class="field">
-              <span>Day</span>
-              <select formControlName="dayOfWeek">
-                @for (d of days; track d) {
-                  <option [value]="d">{{ d }}</option>
+  <div class="with-side">
+    <div class="week">
+      <ul class="rows">
+        @for (day of week(); track day.name) {
+          <li #row>
+            <p class="day">
+              <strong>{{ day.name }}</strong>
+              <span>{{ day.summary }}</span>
+            </p>
+            <div class="switch">
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [formControl]="day.controls.open"
+                  (change)="opened(day.index)"
+                />
+                <span
+                  >Open<span class="sr-only"> on {{ day.name }}</span></span
+                >
+              </label>
+              @if (day.withBreak; as hours) {
+                <button type="button" class="link-button" (click)="addBreak(day.index, hours, row)">
+                  Add a break<span class="sr-only"> on {{ day.name }}</span>
+                </button>
+              }
+            </div>
+            @if (day.open) {
+              <div class="hours">
+                <div
+                  (focusin)="startTyping(day.name, day.complaint)"
+                  (focusout)="stopTyping($event)"
+                >
+                  @for (window of day.controls.windows.controls; track window; let i = $index) {
+                    @let wrong = !!day.complaint && !!day.problems[i];
+                    <div
+                      class="window"
+                      role="group"
+                      [attr.aria-label]="
+                        day.hours.length > 1
+                          ? day.name + ', ' + (i + 1) + ' of ' + day.hours.length
+                          : day.name
+                      "
+                    >
+                      <input
+                        type="time"
+                        step="300"
+                        aria-label="From"
+                        [formControl]="window.controls.startTime"
+                        [class.invalid]="wrong"
+                        [attr.aria-invalid]="wrong"
+                        [attr.aria-describedby]="wrong ? 'problem-' + day.index : null"
+                      />
+                      to
+                      <input
+                        type="time"
+                        step="300"
+                        aria-label="To"
+                        [formControl]="window.controls.endTime"
+                        [class.invalid]="wrong"
+                        [attr.aria-invalid]="wrong"
+                        [attr.aria-describedby]="wrong ? 'problem-' + day.index : null"
+                      />
+                      @if (day.hours.length > 1) {
+                        <button
+                          type="button"
+                          class="btn-icon"
+                          [attr.aria-label]="'Remove these hours on ' + day.name"
+                          (click)="remove(day.index, i, row)"
+                        >
+                          <app-icon name="close" />
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+                @if (day.complaint) {
+                  <p class="error" role="alert" [id]="'problem-' + day.index">
+                    {{ day.complaint }}
+                  </p>
                 }
-              </select>
-            </label>
-            <label class="field">
-              <span>From</span>
-              <input type="time" formControlName="startTime" />
-            </label>
-            <label class="field">
-              <span>To</span>
-              <input type="time" formControlName="endTime" />
-            </label>
-            <label class="field">
-              <span>Slot (min)</span>
+              </div>
+            }
+            @if (day.name === example()) {
+              <button
+                type="button"
+                class="link-button everywhere"
+                (click)="useEverywhere(day.hours, row)"
+              >
+                Use {{ day.name }}'s hours on every open day
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="side">
+      <section class="panel" role="radiogroup" aria-labelledby="length">
+        <h2 id="length">Length of a visit</h2>
+        @if (severalLengths(); as lengths) {
+          <p class="several">
+            So far a visit lasts {{ lengths }} minutes, depending on when it is. Saving makes them
+            all {{ length() }}, unless you choose another length.
+          </p>
+        }
+        <div class="choices">
+          @for (minutes of usualLengths; track minutes) {
+            <label class="choice">
               <input
-                type="number"
-                formControlName="slotDurationMinutes"
-                min="10"
-                max="240"
-                step="5"
+                type="radio"
+                name="length"
+                [value]="minutes"
+                [formControl]="form.controls.length"
               />
+              {{ minutes }} min
             </label>
-            <button
-              type="button"
-              class="btn-icon danger"
-              (click)="remove(i)"
-              [attr.aria-label]="'Remove window ' + (i + 1)"
-            >
-              <app-icon name="trash" />
-            </button>
-            @for (p of problems()[i]; track p) {
-              <p class="problem" role="alert">{{ p }}</p>
+          }
+          <label class="choice">
+            <input type="radio" name="length" value="other" [formControl]="form.controls.length" />
+            Other
+          </label>
+        </div>
+        @if (form.controls.length.value === 'other') {
+          <div class="form-group">
+            <label for="otherLength">Minutes</label>
+            <input
+              id="otherLength"
+              type="number"
+              inputmode="numeric"
+              [formControl]="form.controls.otherLength"
+              (focus)="startTyping('length', lengthComplaint())"
+              (blur)="typingIn.set(null)"
+              [class.invalid]="lengthComplaint()"
+              aria-describedby="length-problem"
+            />
+            @if (lengthComplaint(); as complaint) {
+              <span id="length-problem" class="error" role="alert">{{ complaint }}</span>
             }
           </div>
-        } @empty {
-          <p class="empty">No hours: the vet takes no bookings.</p>
         }
-      </div>
+        @if (visits(); as count) {
+          <p class="total">Room for {{ count | plural: 'visit' }} a week</p>
+        }
+        <p class="hint">Visits already booked stay as they are, even outside the new hours.</p>
+      </section>
+    </div>
+  </div>
 
-      <div class="actions">
-        <button
-          type="button"
-          class="btn btn-outline"
-          (click)="add()"
-          [disabled]="windows.length >= maxWindows"
-        >
-          <app-icon name="plus" /> Add hours
-        </button>
-        @if (windows.length >= maxWindows) {
-          <span class="limit">At most {{ maxWindows }} windows a week.</span>
-        }
-        <button type="submit" class="btn btn-primary" [disabled]="!valid() || saving()">
-          {{ saving() ? 'Saving…' : 'Save hours' }}
-        </button>
-        <a [routerLink]="['/vets', vetId()]" class="btn btn-cancel">Cancel</a>
-      </div>
-    </form>
+  @if (changed()) {
+    <div class="save-bar">
+      <span role="status">{{ toCheck() || 'Not saved yet' }}</span>
+      <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="discard()">
+        Discard
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="saving() || !!toCheck()"
+        (click)="save()"
+      >
+        Save
+      </button>
+    </div>
   }
-</div>
+} @else {
+  <h1 class="sr-only">Weekly hours</h1>
+  <app-load-state [of]="vet" what="The hours" />
+}
 
 <app-confirm-dialog
   [isOpen]="confirmEmpty()"
-  title="Remove all hours?"
-  message="With no hours, nobody can book an appointment with this vet."
+  title="Save a week without hours?"
+  message="Nobody can book a visit until there are hours again. Visits already booked stay."
   confirmText="Save without hours"
   type="warning"
-  (confirmed)="send()"
+  (confirmed)="save()"
   (cancelled)="confirmEmpty.set(false)"
 />

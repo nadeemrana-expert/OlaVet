@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ALL_ERRORS, HANDLED_ERRORS } from '../interceptors/error.interceptor';
 import { queryParams } from './query-params';
 import {
   InventoryItem,
@@ -55,7 +56,11 @@ export class StoreService {
     medicineId: number,
     request: UpdateInventoryRequest,
   ): Observable<InventoryItem> {
-    return this.http.put<InventoryItem>(`${this.apiUrl}/${id}/inventory/${medicineId}`, request);
+    // The editor says why beside the row.
+    const context = new HttpContext().set(HANDLED_ERRORS, ALL_ERRORS);
+    return this.http.put<InventoryItem>(`${this.apiUrl}/${id}/inventory/${medicineId}`, request, {
+      context,
+    });
   }
 
   getWithRatings(): Observable<Store[]> {

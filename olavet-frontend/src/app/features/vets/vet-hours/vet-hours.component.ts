@@ -1,202 +1,260 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  OnInit,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-} from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { VetService } from '../../../core/services/vet.service';
+import { map, of, tap } from 'rxjs';
+import { RoleNames } from '../../../core/constants/permissions';
+import { Availability, DAYS_OF_WEEK } from '../../../core/models';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { RoleNames } from '../../../core/constants/permissions';
-import { Availability, DAYS_OF_WEEK, DayOfWeek } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { StaffService } from '../../../core/services/staff.service';
+import { VetService } from '../../../core/services/vet.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { load } from '../../../shared/load';
+import { PluralPipe, plural } from '../../../shared/pipes/plural.pipe';
+import { UnsavedChanges } from '../../../shared/unsaved-changes';
+import { Hours, hoursProblems, visitsIn, withBreak } from './hours';
 
-/** The API's limits (OlaVet.Application/Validators/VetValidators.cs, ReplaceAvailabilityValidator). */
-export const MAX_WINDOWS = 28;
-const MIN_SLOT = 10;
-const MAX_SLOT = 240;
+/** How long most vets take, in minutes; any other length is typed in. */
+const USUAL_LENGTHS = [15, 20, 30, 45, 60];
+/** For a vet without any hours yet. */
+const USUAL_DAY: Hours[] = [{ startTime: '09:00', endTime: '17:00' }];
+/** The API takes 28 a week. */
+const HOURS_A_DAY = 4;
 
-type WindowGroup = FormGroup<{
-  dayOfWeek: FormControl<DayOfWeek>;
-  startTime: FormControl<string>;
-  endTime: FormControl<string>;
-  slotDurationMinutes: FormControl<number>;
-}>;
+const inOrder = <T extends Hours>(hours: T[]): T[] =>
+  [...hours].sort((a, b) => a.startTime.localeCompare(b.startTime));
+const listed = (words: string[], type: 'conjunction' | 'disjunction'): string =>
+  new Intl.ListFormat('en-GB', { type }).format(words);
+/** For a button that goes away when it is pressed: the focus stays with its day. */
+const focusSwitch = (row: Element) => row.querySelector('input')?.focus();
 
-/** "HH:mm" → minutes since midnight; NaN when blank or malformed. */
-const minutes = (time: string): number => {
-  const match = /^(\d{2}):(\d{2})/.exec(time);
-  return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
-};
-
-/**
- * What is wrong with each window, mirroring the API's checks so the vet sees them before saving: times
- * set, end after start, a slot length of 10–240 minutes that fits at least once, and no overlap with
- * another window on the same day (reported on both windows).
- */
-export function windowProblems(windows: readonly Availability[]): string[][] {
-  const problems = windows.map((w): string[] => {
-    const start = minutes(w.startTime);
-    const end = minutes(w.endTime);
-    const slot = w.slotDurationMinutes;
-    if (Number.isNaN(start) || Number.isNaN(end)) return ['Enter a start and an end time.'];
-    if (end <= start) return ['The window must end after it starts.'];
-    if (!Number.isInteger(slot) || slot < MIN_SLOT || slot > MAX_SLOT) {
-      return [`Slots are ${MIN_SLOT} to ${MAX_SLOT} minutes long.`];
-    }
-    return end - start < slot ? ['The window must fit at least one slot.'] : [];
-  });
-
-  windows.forEach((a, i) => {
-    windows.forEach((b, j) => {
-      if (i === j || a.dayOfWeek !== b.dayOfWeek) return;
-      const overlaps =
-        minutes(a.startTime) < minutes(b.endTime) && minutes(b.startTime) < minutes(a.endTime);
-      if (overlaps && !problems[i].length) {
-        problems[i].push(`Overlaps the ${b.startTime}–${b.endTime} window on ${b.dayOfWeek}.`);
-      }
-    });
-  });
-  return problems;
-}
-
+/** A vet's week: which days they work, from when to when, and how long a visit is. The vet's own, or for an admin. */
 @Component({
   selector: 'app-vet-hours',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    LoadingSpinnerComponent,
     ConfirmDialogComponent,
-    EmptyStateComponent,
     IconComponent,
+    LoadStateComponent,
+    PluralPipe,
   ],
   templateUrl: './vet-hours.component.html',
   styleUrl: './vet-hours.component.scss',
 })
-export class VetHoursComponent implements OnInit {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly route = inject(ActivatedRoute);
+export class VetHoursComponent {
+  private readonly vets = inject(VetService);
+  private readonly staff = inject(StaffService);
   private readonly router = inject(Router);
-  private readonly vetService = inject(VetService);
-  private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly injector = inject(Injector);
+  protected readonly isAdmin = inject(AuthService).hasRole(RoleNames.Admin);
+  protected readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  protected readonly days = DAYS_OF_WEEK;
-  protected readonly maxWindows = MAX_WINDOWS;
-  protected readonly vetId = signal(0);
-  protected readonly vetName = signal('');
-  protected readonly loading = signal(true);
-  protected readonly notFound = signal(false);
+  protected readonly vet = load(() =>
+    this.vets.getDetails(this.id).pipe(tap((vet) => this.fill(vet.availability))),
+  );
+  /** A new vet has hours before they have an account. Only admins make accounts, and only they may look. */
+  private readonly accounts = load(() => (this.isAdmin ? this.staff.getAll() : of(null)));
+  protected readonly noAccount = computed(
+    () => this.accounts.value()?.some((a) => a.role === 'Vet' && a.entityId === this.id) === false,
+  );
+  private readonly nextStep = viewChild<ElementRef<HTMLElement>>('nextStep');
+
+  protected readonly form = this.fb.group({
+    days: this.fb.array(DAYS_OF_WEEK.map(() => this.dayForm([]))),
+    /** Null for a vet whose visits had several lengths, until one is chosen. */
+    length: this.fb.control<number | 'other' | null>(null),
+    otherLength: this.fb.control<number | null>(null),
+  });
+  private readonly entered = toSignal(
+    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() },
+  );
+
+  protected readonly stored = signal<Availability[]>([]);
+  /** How long visits were so far, the most common first. */
+  private readonly storedLengths = computed(() => {
+    const all = this.stored().map((hours) => hours.slotDurationMinutes);
+    const count = (length: number) => all.filter((l) => l === length).length;
+    return [...new Set(all)].sort((a, b) => count(b) - count(a));
+  });
+  protected readonly severalLengths = computed(() => {
+    const lengths = [...this.storedLengths()].sort((a, b) => a - b).map(String);
+    return this.entered().length === null ? listed(lengths, 'disjunction') : '';
+  });
+
+  protected readonly usualLengths = USUAL_LENGTHS;
+  protected readonly length = computed(() => {
+    const { length, otherLength } = this.entered();
+    return (length === 'other' ? otherLength : (length ?? this.storedLengths()[0])) ?? NaN;
+  });
+  private readonly validLength = computed(
+    () => Number.isInteger(this.length()) && this.length() >= 10 && this.length() <= 240,
+  );
+
+  /** Where someone is typing: on the way to 6 PM to 9 PM a day may read 6 PM to 5 PM without being told off. */
+  protected readonly typingIn = signal<string | null>(null);
+  protected readonly lengthComplaint = computed(() =>
+    this.validLength() || this.typingIn() === 'length' ? '' : 'Enter 10 to 240 minutes',
+  );
+  protected readonly week = computed(() => {
+    const { days } = this.entered();
+    const length = this.length();
+    return DAYS_OF_WEEK.map((name, index) => {
+      const { open } = days[index];
+      const hours = open ? days[index].windows : [];
+      const problems = hoursProblems(hours, length);
+      const problem = problems.find(Boolean) ?? '';
+      const visits = problem || !this.validLength() ? 0 : visitsIn(hours, length);
+      return {
+        name,
+        index,
+        open,
+        hours,
+        controls: this.form.controls.days.at(index).controls,
+        problems,
+        problem,
+        /** The problem, once it is time to say so. */
+        complaint: this.typingIn() === name ? '' : problem,
+        visits,
+        summary: open ? (visits ? plural(visits, 'visit') : '') : 'Closed',
+        withBreak: problem || hours.length >= HOURS_A_DAY ? undefined : withBreak(hours, length),
+      };
+    });
+  });
+  protected readonly visits = computed(() => this.week().reduce((sum, d) => sum + d.visits, 0));
+  /** The first open day, while another one has other hours. */
+  protected readonly example = computed(() => {
+    const open = this.week().filter((day) => day.open);
+    const different = new Set(open.map((day) => JSON.stringify(day.hours)));
+    return different.size > 1 && !open[0].problem ? open[0].name : null;
+  });
+
+  private readonly timetable = computed<Availability[]>(() =>
+    this.week().flatMap(({ name, hours }) =>
+      inOrder(hours).map((h) => ({ dayOfWeek: name, ...h, slotDurationMinutes: this.length() })),
+    ),
+  );
+  /** The timetable as it was loaded, to tell what changed. */
+  private readonly untouched = signal('');
+  protected readonly changed = computed(
+    () =>
+      JSON.stringify(this.timetable()) !== this.untouched() ||
+      (this.storedLengths().length > 1 && this.entered().length !== null),
+  );
+  protected readonly toCheck = computed(() => {
+    const places: string[] = this.week().flatMap((day) => (day.complaint ? day.name : []));
+    if (this.lengthComplaint()) places.push('the length of a visit');
+    return places.length ? `Check ${listed(places, 'conjunction')}` : '';
+  });
+
   protected readonly saving = signal(false);
   protected readonly confirmEmpty = signal(false);
 
-  protected readonly form = this.fb.group({ windows: this.fb.array<WindowGroup>([]) });
-  protected readonly windows = this.form.controls.windows;
-
-  /** The windows as entered, as a signal so the checks below re-run on every change. */
-  private readonly value = signal<Availability[]>([]);
-  protected readonly problems = computed(() => windowProblems(this.value()));
-  protected readonly valid = computed(
-    () => this.value().length <= MAX_WINDOWS && this.problems().every((p) => p.length === 0),
-  );
-
-  /** The API lets a vet change only their own hours (admins anyone's). */
-  protected readonly othersHours = computed(
-    () =>
-      this.auth.hasRole(RoleNames.Vet) &&
-      !this.auth.hasRole(RoleNames.Admin) &&
-      this.auth.currentUser()?.vetId !== this.vetId(),
-  );
-
-  ngOnInit(): void {
-    this.vetId.set(Number(this.route.snapshot.paramMap.get('id')));
-    this.windows.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.value.set(this.windows.getRawValue()));
-
-    this.vetService.getDetails(this.vetId()).subscribe({
-      next: (vet) => {
-        this.vetName.set(vet.vetName);
-        const order = (w: Availability) => `${DAYS_OF_WEEK.indexOf(w.dayOfWeek)}${w.startTime}`;
-        [...vet.availability]
-          .sort((a, b) => order(a).localeCompare(order(b)))
-          .forEach((w) => this.windows.push(this.window(w)));
-        this.value.set(this.windows.getRawValue());
-        this.loading.set(false);
-      },
-      error: () => {
-        this.notFound.set(true);
-        this.loading.set(false);
-      },
+  constructor() {
+    inject(UnsavedChanges).watch(this.changed);
+    pageTitle(() => {
+      const vet = this.isAdmin && this.vet.value();
+      return vet ? `Hours of ${vet.vetName}` : undefined;
     });
   }
 
-  protected add(): void {
-    if (this.windows.length >= MAX_WINDOWS) return;
-    // A new window starts on the day after the last one, with the usual clinic hours.
-    const last = this.windows.length
-      ? this.windows.at(this.windows.length - 1).getRawValue()
-      : undefined;
-    const day = last ? DAYS_OF_WEEK[(DAYS_OF_WEEK.indexOf(last.dayOfWeek) + 1) % 7] : 'Monday';
-    this.windows.push(
-      this.window({
-        dayOfWeek: day,
-        startTime: '09:00',
-        endTime: '17:00',
-        slotDurationMinutes: last?.slotDurationMinutes ?? 30,
-      }),
+  /** A day that opens for the first time takes the hours of the open day before it: most days are alike. */
+  protected opened(index: number): void {
+    const { open, windows } = this.form.controls.days.at(index).controls;
+    if (!open.value || windows.length) return;
+    const others = this.week().filter((day) => day.hours.length);
+    const like = others.filter((day) => day.index < index).at(-1) ?? others[0];
+    this.setHours(index, like?.hours ?? USUAL_DAY);
+  }
+  /** The focus goes to where the break starts, the first thing to change about it. */
+  protected addBreak(index: number, hours: Hours[], row: Element): void {
+    const before = this.week()[index].hours;
+    const first = hours.findIndex(({ endTime }, i) => endTime !== before[i].endTime);
+    this.setHours(index, hours);
+    afterNextRender(
+      () => row.querySelectorAll<HTMLElement>('input[type=time]')[first * 2 + 1].focus(),
+      { injector: this.injector },
     );
   }
+  protected useEverywhere(hours: Hours[], row: Element): void {
+    focusSwitch(row);
+    this.week().forEach((day) => day.open && this.setHours(day.index, hours));
+  }
+  protected remove(index: number, which: number, row: Element): void {
+    focusSwitch(row);
+    this.form.controls.days.at(index).controls.windows.removeAt(which);
+  }
 
-  protected remove(index: number): void {
-    this.windows.removeAt(index);
+  protected startTyping(place: string, complaint: string): void {
+    if (!complaint) this.typingIn.set(place); // what was wrong before stays in sight until it is right
+  }
+  protected stopTyping({ currentTarget, relatedTarget }: FocusEvent): void {
+    if (!(currentTarget as Element).contains(relatedTarget as Node | null)) this.typingIn.set(null);
+  }
+
+  protected discard(): void {
+    this.fill(this.stored());
   }
 
   protected save(): void {
-    if (!this.valid() || this.saving()) return;
-    if (this.windows.length === 0) {
+    if (this.saving() || !this.validLength() || this.week().some((day) => day.problem)) return;
+    if (!this.timetable().length && !this.confirmEmpty()) {
       this.confirmEmpty.set(true);
       return;
     }
-    this.send();
-  }
-
-  protected send(): void {
     this.confirmEmpty.set(false);
     this.saving.set(true);
-    this.vetService
-      .replaceAvailability(this.vetId(), { windows: this.windows.getRawValue() })
-      .subscribe({
-        next: () => {
-          this.notify.success('Hours saved');
-          this.router.navigate(['/vets', this.vetId()]);
-        },
-        error: () => this.saving.set(false),
-      });
+    this.vets.replaceAvailability(this.id, { windows: this.timetable() }).subscribe({
+      next: (stored) => {
+        this.fill(stored);
+        this.saving.set(false);
+        this.notify.success('Hours saved');
+        const next = this.nextStep();
+        if (next) next.nativeElement.focus();
+        else void this.router.navigate(['/vets', this.id]);
+      },
+      error: () => this.saving.set(false), // the error interceptor has said why
+    });
   }
 
-  private window(w: Availability): WindowGroup {
-    return this.fb.group({
-      dayOfWeek: this.fb.control<DayOfWeek>(w.dayOfWeek),
-      startTime: [w.startTime],
-      endTime: [w.endTime],
-      slotDurationMinutes: [w.slotDurationMinutes],
+  private fill(stored: Availability[]): void {
+    this.stored.set(stored);
+    const [length = 30, ...others] = this.storedLengths();
+    const days = DAYS_OF_WEEK.map((day) => stored.filter((hours) => hours.dayOfWeek === day));
+    this.form.setControl('days', this.fb.array(days.map((hours) => this.dayForm(inOrder(hours)))));
+    this.form.patchValue({
+      length: others.length ? null : USUAL_LENGTHS.includes(length) ? length : 'other',
+      otherLength: length,
     });
+    this.untouched.set(JSON.stringify(this.timetable()));
+  }
+  private dayForm(hours: Hours[]) {
+    return this.fb.group({ open: hours.length > 0, windows: this.hoursForms(hours) });
+  }
+  private hoursForms(hours: Hours[]) {
+    return this.fb.array(
+      hours.map(({ startTime, endTime }) => this.fb.group({ startTime, endTime })),
+    );
+  }
+  private setHours(index: number, hours: Hours[]): void {
+    this.form.controls.days.at(index).setControl('windows', this.hoursForms(hours));
   }
 }
