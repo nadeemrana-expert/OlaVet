@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  TemplateRef,
+  booleanAttribute,
+  contentChild,
+  input,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Review } from '../../../core/models';
 import { WhenPipe } from '../../pipes/when.pipe';
@@ -6,11 +14,15 @@ import { StarsComponent } from '../stars/stars.component';
 
 const PAGES: Record<string, string> = { Vet: '/vets', Lab: '/labs', Store: '/stores' };
 
-/** Reviews in full: the stars and the day, what was said, and by whom. */
+/**
+ * Reviews in full: the stars and the day, what was said, and by whom.
+ *
+ * Project `<ng-template #end let-review>` for something to do with each, such as changing it.
+ */
 @Component({
   selector: 'app-review-rows',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, StarsComponent, WhenPipe],
+  imports: [NgTemplateOutlet, RouterLink, StarsComponent, WhenPipe],
   template: `
     <ul>
       @for (review of reviews(); track review.reviewType + '-' + review.reviewId) {
@@ -31,13 +43,21 @@ const PAGES: Record<string, string> = { Vet: '/vets', Lab: '/labs', Store: '/sto
               <a [routerLink]="[page(review), review.entityId]">{{ review.entityName }}</a>
             }
           </small>
+          <ng-container
+            [ngTemplateOutlet]="end() ?? null"
+            [ngTemplateOutletContext]="{ $implicit: review }"
+          />
         </li>
       }
     </ul>
   `,
   styles: [
     `
+      /* By whom, and what to do with it, share the last line. */
       li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
         padding: 0.85rem 0;
         border-bottom: 1px solid var(--line);
 
@@ -48,6 +68,10 @@ const PAGES: Record<string, string> = { Vet: '/vets', Lab: '/labs', Store: '/sto
           padding-bottom: 0;
           border-bottom: 0;
         }
+      }
+      .head,
+      p {
+        grid-column: 1 / -1;
       }
       .head {
         display: flex;
@@ -71,6 +95,8 @@ export class ReviewRowsComponent {
   readonly about = input(false, { transform: booleanAttribute });
   /** The reader wrote them, so their name would repeat on every one. */
   readonly byReader = input(false, { transform: booleanAttribute });
+
+  protected readonly end = contentChild<TemplateRef<{ $implicit: Review }>>('end');
 
   protected page(review: Review): string {
     return PAGES[review.reviewType ?? ''] ?? '/reviews';
