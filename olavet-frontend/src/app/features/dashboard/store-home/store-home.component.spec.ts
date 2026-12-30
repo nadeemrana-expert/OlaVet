@@ -2,10 +2,10 @@ import { MedicineOrderSummary, OrderStatus } from '../../../core/models';
 import { TestPage, pageOf } from '../../../../testing';
 import { StoreHomeComponent } from './store-home.component';
 
-const order = (id: number, status: OrderStatus) =>
+const order = (id: number, status: OrderStatus, daysAgo = 0) =>
   ({
     medicineOrderId: id,
-    orderDateTime: '2026-12-29T08:00:00Z',
+    orderDateTime: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     totalAmount: 900,
     status,
     owner: { petOwnerId: 1, ownerName: 'Ann Owner' },
@@ -27,7 +27,6 @@ describe('StoreHomeComponent', () => {
     await page.answer('/stores/2/inventory', {
       inventory: [stock('Omeprazole', 40), stock('Meloxicam', 3), stock('Apoquel', 0)],
     });
-    await page.answer('/dashboard/recent-reviews', []);
     page.http.verify();
     return page;
   }
@@ -50,6 +49,16 @@ describe('StoreHomeComponent', () => {
     await page.answer('/orders', pageOf([order(6, 'Dispatched')]));
     expect(page.all('.section h2')).toEqual(['On the way']);
     expect(page.all('.end')).toEqual(['Mark delivered order 6']);
+  });
+
+  it('says how many have waited too long, and lists every medicine that is still in the shop', async () => {
+    const page = await open([
+      order(5, 'Pending', 4),
+      order(6, 'Confirmed'),
+      order(7, 'Dispatched'),
+    ]);
+    expect(page.text).toContain('3 orders to deliver, 1 late');
+    expect(page.all('.item')).toEqual(['2 × Doxycycline 100 mg', '2 × Doxycycline 100 mg']);
   });
 
   it('lists what runs low, the emptiest first', async () => {

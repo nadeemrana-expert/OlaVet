@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { AppointmentService } from '../../../core/services/appointment.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
 import { PetService } from '../../../core/services/pet.service';
 import { AppointmentItem, asItems } from '../../../shared/appointment-item';
 import { daysUntil, formatTime } from '../../../shared/clinic-time';
@@ -10,7 +9,6 @@ import { Clock } from '../../../shared/clock';
 import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
 import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
-import { ReviewRowsComponent } from '../../../shared/components/review-rows/review-rows.component';
 import { load } from '../../../shared/load';
 import { petFacts } from '../../../shared/pet';
 import { plural } from '../../../shared/pipes/plural.pipe';
@@ -20,14 +18,7 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
 @Component({
   selector: 'app-lab-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    RouterLink,
-    AppointmentRowsComponent,
-    LoadStateComponent,
-    ReviewRowsComponent,
-    VisitStepComponent,
-    WhenPipe,
-  ],
+  imports: [RouterLink, AppointmentRowsComponent, LoadStateComponent, VisitStepComponent, WhenPipe],
   templateUrl: './lab-home.component.html',
   styles: [
     `
@@ -61,7 +52,6 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
 })
 export class LabHomeComponent {
   private readonly appointments = inject(AppointmentService);
-  private readonly dashboard = inject(DashboardService);
   private readonly pets = inject(PetService);
   protected readonly now = inject(Clock).now;
 
@@ -82,7 +72,6 @@ export class LabHomeComponent {
       .getLabAppointments({ when: 'history', status: 'Confirmed', pageSize: 10 })
       .pipe(map((page) => asItems(page).items.reverse())),
   );
-  protected readonly comments = load(() => this.dashboard.getLatestComments());
 
   /** The samples are taken, so the owner is waiting: the oldest first. */
   protected readonly results = computed(() => [
@@ -100,12 +89,16 @@ export class LabHomeComponent {
   );
   protected readonly facts = petFacts;
 
+  /** The results first: an owner is waiting for each of them. */
   protected readonly summary = computed(() => {
     const visits = this.ahead()?.filter((v) => daysUntil(v.at) === 0);
-    if (!visits) return '';
-    if (!visits.length) return ', no more visits today';
-    const first = `${visits.length > 1 ? 'the next ' : ''}at ${formatTime(visits[0].at)}`;
-    return `, ${plural(visits.length, 'visit')} to come, ${first}`;
+    if (!visits || !this.unfinished.value()) return '';
+    const missing = this.results().reduce((sum, v) => sum + v.resultsMissing, 0);
+    const results = missing ? `, ${plural(missing, 'result')} to enter` : '';
+    if (!visits.length) return results || ', no more visits today';
+    const toCome = `, ${plural(visits.length, 'visit')} to come`;
+    if (results) return results + toCome;
+    return `${toCome}, ${visits.length > 1 ? 'the next ' : ''}at ${formatTime(visits[0].at)}`;
   });
 
   /** After a visit moved on: it may stand in another list now. */

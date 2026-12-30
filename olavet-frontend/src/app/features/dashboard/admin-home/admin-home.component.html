@@ -49,14 +49,14 @@
     }
   </section>
 
-  @if (comments.value()?.length) {
+  @if (complaints.value()?.length) {
     <aside class="side">
       <section class="panel">
         <div class="section-head">
-          <h2>What owners say</h2>
+          <h2>What went wrong</h2>
           <a routerLink="/reviews">All reviews</a>
         </div>
-        <app-review-rows [reviews]="comments.value()!" about />
+        <app-review-rows [reviews]="complaints.value()!" about />
       </section>
     </aside>
   }

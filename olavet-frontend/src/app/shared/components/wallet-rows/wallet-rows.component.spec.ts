@@ -24,8 +24,8 @@ describe('WalletRowsComponent', () => {
 
     const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')];
     expect(rows.map((row) => [...row.querySelectorAll('.what, .num')].map(textOf))).toEqual([
-      ['Vet visit: Bruno with Dr. Sana Malik, 12 Jan 2026', '−PKR 2,500', 'Balance PKR 7,500'],
-      ['Top-up', '+PKR 10,000', 'Balance PKR 7,500'],
+      ['Vet visit: Bruno with Dr. Sana Malik, 12 Jan 2026', '−Rs 2,500', 'Balance Rs 7,500'],
+      ['Top-up', '+Rs 10,000', 'Balance Rs 7,500'],
     ]);
   });
 });

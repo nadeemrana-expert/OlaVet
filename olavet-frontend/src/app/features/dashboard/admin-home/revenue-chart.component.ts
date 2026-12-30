@@ -68,7 +68,7 @@ export function scaleFor(largest: number): number[] {
       <div class="table">
         <table>
           <caption class="sr-only">
-            Revenue per day, in PKR
+            Revenue per day, in rupees
           </caption>
           <thead>
             <tr>

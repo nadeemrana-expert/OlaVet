@@ -55,6 +55,6 @@ describe('WalletComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent;
     expect(text).toContain('10,300');
     expect(text).toContain('Visit cancelled');
-    expect(text).toContain('+PKR');
+    expect(text).toContain('+Rs');
   });
 });

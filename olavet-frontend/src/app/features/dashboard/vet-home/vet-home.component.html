@@ -82,23 +82,12 @@
     }
   </div>
 
-  @if (upNext() || comments.value()?.length) {
+  @if (upNext(); as visit) {
     <aside class="side">
-      @if (upNext(); as visit) {
-        <section class="panel up-next">
-          <h2>Up next: {{ visit.petName }}</h2>
-          <app-patient-summary [petId]="visit.petId" />
-        </section>
-      }
-      @if (comments.value()?.length) {
-        <section class="panel rest">
-          <div class="section-head">
-            <h2>What owners say</h2>
-            <a routerLink="/reviews">All reviews</a>
-          </div>
-          <app-review-rows [reviews]="comments.value()!" />
-        </section>
-      }
+      <section class="panel up-next">
+        <h2>Up next: {{ visit.petName }}</h2>
+        <app-patient-summary [petId]="visit.petId" />
+      </section>
     </aside>
   }
 </div>

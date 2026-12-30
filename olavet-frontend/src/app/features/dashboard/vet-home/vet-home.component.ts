@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
 import { appointmentItem, asItems } from '../../../shared/appointment-item';
 import { clinicDay, daysUntil, formatTime } from '../../../shared/clinic-time';
 import { Clock } from '../../../shared/clock';
@@ -11,7 +10,6 @@ import { AppointmentRowsComponent } from '../../../shared/components/appointment
 import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { PatientSummaryComponent } from '../../../shared/components/patient-summary/patient-summary.component';
-import { ReviewRowsComponent } from '../../../shared/components/review-rows/review-rows.component';
 import { load } from '../../../shared/load';
 import { plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
@@ -25,7 +23,6 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
     AppointmentRowsComponent,
     LoadStateComponent,
     PatientSummaryComponent,
-    ReviewRowsComponent,
     VisitStepComponent,
     WhenPipe,
   ],
@@ -34,7 +31,6 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
 })
 export class VetHomeComponent {
   private readonly appointments = inject(AppointmentService);
-  private readonly dashboard = inject(DashboardService);
   private readonly vetId = inject(AuthService).currentUser()?.vetId;
   protected readonly now = inject(Clock).now;
   private readonly day = computed(() => clinicDay(this.now()));
@@ -76,7 +72,6 @@ export class VetHomeComponent {
       .getVetAppointments({ when: 'history', status: 'Confirmed', pageSize: 4 })
       .pipe(map(asItems)),
   );
-  protected readonly comments = load(() => this.dashboard.getLatestComments());
 
   protected readonly summary = computed(() => {
     const visits = this.today.value();

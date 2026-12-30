@@ -16,7 +16,8 @@ comes first, in their words, and everything else is quieter.
 - **Leave out what the reader knows.** A vet's list doesn't repeat the vet's name; a pet's page doesn't repeat the pet.
 - **One thing stands out per page.** One filled button, one petrol panel or row. If two things shout, neither is heard.
 - **No decoration.** No icon that repeats the word beside it, no box around something that already stands apart, no row of
-  statistics nobody acts on.
+  statistics nobody acts on. Reviews have a page of their own; only what went wrong lately stands on the admin's home,
+  because someone may want to call that owner.
 
 ## Colour
 
@@ -104,7 +105,7 @@ A pet, a vet, an appointment, an order:
 | To show                             | Use                                                                                               |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
 | appointments                        | `<app-appointment-rows>`; `byDay` for an agenda, `timeOnly` for one day, `onePet` on a pet's page |
-| orders                              | `<app-order-rows>`; `inFull` for whoever packs them                                               |
+| orders                              | `<app-order-rows>`; `inFull` for whoever confirms or packs them                                   |
 | reviews                             | `<app-review-rows>`                                                                               |
 | what a vet should know about a pet  | `<app-patient-summary>`                                                                           |
 | the movements of a wallet           | `<app-wallet-rows>`                                                                               |
@@ -125,7 +126,7 @@ A pet, a vet, an appointment, an order:
 `<app-status>` for one appointment, `<app-status of="order">` for an order, `<app-visit-status>` for appointments in
 lists. Only what waits for an answer is set in colour. Write statuses as people do (`statusLabel`): "No-show", not
 "NoShow"; an order is "Being packed", not "Confirmed". Owners read "Unconfirmed" where staff read "Pending", because it is
-not theirs to answer.
+not theirs to answer. Late is said in words as well as in colour: "Sun 27 Dec, 3 days ago".
 
 ## Dates, times, amounts, counts
 
@@ -138,7 +139,7 @@ Angular's `date` pipe is not used: it would show the reader's own time zone.
 | `at \| when: 'day'`                         | Today, Fri 1 Jan, 12 Nov 2025                                              |
 | `at \| when: 'time'`, `'weekday'`, `'date'` | 6:30 PM, Wed 30 Dec, 30 Dec 2026                                           |
 | `'09:00' \| clock`                          | 9:00 AM (opening hours); `formatOpening(store)` says "Open until 10:00 PM" |
-| `amount \| money`                           | PKR 2,500                                                                  |
+| `amount \| money`                           | Rs 2,500, and Rs 1,234.50 only when there are paisa                        |
 | `count \| plural: 'visit'`                  | 3 visits                                                                   |
 
 ## Words
@@ -179,6 +180,7 @@ just taken, beside the times), the request takes that status on itself with
 
 Filters, tabs and the page number live in the address through
 [`urlFilters()`](../olavet-frontend/src/app/shared/url-filters.ts), so Back, reload and a shared link show the same list.
+The placeholder of an `<app-search-box>` names what it looks through and nothing else: "Pet or owner".
 
 ## Forms
 

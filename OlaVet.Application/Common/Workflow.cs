@@ -27,6 +27,7 @@ internal static class Workflow
         return result.Length <= MaxNotesLength;
     }
 
-    /// <summary>"PKR 1,500.00" whatever the server's culture, since it's stored (ledger) and shown to users.</summary>
-    public static string Money(decimal amount) => string.Create(CultureInfo.InvariantCulture, $"PKR {amount:N2}");
+    /// <summary>"Rs 1,500", or "Rs 1,234.50" when there are paisa: as the app writes it, whatever the server's culture.</summary>
+    public static string Money(decimal amount) =>
+        "Rs " + amount.ToString(amount == decimal.Truncate(amount) ? "N0" : "N2", CultureInfo.InvariantCulture);
 }

@@ -32,11 +32,6 @@ describe('VetHomeComponent', () => {
     await list(requests, 'upcoming', 'Pending');
     await list(later, 'upcoming', 'Confirmed');
     await list(unclosed, 'history', 'Confirmed');
-    await page.answer('/dashboard/recent-reviews', [
-      { reviewId: 1, rating: 5, comments: 'So kind.', reviewDateTime: '2026-12-20T05:00:00Z' },
-      { reviewId: 2, rating: 4, comments: null, reviewDateTime: '2026-12-19T05:00:00Z' },
-      { reviewId: 3, rating: 2, comments: 'Long ago.', reviewDateTime: '2026-10-19T05:00:00Z' },
-    ]);
     const patients = page.http.match((r) => /\/(pets|pet)\/3$/.test(r.url));
     patients.forEach((r) => r.flush(r.request.url.endsWith('/pets/3') ? { species: 'Dog' } : []));
     await page.settle();
@@ -56,7 +51,7 @@ describe('VetHomeComponent', () => {
     expect(page.all('.subtitle')).toEqual(['Wed 30 Dec, 3 visits, next Misty at 12:00 PM']);
     expect(page.all('.row-title')).toEqual(['Coco', 'Misty', 'Rocky']);
     expect(page.all('.next .row-title')).toEqual(['Misty']);
-    expect(page.all('.side h2')).toEqual(['Up next: Misty', 'What owners say']);
+    expect(page.all('.side h2')).toEqual(['Up next: Misty']);
   });
 
   it('puts requests first, and refreshes the plan when one is confirmed', async () => {
@@ -91,11 +86,6 @@ describe('VetHomeComponent', () => {
     await page.press('Came');
     const change = page.request(`/appointments/vet/${past.vetAppointmentId}/status`);
     expect(change.request.body).toEqual({ status: 'Completed' });
-  });
-
-  it('shows what owners wrote lately, not stars without words or old news', async () => {
-    const page = await open({});
-    expect(page.all('app-review-rows li p')).toEqual(['So kind.']);
   });
 
   it('says so when the day is free', async () => {

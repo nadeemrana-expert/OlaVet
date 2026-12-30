@@ -38,7 +38,7 @@ describe('RevenueChartComponent', () => {
     element.querySelectorAll('.day')[1].dispatchEvent(new Event('pointerenter'));
     await fixture.whenStable();
     expect(textOf(element.querySelector('.split'))).toBe(
-      'Wed 30 Dec PKR 10,000 Vet visits PKR 6,000 Lab tests PKR 4,000 Pharmacy PKR 0',
+      'Wed 30 Dec Rs 10,000 Vet visits Rs 6,000 Lab tests Rs 4,000 Pharmacy Rs 0',
     );
   });
 });

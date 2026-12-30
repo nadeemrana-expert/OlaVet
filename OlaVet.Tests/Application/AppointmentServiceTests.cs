@@ -432,16 +432,16 @@ public sealed class AppointmentServiceTests : IDisposable
     [Fact]
     public async Task Booking_WithoutEnoughInTheWallet_IsRefused_AndNothingIsCharged()
     {
-        _ann.Wallet = 1000;
+        _ann.Wallet = 1000.5m;
         await _db.SaveChangesAsync();
 
         var result = await Vets(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(Booking(_rex, _ali, Local(NextMonday, 9)));
 
         result.ErrorType.Should().Be(ErrorType.Failure);
-        result.Error.Should().Contain("PKR 1,000.00").And.Contain("PKR 1,500.00");
+        result.Error.Should().Be("Your wallet balance (Rs 1,000.50) doesn't cover the fee (Rs 1,500).");
         (await _db.VetAppointments.CountAsync()).Should().Be(0);
         (await _db.WalletTransactions.CountAsync()).Should().Be(0);
-        (await AnnsWallet()).Should().Be(1000);
+        (await AnnsWallet()).Should().Be(1000.5m);
     }
 
     [Fact]

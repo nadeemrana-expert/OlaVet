@@ -112,7 +112,7 @@ describe('OwnerHomeComponent', () => {
     const page = await open();
     await answerAll(page, [], [], []);
     expect(page.text).toContain('Doxycycline 100 mg On its way PetCare');
-    expect(page.text).toContain('PKR 12,500');
+    expect(page.text).toContain('Rs 12,500');
   });
 
   it('helps when nothing is booked', async () => {

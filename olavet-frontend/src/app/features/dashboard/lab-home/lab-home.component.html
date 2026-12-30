@@ -47,7 +47,9 @@
         @if (visits.length) {
           <app-appointment-rows [items]="visits.slice(0, 8)" [next]="next()" />
         } @else {
-          <p class="empty-line">Nobody is booked.</p>
+          <p class="empty-line">
+            {{ requests.value()?.totalCount ? 'No visit is confirmed yet.' : 'Nobody is booked.' }}
+          </p>
         }
       } @else {
         <app-load-state [of]="confirmed" what="Your appointments" />
@@ -55,37 +57,26 @@
     </section>
   </div>
 
-  @if (upNext() || comments.value()?.length) {
+  @if (upNext(); as visit) {
     <aside class="side">
-      @if (upNext(); as visit) {
-        <section class="panel">
-          <h2>Up next: {{ visit.petName }}</h2>
-          @if (pet.value(); as pet) {
-            <p>{{ facts(pet) }}</p>
-          }
-          <dl>
-            <div class="booked">
-              <dt>{{ visit.at | when }}</dt>
-              <dd>{{ visit.what }}</dd>
-            </div>
-            @if (visit.notes) {
-              <div>
-                <dt>{{ visit.ownerName }} says</dt>
-                <dd class="notes">{{ visit.notes }}</dd>
-              </div>
-            }
-          </dl>
-        </section>
-      }
-      @if (comments.value()?.length) {
-        <section class="panel">
-          <div class="section-head">
-            <h2>What owners say</h2>
-            <a routerLink="/reviews">All reviews</a>
+      <section class="panel">
+        <h2>Up next: {{ visit.petName }}</h2>
+        @if (pet.value(); as pet) {
+          <p>{{ facts(pet) }}</p>
+        }
+        <dl>
+          <div class="booked">
+            <dt>{{ visit.at | when }}</dt>
+            <dd>{{ visit.what }}</dd>
           </div>
-          <app-review-rows [reviews]="comments.value()!" />
-        </section>
-      }
+          @if (visit.notes) {
+            <div>
+              <dt>{{ visit.ownerName }} says</dt>
+              <dd class="notes">{{ visit.notes }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
     </aside>
   }
 </div>

@@ -177,7 +177,7 @@ public sealed class OrderServiceTests : IDisposable
         var result = await As(FakeCurrentUser.Owner(_bob.PetOwnerId)).CreateAsync(Order(_bob.PetOwnerId, _store.StoreId, (_meloxicam.MedicineId, 1)));
 
         result.ErrorType.Should().Be(ErrorType.Failure);
-        result.Error.Should().Contain("PKR 0.00").And.Contain("PKR 400.00");
+        result.Error.Should().Contain("(Rs 0)").And.Contain("(Rs 400)");
         (await Stock(_meloxicam)).Should().Be(1);
         (await _db.MedicineOrders.CountAsync()).Should().Be(0);
     }

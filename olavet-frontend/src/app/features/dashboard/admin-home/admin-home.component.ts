@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
+import { Review } from '../../../core/models';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { StoreService } from '../../../core/services/store.service';
@@ -12,6 +13,7 @@ import { VisitStepComponent } from '../../../shared/components/appointment-rows/
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { ReviewRowsComponent } from '../../../shared/components/review-rows/review-rows.component';
 import { load } from '../../../shared/load';
+import { isLate } from '../../../shared/medicine';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { PluralPipe, plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
@@ -76,28 +78,29 @@ export class AdminHomeComponent {
     );
   });
   private readonly open = load(() => {
-    const count = { pageSize: 1 }; // only totalCount matters
-    const past = { ...count, when: 'history', status: 'Confirmed' } as const;
-    return forkJoin([
-      this.stores.getOrders({ ...count, open: true }),
-      this.appointments.getVetAppointments(past),
-      this.appointments.getLabAppointments(past),
-    ]);
+    const past = { when: 'history', status: 'Confirmed', pageSize: 1 } as const; // only how many
+    return forkJoin({
+      vet: this.appointments.getVetAppointments(past).pipe(map((page) => page.totalCount)),
+      lab: this.appointments.getLabAppointments(past).pipe(map((page) => page.totalCount)),
+      orders: this.stores.getOrders({ open: true, pageSize: 100 }), // the longest waiting first
+    });
   });
   /** Work that others left lying, each with the list to look into it. */
   protected readonly unfinished = computed(() => {
-    const [orders, vet, lab] = this.open.value()?.map((page) => page.totalCount) ?? [];
+    const open = this.open.value();
+    if (!open) return [];
+    const late = open.orders.items.filter((order) => isLate(order, this.now())).length;
     const visits = (kind: string) => ({
       link: '/appointments',
       query: { kind, when: 'history', status: 'Confirmed' },
     });
     return [
-      { count: orders, of: 'order', todo: 'to deliver', link: '/orders', query: {} },
-      { count: vet, of: 'past vet visit', todo: 'to close', ...visits('vet') },
-      { count: lab, of: 'past lab visit', todo: 'to close', ...visits('lab') },
+      { count: open.vet, of: 'vet visit', how: 'not closed', ...visits('vet') },
+      { count: open.lab, of: 'lab visit', how: 'unfinished', ...visits('lab') },
+      { count: late, of: 'order', how: 'late', link: '/orders', query: {} },
     ]
       .filter((item) => item.count)
-      .map(({ count, of, todo, ...to }) => ({ ...to, what: `${plural(count, of)} ${todo}` }));
+      .map(({ count, of, how, ...to }) => ({ ...to, what: `${plural(count, of)} ${how}` }));
   });
 
   /** Thirty whole days: today has hardly begun. */
@@ -114,5 +117,14 @@ export class AdminHomeComponent {
       })),
     ),
   );
-  protected readonly comments = load(() => this.dashboard.getLatestComments());
+
+  /** What owners were unhappy about in the last month, the newest first: someone may want to call them. */
+  protected readonly complaints = load(this.today, (today) =>
+    this.dashboard.getRecentReviews(50).pipe(
+      map((reviews) => {
+        const lately = (r: Review) => clinicDay(r.reviewDateTime) >= addDays(today, -30);
+        return reviews.filter((r) => r.rating <= 3 && r.comments?.trim() && lately(r)).slice(0, 3);
+      }),
+    ),
+  );
 }

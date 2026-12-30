@@ -13,7 +13,7 @@
           <h2>{{ group.title }}</h2>
           <app-order-rows
             [orders]="group.orders"
-            [inFull]="group.status === 'Confirmed'"
+            [inFull]="group.status !== 'Dispatched'"
             [class.stale]="orders.loading()"
           >
             <ng-template #end let-order>
@@ -63,14 +63,5 @@
         <app-load-state [of]="low" what="Your stock" />
       }
     </section>
-    @if (comments.value()?.length) {
-      <section class="panel">
-        <div class="section-head">
-          <h2>What owners say</h2>
-          <a routerLink="/reviews">All reviews</a>
-        </div>
-        <app-review-rows [reviews]="comments.value()!" />
-      </section>
-    }
   </aside>
 </div>

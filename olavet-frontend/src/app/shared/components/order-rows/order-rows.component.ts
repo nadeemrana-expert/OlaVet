@@ -14,15 +14,13 @@ import { RoleNames } from '../../../core/constants/permissions';
 import { MedicineOrderSummary } from '../../../core/models';
 import { daysUntil } from '../../clinic-time';
 import { Clock } from '../../clock';
-import { orderLines, orderSummary } from '../../medicine';
+import { isLate, medicineLabel, orderSummary } from '../../medicine';
 import { MoneyPipe } from '../../pipes/money.pipe';
+import { plural } from '../../pipes/plural.pipe';
 import { WhenPipe } from '../../pipes/when.pipe';
 import { unbroken } from '../../text';
 import { IconComponent } from '../icon/icon.component';
 import { StatusComponent } from '../status/status.component';
-
-/** An order that is still open after this many days has waited too long. */
-const PATIENCE = 2;
 
 /**
  * Medicine orders as rows that open them: since when, what, for whom and where it goes, and how far it is.
@@ -39,8 +37,14 @@ const PATIENCE = 2;
         <li>
           <p class="row-title">
             <a [routerLink]="['/orders', order.medicineOrderId]">
-              @for (line of what(order); track $index) {
-                <span>{{ line }}</span>
+              @if (inFull()) {
+                @for (item of order.items; track $index) {
+                  <span class="item">
+                    <b>{{ item.quantity }}&nbsp;×</b> <span>{{ label(item) }}</span>
+                  </span>
+                }
+              } @else {
+                {{ summary(order.items) }}
               }
             </a>
           </p>
@@ -52,8 +56,13 @@ const PATIENCE = 2;
           </p>
           <span class="price">{{ order.totalAmount | money }}</span>
           <p class="at">
-            <strong [class.late]="isLate(order)">{{ order.orderDateTime | when: 'day' }}</strong>
-            <span>{{ order.orderDateTime | when: 'time' }}</span>
+            @if (late(order); as ago) {
+              <strong class="late">{{ order.orderDateTime | when: 'day' }}</strong>
+              <span>{{ ago }}</span>
+            } @else {
+              <strong>{{ order.orderDateTime | when: 'day' }}</strong>
+              <span>{{ order.orderDateTime | when: 'time' }}</span>
+            }
           </p>
           <div class="end">
             @if (end(); as template) {
@@ -77,13 +86,12 @@ export class OrderRowsComponent {
   private readonly clock = inject(Clock);
 
   readonly orders = input.required<MedicineOrderSummary[]>();
-  /** Every medicine on a line of its own, for whoever packs them. */
+  /** A line for each medicine, always with its number, for whoever confirms or packs them. */
   readonly inFull = input(false, { transform: booleanAttribute });
   protected readonly end = contentChild<TemplateRef<{ $implicit: MedicineOrderSummary }>>('end');
 
-  protected what({ items }: MedicineOrderSummary): string[] {
-    return this.inFull() ? orderLines(items) : [orderSummary(items)];
-  }
+  protected readonly summary = orderSummary;
+  protected readonly label = medicineLabel;
 
   /** The number to call it by, and the other side: the pharmacy to its customer, the customer to everyone else. */
   protected who(order: MedicineOrderSummary): string {
@@ -99,8 +107,9 @@ export class OrderRowsComponent {
     return this.auth.hasRole(RoleNames.Admin) ? order.store?.storeName : undefined;
   }
 
-  protected isLate({ status, orderDateTime }: MedicineOrderSummary): boolean {
-    const open = status !== 'Delivered' && status !== 'Cancelled';
-    return open && daysUntil(orderDateTime, this.clock.now()) < -PATIENCE;
+  /** "3 days ago", when it should have arrived by now. */
+  protected late(order: MedicineOrderSummary): string {
+    const now = this.clock.now();
+    return isLate(order, now) ? `${plural(-daysUntil(order.orderDateTime, now), 'day')} ago` : '';
   }
 }

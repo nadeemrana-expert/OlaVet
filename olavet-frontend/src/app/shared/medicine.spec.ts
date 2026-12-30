@@ -1,6 +1,6 @@
 import { plain } from '../../testing';
-import { OrderItem } from '../core/models';
-import { medicineLabel, orderLines, orderSummary } from './medicine';
+import { MedicineOrderSummary, OrderItem, OrderStatus } from '../core/models';
+import { isLate, medicineLabel, orderSummary } from './medicine';
 
 const item = (medicineName: string, mg: number | null, quantity = 1) =>
   ({ medicineName, mg, quantity }) as OrderItem;
@@ -19,10 +19,17 @@ describe('medicine names', () => {
     const [a, b, c] = [item('Meloxicam', 1, 2), item('Omeprazole', 20), item('Bandage', null)];
     expect(plain(orderSummary([a, b]))).toBe('2 × Meloxicam 1 mg + Omeprazole 20 mg');
     expect(plain(orderSummary([b, a, c]))).toBe('Omeprazole 20 mg + 2 more');
-    expect(orderLines([b, a, c]).map(plain)).toEqual([
-      'Omeprazole 20 mg',
-      '2 × Meloxicam 1 mg',
-      'Bandage',
-    ]);
+  });
+});
+
+describe('a late order', () => {
+  it('is still open after more than two days of the clinic', () => {
+    const late = (orderDateTime: string, status: OrderStatus = 'Pending') =>
+      isLate({ orderDateTime, status } as MedicineOrderSummary, '2026-12-30');
+    expect(late('2026-12-27T18:59:00Z')).toBe(true); // 11:59 PM on the 27th
+    expect(late('2026-12-27T19:00:00Z')).toBe(false); // midnight
+    expect(late('2026-12-01T09:00:00Z', 'Dispatched')).toBe(true);
+    expect(late('2026-12-01T09:00:00Z', 'Delivered')).toBe(false);
+    expect(late('2026-12-01T09:00:00Z', 'Cancelled')).toBe(false);
   });
 });

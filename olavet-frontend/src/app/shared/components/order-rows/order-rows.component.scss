@@ -35,9 +35,15 @@ li {
 .row-title {
   grid-area: title;
   line-height: inherit;
+}
+/* As on a packing slip: how many in a column, what beside it. */
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.4rem;
 
-  span {
-    display: block;
+  b {
+    font-weight: inherit;
   }
 }
 .line {
@@ -47,9 +53,10 @@ li {
 }
 .who {
   color: var(--ink);
-}
-.place::before {
-  content: ', ';
+
+  &:has(+ .place)::after {
+    content: ', ';
+  }
 }
 .price {
   grid-area: price;
@@ -67,6 +74,13 @@ li {
   color: var(--ink-soft);
 }
 
+/* An address goes to the next line as a whole. */
+@container (min-width: 521px) {
+  .place {
+    display: inline-block;
+  }
+}
+
 /* Plenty of room: where it goes in a column of its own. */
 @container (min-width: 861px) {
   li {
@@ -81,15 +95,15 @@ li {
   .who {
     grid-area: who;
     font-size: var(--text-m);
+
+    &:has(+ .place)::after {
+      content: none;
+    }
   }
   .place {
     grid-area: place;
     color: var(--ink-soft);
     font-size: var(--text-m);
-
-    &::before {
-      content: none;
-    }
   }
   .price {
     text-align: right;

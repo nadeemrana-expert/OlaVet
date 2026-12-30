@@ -3,15 +3,13 @@ import { RouterLink } from '@angular/router';
 import { map, of } from 'rxjs';
 import { InventoryItem, OrderStatus } from '../../../core/models';
 import { AuthService } from '../../../core/services/auth.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
 import { StoreService } from '../../../core/services/store.service';
 import { Clock } from '../../../shared/clock';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { OrderRowsComponent } from '../../../shared/components/order-rows/order-rows.component';
 import { OrderStepComponent } from '../../../shared/components/order-rows/order-step.component';
-import { ReviewRowsComponent } from '../../../shared/components/review-rows/review-rows.component';
 import { load } from '../../../shared/load';
-import { LOW_STOCK, medicineLabel } from '../../../shared/medicine';
+import { LOW_STOCK, isLate, medicineLabel } from '../../../shared/medicine';
 import { plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 
@@ -26,20 +24,12 @@ const GROUPS: { title: string; status: OrderStatus }[] = [
 @Component({
   selector: 'app-store-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    RouterLink,
-    LoadStateComponent,
-    OrderRowsComponent,
-    OrderStepComponent,
-    ReviewRowsComponent,
-    WhenPipe,
-  ],
+  imports: [RouterLink, LoadStateComponent, OrderRowsComponent, OrderStepComponent, WhenPipe],
   templateUrl: './store-home.component.html',
   styleUrl: './store-home.component.scss',
 })
 export class StoreHomeComponent {
   private readonly stores = inject(StoreService);
-  private readonly dashboard = inject(DashboardService);
   protected readonly storeId = inject(AuthService).currentUser()?.storeId;
   protected readonly now = inject(Clock).now;
 
@@ -56,12 +46,13 @@ export class StoreHomeComponent {
       ? this.stores.getWithInventory(this.storeId).pipe(map((store) => lowIn(store.inventory)))
       : of([]),
   );
-  protected readonly comments = load(() => this.dashboard.getLatestComments());
 
   protected readonly summary = computed(() => {
-    const open = this.orders.value()?.totalCount;
-    if (open === undefined) return '';
-    return open ? `, ${plural(open, 'order')} to deliver` : ', every order delivered';
+    const open = this.orders.value();
+    if (!open) return '';
+    if (!open.totalCount) return ', every order delivered';
+    const late = open.items.filter((order) => isLate(order, this.now())).length;
+    return `, ${plural(open.totalCount, 'order')} to deliver${late ? `, ${late} late` : ''}`;
   });
 }
 

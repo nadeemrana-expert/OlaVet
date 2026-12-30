@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   DashboardStats,
@@ -32,18 +32,6 @@ export class DashboardService {
   getRecentReviews(count = 10): Observable<Review[]> {
     const params = new HttpParams().set('count', count);
     return this.http.get<Review[]>(`${this.apiUrl}/recent-reviews`, { params });
-  }
-
-  /** What owners wrote in the last month, at most three, the newest first. Stars alone say little on a home page. */
-  getLatestComments(): Observable<Review[]> {
-    const aMonthAgo = Date.now() - 30 * 86_400_000;
-    return this.getRecentReviews(20).pipe(
-      map((reviews) =>
-        reviews
-          .filter((r) => r.comments?.trim() && Date.parse(r.reviewDateTime) >= aMonthAgo)
-          .slice(0, 3),
-      ),
-    );
   }
 
   getAppointmentStats(): Observable<AppointmentStats> {

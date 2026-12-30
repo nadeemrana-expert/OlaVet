@@ -41,17 +41,16 @@ describe('OrderRowsComponent', () => {
   it('says what was ordered, for how much, when, and how far it is', () => {
     const row = show('PetOwner').querySelector('li')!;
     expect(textOf(row.querySelector('.row-title'))).toBe('2 × Meloxicam 1 mg + Omeprazole 20 mg');
-    expect(textOf(row.querySelector('.price'))).toBe('PKR 1,250');
+    expect(textOf(row.querySelector('.price'))).toBe('Rs 1,250');
     expect(textOf(row.querySelector('.at'))).toBe('Today 8:00 AM');
     expect(textOf(row.querySelector('.end'))).toBe('Delivered');
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/orders/12');
   });
 
-  it('gives every medicine a line of its own when they are to be packed', () => {
-    const titles = (inFull: boolean) =>
-      [...show('StoreManager', [order], inFull).querySelectorAll('.row-title span')].map(textOf);
-    expect(titles(true)).toEqual(['2 × Meloxicam 1 mg', 'Omeprazole 20 mg']);
-    expect(titles(false)).toHaveLength(1);
+  it('is a packing slip where they are packed: a line for each medicine, always with its number', () => {
+    const row = show('StoreManager', [order], true);
+    const lines = [...row.querySelectorAll('.item')].map(textOf);
+    expect(lines).toEqual(['2 × Meloxicam 1 mg', '1 × Omeprazole 20 mg']);
   });
 
   it('names the other side: the pharmacy to its customer, the customer and the address to it, both to an admin', () => {
@@ -61,7 +60,7 @@ describe('OrderRowsComponent', () => {
     expect(line('Admin')).toBe('#12, Ann Owner PetCare Pharmacy');
   });
 
-  it('points out an open order that has waited for more than two days', () => {
+  it('says how long an open order has waited once that is more than two days', () => {
     const since = (day: string, status: MedicineOrderSummary['status']) => ({
       ...order,
       medicineOrderId: +day,
@@ -73,6 +72,10 @@ describe('OrderRowsComponent', () => {
       since('27', 'Dispatched'),
       since('26', 'Delivered'),
     ]);
-    expect([...element.querySelectorAll('.late')].map(textOf)).toEqual(['Sun 27 Dec']);
+    expect([...element.querySelectorAll('.at')].map(textOf)).toEqual([
+      'Mon 28 Dec 10:00 AM',
+      'Sun 27 Dec 3 days ago',
+      'Sat 26 Dec 10:00 AM',
+    ]);
   });
 });
