@@ -200,13 +200,19 @@ describe('PetDetailComponent', () => {
     expect(page.all('.btn-primary')).toEqual(['Save the record']);
   });
 
-  it('removes a pet for an admin, who hears first what that means for its visits', async () => {
-    const said = vi.spyOn(NotificationService.prototype, 'success');
+  it('keeps a pet that still has visits booked', async () => {
+    const said = vi.spyOn(NotificationService.prototype, 'error');
     const page = await open('Admin', ['pets.delete'], { visits: [visit], lab: [tests] });
     await page.press('Remove');
-    expect(page.all('dialog')[0]).toContain(
-      '2 visits are still booked. Cancel them first, or the owner gets no refund.',
-    );
+    expect(said).toHaveBeenCalledWith('Bruno still has 2 visits booked', 'Cancel them first.');
+    expect(page.all('dialog h2')).toEqual([]);
+  });
+
+  it('removes a pet for an admin, who hears first what that means', async () => {
+    const said = vi.spyOn(NotificationService.prototype, 'success');
+    const page = await open('Admin', ['pets.delete']);
+    await page.press('Remove');
+    expect(page.all('dialog')[0]).toContain('Nobody can open its page');
     page.http.expectNone('/api/pets/1');
     await page.press('Remove Bruno');
     const request = page.request('/pets/1');

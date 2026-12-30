@@ -139,4 +139,36 @@ public sealed class PetServiceTests : IDisposable
         (await service.GetByIdAsync(_annsDog.PetId)).ErrorType.Should().Be(ErrorType.NotFound);
         (await service.GetPagedAsync(1, 10)).Data!.Items.Select(p => p.Name).Should().Equal("Fido");
     }
+
+    [Fact]
+    public async Task APetWithBookedVisits_IsKept_UntilTheyAreCancelled()
+    {
+        var now = DateTime.UtcNow;
+        var atVet = new VetAppointment
+        {
+            Pet = _annsDog, PetOwner = _ann, VetId = 1, AppointmentDateTime = now.AddDays(3), Status = AppointmentStatus.Confirmed,
+        };
+        var atLab = new LabAppointment
+        {
+            Pet = _annsDog, PetOwner = _ann, LabId = 1, AppointmentDateTime = now.AddDays(5), Status = AppointmentStatus.Pending,
+        };
+        var longAgo = new VetAppointment
+        {
+            Pet = _annsDog, PetOwner = _ann, VetId = 1, AppointmentDateTime = now.AddDays(-3), Status = AppointmentStatus.Confirmed,
+        };
+        _db.AddRange(atVet, atLab, longAgo);
+        await _db.SaveChangesAsync();
+        var service = As(FakeCurrentUser.Owner(_ann.PetOwnerId));
+
+        (await service.DeleteAsync(_annsDog.PetId)).Error.Should().Be("Rex still has 2 visits booked. Cancel them first.");
+
+        atVet.Status = AppointmentStatus.Cancelled;
+        await _db.SaveChangesAsync();
+        (await service.DeleteAsync(_annsDog.PetId)).Error.Should().Be("Rex still has a visit booked. Cancel it first.");
+        _annsDog.IsActive.Should().BeTrue();
+
+        atLab.Status = AppointmentStatus.Cancelled;
+        await _db.SaveChangesAsync();
+        (await service.DeleteAsync(_annsDog.PetId)).IsSuccess.Should().BeTrue("a visit in the past has nothing left to cancel");
+    }
 }

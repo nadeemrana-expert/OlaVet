@@ -10,6 +10,7 @@ using OlaVet.Application.Security;
 using OlaVet.Application.Services.Interfaces;
 using OlaVet.Domain.Common;
 using OlaVet.Domain.Entities;
+using OlaVet.Domain.Enums;
 using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
@@ -129,6 +130,15 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimePr
             return Result.Failure(denied.Error!, denied.ErrorType);
         }
 
+        // Removing the pet would hide its visits with it, and nobody could cancel them for a refund.
+        var booked = await CountBookedVisitsAsync(id, ct);
+        if (booked > 0)
+        {
+            return Result.Failure(booked == 1
+                ? $"{pet!.Name} still has a visit booked. Cancel it first."
+                : $"{pet!.Name} still has {booked} visits booked. Cancel them first.");
+        }
+
         unitOfWork.Pets.SoftDelete(pet!);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Pet {PetId} deleted", id);
@@ -136,6 +146,15 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimePr
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private async Task<int> CountBookedVisitsAsync(int petId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return await unitOfWork.VetAppointments.CountAsync(a => a.PetId == petId && a.AppointmentDateTime >= now
+                && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed), ct)
+            + await unitOfWork.LabAppointments.CountAsync(a => a.PetId == petId && a.AppointmentDateTime >= now
+                && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed), ct);
+    }
 
     /// <summary>
     /// Null when the current user may change the pet: its owner, or an admin (the permission check keeps everyone

@@ -46,11 +46,11 @@ export class RecordRowsComponent {
     return canEdit && this.open() === `${recordId}`;
   }
 
-  /** A record without a vet came from the owner, or was put in by the clinic. */
+  /** Without a vet it came from the owner or an admin, and only the owner can tell which. */
   protected author({ vetId, vetName, canEdit }: MedicalRecord): string {
     const { vetId: ownVetId } = this.auth.currentUser() ?? {};
     if (vetId) return vetId === ownVetId ? 'by you' : (vetName ?? '');
-    if (!this.auth.hasRole(RoleNames.PetOwner)) return 'added by the owner';
+    if (!this.auth.hasRole(RoleNames.PetOwner)) return 'without a vet';
     return canEdit ? 'added by you' : 'added by the clinic';
   }
 

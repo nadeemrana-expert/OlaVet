@@ -131,14 +131,17 @@ export class PetDetailComponent {
   );
 
   protected readonly removing = signal(false);
-  protected readonly removal = computed(() => {
-    const gone = 'Nobody can open its page or its records any more, its owner included.';
+
+  /** A pet with visits ahead stays: without its page nobody could cancel them for a refund. */
+  protected askToRemove(): void {
     const booked = this.ahead().length;
-    if (!booked) return gone;
-    const visits = booked === 1 ? 'A visit is' : `${booked} visits are`;
-    const them = booked === 1 ? 'it' : 'them';
-    return `${gone}\n\n${visits} still booked. Cancel ${them} first, or the owner gets no refund.`;
-  });
+    if (!booked) return this.removing.set(true);
+    const visits = booked === 1 ? 'a visit' : `${booked} visits`;
+    this.notify.error(
+      `${this.pet.value()?.name} still has ${visits} booked`,
+      `Cancel ${booked === 1 ? 'it' : 'them'} first.`,
+    );
+  }
 
   constructor() {
     pageTitle(() => this.pet.value()?.name);

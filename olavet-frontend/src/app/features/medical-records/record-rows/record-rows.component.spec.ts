@@ -79,7 +79,7 @@ describe('RecordRowsComponent', () => {
     expect(texts('li')).toEqual([
       'Wed 28 Oct Healthy. Boosters given. Next due in a year. Report Dr. Sana Malik',
       // Without a diagnosis the kind of record is its title, and isn't said twice.
-      '7 Jul 2025 Vaccination First vaccinations. added by the owner card.pdf (340 kB) Edit the record of 7 Jul 2025',
+      '7 Jul 2025 Vaccination First vaccinations. without a vet card.pdf (340 kB) Edit the record of 7 Jul 2025',
     ]);
   });
 

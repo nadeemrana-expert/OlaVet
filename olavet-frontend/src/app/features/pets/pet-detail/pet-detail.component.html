@@ -15,7 +15,7 @@
             <a routerLink="edit">Edit</a>
           }
           @if (canRemove) {
-            <button type="button" class="link-button" (click)="removing.set(true)">Remove</button>
+            <button type="button" class="link-button" (click)="askToRemove()">Remove</button>
           }
         </p>
       </div>
@@ -158,7 +158,7 @@
   <app-confirm-dialog
     [isOpen]="removing()"
     [title]="'Remove ' + pet.name + '?'"
-    [message]="removal()"
+    message="Nobody can open its page or its records any more, its owner included."
     [confirmText]="'Remove ' + pet.name"
     (confirmed)="remove()"
     (cancelled)="removing.set(false)"
