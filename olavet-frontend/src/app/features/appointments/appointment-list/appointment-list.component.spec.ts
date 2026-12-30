@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AppointmentListComponent } from './appointment-list.component';
 import { LabAppointmentSummary, VetAppointment } from '../../../core/models';
-import { TestPage, pageOf } from '../../../../testing';
+import { TestPage, pageOf, textOf } from '../../../../testing';
 
 const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
 
@@ -130,7 +130,12 @@ describe('AppointmentListComponent', () => {
 
     const booker = await open('Admin', '/appointments', ['appointments.create']);
     await booker.answer('/appointments/vet', pageOf([]));
-    expect(booker.text).toContain('Book tests Book a visit');
+    const button = () => booker.screen.querySelector('.page-header .btn');
+    expect(textOf(button())).toBe('Book a visit');
+    await booker.press('Lab tests');
+    await booker.answer('/appointments/lab', pageOf([]));
+    expect(textOf(button())).toBe('Book tests');
+    expect(button()!.getAttribute('href')).toBe('/appointments/new?kind=lab');
   });
 
   it('can try again after a failure', async () => {

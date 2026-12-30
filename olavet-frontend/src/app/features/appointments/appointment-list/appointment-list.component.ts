@@ -78,8 +78,8 @@ export class AppointmentListComponent {
 
   /** The names a search looks through, without the reader's own. */
   protected readonly searchIn = computed(() => {
-    if (this.kind() === 'vet') return this.isVet ? 'pet or owner' : 'pet, owner or vet';
-    return this.bothKinds ? 'pet, owner or lab' : 'pet or owner';
+    if (this.kind() === 'vet') return this.isVet ? 'Pet or owner' : 'Pet, owner or vet';
+    return this.bothKinds ? 'Pet, owner or lab' : 'Pet or owner';
   });
 
   protected readonly list = load(

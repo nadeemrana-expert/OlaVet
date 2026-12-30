@@ -1,10 +1,9 @@
 <div class="page-header">
   <h1>Appointments</h1>
   @if (canBook) {
-    <div class="actions">
-      <a routerLink="new" [queryParams]="{ kind: 'lab' }" class="btn btn-outline">Book tests</a>
-      <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Book a visit</a>
-    </div>
+    <a routerLink="new" [queryParams]="{ kind: kind() }" class="btn btn-primary"
+      ><app-icon name="plus" /> {{ kind() === 'lab' ? 'Book tests' : 'Book a visit' }}</a
+    >
   }
 </div>
 
@@ -70,7 +69,7 @@
         }
       </select>
       <app-search-box
-        [placeholder]="'Search ' + searchIn()"
+        [placeholder]="searchIn()"
         [value]="filters.value().search"
         (searchChange)="filters.set({ search: $event.trim() })"
       />

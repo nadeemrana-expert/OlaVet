@@ -20,13 +20,19 @@ import { IconComponent } from '../icon/icon.component';
     <div class="search-box">
       <app-icon name="search" />
       <input
+        #input
         [formControl]="searchControl"
         [placeholder]="placeholder()"
-        [attr.aria-label]="placeholder()"
+        [attr.aria-label]="'Search: ' + placeholder()"
         type="search"
       />
       @if (typed()) {
-        <button type="button" class="clear-btn" (click)="clear()" aria-label="Clear search">
+        <button
+          type="button"
+          class="clear-btn"
+          (click)="clear(); input.focus()"
+          aria-label="Clear search"
+        >
           <app-icon name="close" [size]="16" />
         </button>
       }
@@ -46,8 +52,12 @@ import { IconComponent } from '../icon/icon.component';
         pointer-events: none;
       }
       input {
-        padding-inline: 2.5rem;
+        padding-inline: 2.5rem 0.75rem;
         color: var(--ink);
+
+        &:has(+ .clear-btn) {
+          padding-right: 2.5rem;
+        }
       }
       /* The browser's own clear button would sit next to ours. */
       input::-webkit-search-cancel-button {
@@ -74,7 +84,8 @@ import { IconComponent } from '../icon/icon.component';
 export class SearchBoxComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly placeholder = input('Search...');
+  /** What it looks through, "Pet or owner": the magnifying glass already says that it searches. */
+  readonly placeholder = input('Name');
   /** The term the list already has, e.g. from the address. */
   readonly value = input('');
   readonly debounce = input(400);
