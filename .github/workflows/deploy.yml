@@ -137,3 +137,5 @@ jobs:
           status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$APP_URL/api/pets")
           echo "GET $APP_URL/api/pets -> $status"
           test "$status" = "401"
+          # What the sign-in page wakes the API with.
+          curl -fsS --max-time 60 "$APP_URL/api/health" | grep -q Healthy
