@@ -207,6 +207,8 @@ One of many (an owner, a patient) is chosen by typing a few letters, never by an
 `<app-picker inputId="owner" formControlName="owner" [find]="find.owners" />` with
 [`Finders`](../olavet-frontend/src/app/shared/components/picker/finders.ts).
 
+A file is chosen with `<app-file-field label="Attach a file" [(file)]="draftFile" />`, which knows what the API accepts.
+
 ## Phones
 
 The same pages at 390px, without sideways scrolling: the tab bar has what the role uses most, the menu has the rest.
