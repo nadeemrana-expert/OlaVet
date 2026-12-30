@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { BrandComponent } from '../../shared/components/brand/brand.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TabBarComponent } from '../tab-bar/tab-bar.component';
 
@@ -8,7 +10,14 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterOutlet, BrandComponent, SidebarComponent, TabBarComponent],
+  imports: [
+    RouterLink,
+    RouterOutlet,
+    BrandComponent,
+    ConfirmDialogComponent,
+    SidebarComponent,
+    TabBarComponent,
+  ],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <a class="skip" href="#content" (click)="skip($event, content)">Skip to content</a>
@@ -30,6 +39,15 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
       </main>
     </div>
     <app-tab-bar [menuOpen]="menuOpen()" (menu)="menuOpen.set(true)" />
+    <app-confirm-dialog
+      [isOpen]="unsaved.asking()"
+      title="Leave without saving?"
+      message="Your changes on this page haven't been saved yet."
+      confirmText="Leave"
+      cancelText="Stay"
+      (confirmed)="unsaved.answer(true)"
+      (cancelled)="unsaved.answer(false)"
+    />
   `,
   styles: [
     `
@@ -101,6 +119,8 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
   ],
 })
 export class ShellComponent {
+  protected readonly unsaved = inject(UnsavedChanges);
+
   /** Phones only: the whole menu slides in over the page. */
   protected readonly menuOpen = signal(false);
 

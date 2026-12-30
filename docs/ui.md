@@ -184,7 +184,9 @@ Filters, tabs and the page number live in the address through
 
 `.form-page` (680px at most), `.form-group` with the label above, `.hint` under a field for what the label can't say, and
 `.error` in the same place once the field was left. Only ask for what is used; mark the few optional fields "(optional)".
-A long editor (hours, stock, fees) keeps its Save button in a `.save-bar` that stays in sight.
+A long editor (hours, stock, fees) keeps its Save button in a `.save-bar` that stays in sight, and tells
+[`UnsavedChanges`](../olavet-frontend/src/app/shared/unsaved-changes.ts) when something isn't saved, so that leaving asks
+first.
 
 One of a few (a pet, a time, a species) is a set of tiles, each the label of its radio button, so all of them can be seen
 and compared; a `select` is for a longer list of plain words:

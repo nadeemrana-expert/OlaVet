@@ -13,6 +13,7 @@ import { ROLE_LABELS } from '../../core/constants/permissions';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { BrandComponent } from '../../shared/components/brand/brand.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { navItemsFor } from './nav-items';
 
 /** The menu for the signed-in role, with the account at its foot. On phones it slides in over the page. */
@@ -26,6 +27,7 @@ import { navItemsFor } from './nav-items';
 })
 export class SidebarComponent {
   private readonly auth = inject(AuthService);
+  private readonly unsaved = inject(UnsavedChanges);
 
   /** On phones the menu is hidden until opened from the top bar. */
   readonly open = input(false);
@@ -49,8 +51,8 @@ export class SidebarComponent {
     this.navigated.emit();
   }
 
-  protected logout(): void {
+  protected async logout(): Promise<void> {
     this.userMenuOpen.set(false);
-    this.auth.logout();
+    if (await this.unsaved.mayLeave()) this.auth.logout();
   }
 }

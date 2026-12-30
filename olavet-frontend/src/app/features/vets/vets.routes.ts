@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { permissionGuard, roleGuard } from '../../core/guards/auth.guard';
 import { Permissions, RoleNames } from '../../core/constants/permissions';
+import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 
 export const vetsRoutes: Routes = [
   {
@@ -26,6 +27,7 @@ export const vetsRoutes: Routes = [
     title: 'Weekly hours',
     loadComponent: () => import('./vet-hours/vet-hours.component').then((m) => m.VetHoursComponent),
     canActivate: [permissionGuard(Permissions.VetsUpdate)],
+    canDeactivate: [unsavedChangesGuard],
   },
   {
     path: ':id/edit',
