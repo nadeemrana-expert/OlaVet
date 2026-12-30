@@ -12,22 +12,7 @@
   }
 }
 
-/* The month in figures, with its days beside them. */
-.revenue {
-  margin-top: 2.75rem;
-
-  h2 {
-    margin-bottom: 0.6rem;
-  }
-}
-.month {
-  display: grid;
-  gap: 1.5rem 3rem;
-
-  @media (min-width: 721px) {
-    grid-template-columns: 16rem minmax(0, 1fr);
-  }
-}
+/* The month in figures. */
 .total {
   color: var(--ink-soft);
   font-size: var(--text-m);
@@ -42,13 +27,17 @@
   }
 }
 dl {
-  margin-top: 1rem;
+  margin-top: 0.9rem;
 
   div {
     display: flex;
     justify-content: space-between;
-    padding-block: 0.55rem;
+    padding-block: 0.5rem;
     border-top: 1px solid var(--line);
+
+    &:last-child {
+      padding-bottom: 0;
+    }
   }
   dt {
     color: var(--ink-soft);

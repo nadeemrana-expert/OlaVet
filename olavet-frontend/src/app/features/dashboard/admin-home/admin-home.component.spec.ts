@@ -27,13 +27,6 @@ const review = (rating: number, comments: string | null, reviewDateTime: string)
   comments,
   reviewDateTime,
 });
-const revenueOf = (date: string, vetRevenue: number) => ({
-  date,
-  vetRevenue,
-  labRevenue: 0,
-  storeRevenue: 0,
-  totalRevenue: vetRevenue,
-});
 
 describe('comparison', () => {
   it('says how two periods compare, when there is something to compare with', () => {
@@ -78,11 +71,6 @@ describe('AdminHomeComponent', () => {
       '/dashboard/payments',
       { totalRevenue: 60_000 },
       { startDate: '2026-10-31', endDate: '2026-11-29' },
-    );
-    await page.answer(
-      '/dashboard/revenue-trend',
-      [revenueOf('2026-12-29', 5_000), revenueOf('2026-12-30', 700)],
-      { days: '31' },
     );
     await page.answer('/dashboard/recent-reviews', waiting.reviews ?? []);
     page.http.verify();
@@ -144,18 +132,17 @@ describe('AdminHomeComponent', () => {
         review(1, 'Never again.', '2026-11-20T05:00:00Z'),
       ],
     });
-    expect(page.all('.side h2')).toEqual(['What went wrong']);
+    expect(page.all('.side h2')).toEqual(['What went wrong', 'Revenue, last 30 days']);
     expect(page.all('app-review-rows li p')).toEqual(['We waited an hour.']);
     TestBed.resetTestingModule();
-    expect((await open({ reviews: [] })).all('.side')).toEqual([]);
+    expect((await open({ reviews: [] })).all('.side h2')).toEqual(['Revenue, last 30 days']);
   });
 
-  it('shows the revenue of whole days, and every day of it in a table', async () => {
+  it('says how the month went, compared with the one before, and where it came from', async () => {
     const page = await open({});
     expect(page.all('.total')).toEqual(['Rs 90,000 50% more than the 30 days before']);
-    expect(page.all('.month dl')).toEqual([
+    expect(page.all('.side dl')).toEqual([
       'Vet visits Rs 60,000 Lab tests Rs 20,000 Pharmacy Rs 10,000',
     ]);
-    expect(page.all('tbody tr')).toEqual(['29 Dec 5,000 0 0 5,000']);
   });
 });

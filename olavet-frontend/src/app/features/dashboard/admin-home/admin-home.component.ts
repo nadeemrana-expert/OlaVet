@@ -17,7 +17,6 @@ import { isLate } from '../../../shared/medicine';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { PluralPipe, plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
-import { RevenueChartComponent } from './revenue-chart.component';
 
 /** How two periods compare: "12% more than the 30 days before". Nothing when there is nothing to compare with. */
 export function comparison(amount: number, before: number): string {
@@ -36,7 +35,6 @@ export function comparison(amount: number, before: number): string {
     AppointmentRowsComponent,
     LoadStateComponent,
     ReviewRowsComponent,
-    RevenueChartComponent,
     VisitStepComponent,
     MoneyPipe,
     PluralPipe,
@@ -105,15 +103,13 @@ export class AdminHomeComponent {
 
   /** Thirty whole days: today has hardly begun. */
   protected readonly revenue = load(this.today, (today) =>
-    forkJoin({
-      paid: this.dashboard.getPaymentStats(addDays(today, -30), addDays(today, -1)),
-      before: this.dashboard.getPaymentStats(addDays(today, -60), addDays(today, -31)),
-      days: this.dashboard.getRevenueTrend(31),
-    }).pipe(
-      map(({ paid, before, days }) => ({
-        paid,
+    forkJoin([
+      this.dashboard.getPaymentStats(addDays(today, -30), addDays(today, -1)),
+      this.dashboard.getPaymentStats(addDays(today, -60), addDays(today, -31)),
+    ]).pipe(
+      map(([paid, before]) => ({
+        ...paid,
         change: comparison(paid.totalRevenue, before.totalRevenue),
-        days: days.slice(0, -1),
       })),
     ),
   );
