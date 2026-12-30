@@ -1,160 +1,114 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PetOwnerService } from '../../../core/services/pet-owner.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { forkJoin, map } from 'rxjs';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { PetOwnerWithPets, WalletTransaction } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
-import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
-import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { IconComponent, speciesIcon } from '../../../shared/components/icon/icon.component';
+import { pageTitle } from '../../../core/page-title.strategy';
+import { AppointmentService } from '../../../core/services/appointment.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { PetOwnerService } from '../../../core/services/pet-owner.service';
+import { PetService } from '../../../core/services/pet.service';
+import { AppointmentItem, appointmentItem, isOpen, isOver } from '../../../shared/appointment-item';
+import { Clock } from '../../../shared/clock';
+import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
+import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { PetAvatarComponent } from '../../../shared/components/pet-avatar/pet-avatar.component';
+import { WalletRowsComponent } from '../../../shared/components/wallet-rows/wallet-rows.component';
+import { load } from '../../../shared/load';
+import { patientFacts } from '../../../shared/pet';
+import { WhenPipe } from '../../../shared/pipes/when.pipe';
+import { ownersTitle } from '../owners-title';
+import { OwnerWalletComponent } from '../owner-wallet/owner-wallet.component';
 
+/** How many past visits stand on the page before someone asks for the rest. */
+const LATEST = 5;
+
+/** An owner on the phone or at the desk: how to reach them, their pets and visits, and for an admin their wallet. */
 @Component({
   selector: 'app-pet-owner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    MoneyPipe,
-    DatePipe,
     RouterLink,
-    LoadingSpinnerComponent,
-    AvatarComponent,
-    EmptyStateComponent,
+    AppointmentRowsComponent,
     IconComponent,
+    LoadStateComponent,
+    OwnerWalletComponent,
+    PaginationComponent,
+    PetAvatarComponent,
+    VisitStepComponent,
+    WalletRowsComponent,
+    WhenPipe,
   ],
-  template: `
-    @if (loading()) {
-      <app-loading-spinner message="Loading owner…" />
-    } @else if (owner(); as owner) {
-      <a routerLink="/pet-owners" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-      <div class="page-header">
-        <h1>{{ owner.ownerName }}</h1>
-        @if (canEdit()) {
-          <a [routerLink]="['edit']" class="btn btn-outline"><app-icon name="edit" /> Edit</a>
-        }
-      </div>
-      <dl class="facts panel">
-        <div>
-          <dt>Phone</dt>
-          <dd>{{ owner.contactNumber || 'Not given' }}</dd>
-        </div>
-        <div>
-          <dt>Email</dt>
-          <dd>{{ owner.email }}</dd>
-        </div>
-        <div>
-          <dt>Address</dt>
-          <dd>{{ owner.homeAddress || 'Not given' }}</dd>
-        </div>
-        <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
-        @if (owner.wallet !== null && owner.wallet !== undefined) {
-          <div>
-            <dt>Wallet balance</dt>
-            <dd>{{ owner.wallet | money }}</dd>
-          </div>
-        }
-      </dl>
-      @if (owner.pets.length) {
-        <section>
-          <h2>Pets</h2>
-          <ul class="rows">
-            @for (pet of owner.pets; track pet.petId) {
-              <li>
-                <app-avatar [icon]="icon(pet.species)" [size]="44" />
-                <div>
-                  <p class="row-title">
-                    <a class="pet-chip" [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
-                  </p>
-                  <p class="row-meta">{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</p>
-                </div>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-      @if (wallet().length) {
-        <section>
-          <h2>Wallet history</h2>
-          <div class="table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>What</th>
-                  <th class="num">Amount</th>
-                  <th class="num">Balance</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (t of wallet(); track t.walletTransactionId) {
-                  <tr>
-                    <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
-                    <td>{{ t.reference || t.type }}</td>
-                    <td class="num" [class.in]="t.amount > 0">
-                      {{ t.amount > 0 ? '+' : '' }}{{ t.amount | money }}
-                    </td>
-                    <td class="num">{{ t.balanceAfter | money }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-      }
-    } @else {
-      <a routerLink="/pet-owners" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-      <app-empty-state icon="users" title="This owner could not be found" />
-    }
-  `,
-  styles: [
-    `
-      section {
-        margin-top: 2rem;
-      }
-      h2 {
-        margin-bottom: 0.8rem;
-      }
-      .in {
-        color: var(--good);
-      }
-    `,
-  ],
+  templateUrl: './pet-owner-detail.component.html',
+  styleUrl: './pet-owner-detail.component.scss',
 })
-export class PetOwnerDetailComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly ownerService = inject(PetOwnerService);
+export class PetOwnerDetailComponent {
+  private readonly owners = inject(PetOwnerService);
+  private readonly petService = inject(PetService);
+  private readonly appointments = inject(AppointmentService);
   private readonly auth = inject(AuthService);
+  private readonly now = inject(Clock).now;
+  private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  protected readonly icon = speciesIcon;
-  protected readonly owner = signal<PetOwnerWithPets | null>(null);
-  protected readonly wallet = signal<WalletTransaction[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly canEdit = computed(() => this.auth.hasPermission(Permissions.PetOwnersUpdate));
+  protected readonly listTitle = ownersTitle();
+  protected readonly canEdit = this.auth.hasPermission(Permissions.PetOwnersUpdate);
+  protected readonly canAddPets = this.auth.hasPermission(Permissions.PetsCreate);
+  protected readonly canBook = this.auth.hasPermission(Permissions.AppointmentsCreate);
 
-  ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.ownerService.getWithPets(id).subscribe({
-      next: (owner) => {
-        this.owner.set(owner);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
-    // The ledger is the owner's and admins' only (owners don't reach this page). Asking as a vet would get a
-    // 404 and an error toast, so don't.
-    if (this.auth.hasRole(RoleNames.Admin)) {
-      this.ownerService.getWalletTransactions(id).subscribe({
-        next: (page) => this.wallet.set(page.items),
-        error: () => this.wallet.set([]),
-      });
-    }
+  protected readonly owner = load(() => this.owners.getById(this.id));
+
+  protected readonly pets = load(() => this.petService.getByOwner(this.id));
+  protected readonly facts = patientFacts;
+
+  protected readonly visits = load(() =>
+    forkJoin([
+      this.appointments.getVetAppointmentsByOwner(this.id),
+      this.appointments.getLabAppointmentsByOwner(this.id),
+    ]).pipe(
+      map((kinds) =>
+        kinds
+          .flat()
+          .map(appointmentItem)
+          .sort((a, b) => b.at.localeCompare(a.at)),
+      ),
+    ),
+  );
+  protected readonly coming = computed(() =>
+    this.visits
+      .value()
+      ?.filter((visit) => this.isComing(visit))
+      .reverse(),
+  );
+  private readonly over = computed(
+    () => this.visits.value()?.filter((visit) => !this.isComing(visit)) ?? [],
+  );
+  protected readonly showAll = signal(false);
+  protected readonly past = computed(() =>
+    this.showAll() ? this.over() : this.over().slice(0, LATEST),
+  );
+  protected readonly hidden = computed(() => this.over().length - this.past().length);
+
+  protected readonly page = signal(1);
+  /** For the owner and admins only: a vet isn't told that there is a wallet at all. */
+  protected readonly movements = this.auth.hasRole(RoleNames.Admin)
+    ? load(
+        () => this.page(),
+        (page) => this.owners.getWalletTransactions(this.id, page, 10),
+      )
+    : undefined;
+
+  constructor() {
+    pageTitle(() => this.owner.value()?.ownerName);
+  }
+
+  protected toppedUp(): void {
+    this.page.set(1);
+    this.movements?.reload();
+  }
+
+  private isComing(visit: AppointmentItem): boolean {
+    return isOpen(visit) && !isOver(visit, this.now());
   }
 }

@@ -1,0 +1,131 @@
+<a routerLink="/pet-owners" class="back-link">
+  <app-icon name="back" [size]="16" /> {{ listTitle }}
+</a>
+@if (owner.value(); as owner) {
+  <div class="page-header">
+    <div>
+      <h1>{{ owner.ownerName }}</h1>
+      <p class="meta">
+        @if (owner.contactNumber) {
+          <a [href]="'tel:' + owner.contactNumber">{{ owner.contactNumber }}</a>
+        }
+        <a [href]="'mailto:' + owner.email">{{ owner.email }}</a>
+        @if (owner.homeAddress) {
+          <span>{{ owner.homeAddress }}</span>
+        }
+      </p>
+    </div>
+    @if (canEdit) {
+      <a routerLink="edit" class="btn btn-outline">Edit</a>
+    }
+  </div>
+
+  <div class="with-side">
+    @if (movements) {
+      <aside class="side">
+        <app-owner-wallet class="panel" [owner]="owner" (toppedUp)="toppedUp()" />
+      </aside>
+    }
+    <div>
+      <section class="section">
+        <div class="section-head">
+          <h2>Pets</h2>
+          @if (canAddPets) {
+            <a routerLink="/pets/new" [queryParams]="{ ownerId: owner.petOwnerId }">Add a pet</a>
+          }
+        </div>
+        @if (pets.value(); as pets) {
+          <ul class="rows linked pets">
+            @for (pet of pets; track pet.petId) {
+              <li>
+                <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
+                <div>
+                  <p class="row-title">
+                    <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
+                  </p>
+                  <p class="row-meta">{{ facts(pet) }}</p>
+                </div>
+                <dl>
+                  <div>
+                    <dt>Next visit</dt>
+                    @if (pet.nextVisitAt) {
+                      <dd>{{ pet.nextVisitAt | when: 'day' }}</dd>
+                    } @else {
+                      <dd class="none">None booked</dd>
+                    }
+                  </div>
+                  <div>
+                    <dt>Last visit</dt>
+                    <dd>{{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}</dd>
+                  </div>
+                </dl>
+                @if (canBook && !pet.nextVisitAt) {
+                  <a
+                    routerLink="/appointments/new"
+                    [queryParams]="{ petId: pet.petId }"
+                    class="btn-sm"
+                    >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
+                  >
+                }
+                <app-icon class="go" name="right" />
+              </li>
+            } @empty {
+              <li class="empty-line">No pets yet.</li>
+            }
+          </ul>
+        } @else {
+          <app-load-state [of]="pets" what="Their pets" />
+        }
+      </section>
+
+      @if (coming()?.length) {
+        <section class="section">
+          <h2>Coming visits</h2>
+          <app-appointment-rows [items]="coming()!" oneOwner [class.stale]="visits.loading()">
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="visits.reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        </section>
+      }
+      @if (past().length) {
+        <section class="section">
+          <h2>Past visits</h2>
+          <app-appointment-rows [items]="past()" oneOwner past [class.stale]="visits.loading()">
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="visits.reload()" />
+            </ng-template>
+          </app-appointment-rows>
+          @if (hidden()) {
+            <button type="button" class="link-button rest" (click)="showAll.set(true)">
+              Show {{ hidden() }} more
+            </button>
+          }
+        </section>
+      }
+      @if (visits.failed()) {
+        <section class="section">
+          <app-load-state [of]="visits" what="Their visits" />
+        </section>
+      }
+
+      @if (movements) {
+        <section class="section">
+          <h2>Payments and refunds</h2>
+          @if (movements.value(); as page) {
+            @if (page.items.length) {
+              <app-wallet-rows [lines]="page.items" [class.stale]="movements.loading()" />
+              <app-pagination [page]="page" (pageChange)="this.page.set($event)" />
+            } @else {
+              <p class="empty-line">Nothing has been paid in or out yet.</p>
+            }
+          } @else {
+            <app-load-state [of]="movements" what="Payments and refunds" />
+          }
+        </section>
+      }
+    </div>
+  </div>
+} @else {
+  <app-load-state [of]="owner" what="This owner" />
+}

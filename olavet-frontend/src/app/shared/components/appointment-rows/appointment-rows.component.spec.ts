@@ -41,6 +41,7 @@ const tests = {
       [byDay]="byDay()"
       [past]="past()"
       [onePet]="onePet()"
+      [oneOwner]="oneOwner()"
       [next]="next()"
     >
       @if (confirming()) {
@@ -56,6 +57,7 @@ class HostComponent {
   readonly byDay = signal(false);
   readonly past = signal(false);
   readonly onePet = signal(false);
+  readonly oneOwner = signal(false);
   readonly confirming = signal(false);
   readonly next = signal<AppointmentItem | undefined>(undefined);
 }
@@ -122,6 +124,15 @@ describe('AppointmentRowsComponent', () => {
     // A vet's own visits; for their patients' lab tests, also where.
     expect(show('Vet').texts('.who')).toEqual(['Mahnoor Khan', 'Mahnoor Khan Johar Town Pet Lab']);
     expect(show('Admin').texts('.who')[0]).toBe('Mahnoor Khan Dr. Ayesha Khan');
+  });
+
+  it("leaves the owner out on the owner's own page", () => {
+    const on = (role: string) =>
+      show(role, (host) => host.oneOwner.set(true))
+        .texts('.who')
+        .join();
+    expect(on('Admin')).toBe('Dr. Ayesha Khan,Johar Town Pet Lab');
+    expect(on('Vet')).not.toContain('Mahnoor Khan');
   });
 
   it('says how it stands, or what the page puts there', () => {

@@ -1,0 +1,55 @@
+/* Level with the name, whether there is a second line or not. */
+td {
+  vertical-align: top;
+}
+app-status + a {
+  display: block;
+  font-size: var(--text-m);
+}
+.notice {
+  margin-top: 1rem;
+}
+@media (min-width: 641px) {
+  td[data-label],
+  app-status + a {
+    white-space: nowrap;
+  }
+}
+/* Rare, in every row: there for who looks for it. */
+.link-button {
+  color: var(--ink-soft);
+
+  &:hover {
+    color: var(--ink);
+  }
+}
+/* On a phone the button stands beside the name instead of under everything else. */
+@media (max-width: 640px) {
+  .table.stack {
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 1rem;
+    }
+    td {
+      grid-column: 1 / -1;
+    }
+    td:first-child {
+      grid-column: 1;
+    }
+    small {
+      font-weight: 400;
+    }
+    .actions {
+      grid-area: 1 / 2;
+      align-items: start;
+      padding: 0;
+    }
+  }
+  .link-button,
+  app-status + a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}

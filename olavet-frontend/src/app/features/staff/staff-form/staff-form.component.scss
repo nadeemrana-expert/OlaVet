@@ -1,0 +1,31 @@
+/* Names of different lengths, in two columns to run down. */
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+
+  small {
+    display: block;
+  }
+}
+
+/* The parts of a password, ticked off one by one. */
+#password-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.1rem;
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .met {
+    color: var(--good);
+  }
+  &.missing li:not(.met) {
+    color: var(--bad);
+  }
+}

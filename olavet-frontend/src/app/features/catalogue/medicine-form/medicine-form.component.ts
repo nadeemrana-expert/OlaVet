@@ -1,108 +1,125 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  FormControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { tap } from 'rxjs';
+import { SaveMedicineRequest } from '../../../core/models';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { CatalogueService } from '../../../core/services/catalogue.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { MedicineType } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { load } from '../../../shared/load';
+import { medicineLabel } from '../../../shared/medicine';
 
-/** Adds a medicine to the catalogue, or edits, retires and restores one (admins only). */
+/** Adds a medicine to the catalogue, or changes, retires and restores one (admins only). */
 @Component({
   selector: 'app-medicine-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent, IconComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ConfirmDialogComponent,
+    IconComponent,
+    LoadStateComponent,
+  ],
   templateUrl: './medicine-form.component.html',
+  styleUrl: '../catalogue-form.scss',
 })
 export class MedicineFormComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
   private readonly catalogue = inject(CatalogueService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
 
-  private readonly param = inject(ActivatedRoute).snapshot.paramMap.get('id');
-  /** Null when adding. */
-  protected readonly id = this.param === null ? null : Number(this.param);
-  protected readonly loading = signal(this.id !== null);
-  protected readonly notFound = signal(false);
+  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
   protected readonly saving = signal(false);
-  protected readonly types = signal<MedicineType[]>([]);
-
-  protected readonly form = this.fb.group({
+  protected readonly asking = signal(false);
+  protected readonly form = inject(NonNullableFormBuilder).group({
     medicineName: ['', [Validators.required, Validators.maxLength(150)]],
-    mg: new FormControl<number | null>(null, [Validators.min(1), Validators.max(100_000)]),
-    price: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(0.01),
-      Validators.max(1_000_000),
-    ]),
-    medicineTypeId: new FormControl<number | null>(null),
+    mg: [null as number | null, [Validators.min(1), Validators.max(100_000)]],
+    medicineTypeId: [null as number | null],
     manufacturer: ['', Validators.maxLength(100)],
-    description: ['', Validators.maxLength(500)],
+    price: [
+      null as number | null,
+      [Validators.required, Validators.min(0.01), Validators.max(1_000_000)],
+    ],
     requiresPrescription: [true],
-    isActive: [true],
+    description: ['', Validators.maxLength(500)],
   });
   protected readonly f = this.form.controls;
 
+  protected readonly types = load(() => this.catalogue.getMedicineTypes());
+  /** The one to change; undefined when adding. */
+  protected readonly medicine =
+    this.id === null
+      ? undefined
+      : load(() =>
+          this.catalogue.getMedicine(Number(this.id)).pipe(
+            tap((medicine) =>
+              this.form.patchValue({
+                ...medicine,
+                manufacturer: medicine.manufacturer ?? '',
+                description: medicine.description ?? '',
+              }),
+            ),
+          ),
+        );
+  protected readonly name = computed(() => {
+    const medicine = this.medicine?.value();
+    return medicine && medicineLabel(medicine);
+  });
+  protected readonly retired = linkedSignal(() => this.medicine?.value()?.isActive === false);
+
   constructor() {
-    this.catalogue
-      .getMedicineTypes()
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (types) => this.types.set(types),
-        error: () => undefined, // the type is optional, and a toast has shown
-      });
-    if (this.id === null) return;
-    this.catalogue
-      .getMedicine(this.id)
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (item) => {
-          this.form.patchValue({
-            ...item,
-            manufacturer: item.manufacturer ?? '',
-            description: item.description ?? '',
-          });
-          this.loading.set(false);
-        },
-        error: () => {
-          this.notFound.set(true);
-          this.loading.set(false);
-        },
-      });
+    pageTitle(() => this.name());
   }
 
-  protected submit(): void {
-    const v = this.form.getRawValue();
-    if (this.form.invalid || v.price === null || this.saving()) {
+  protected save(): void {
+    const { price, ...v } = this.form.getRawValue();
+    if (this.form.invalid || price === null || this.saving()) {
       this.form.markAllAsTouched();
       return;
     }
+    const request = {
+      ...v,
+      price,
+      medicineName: v.medicineName.trim(),
+      manufacturer: v.manufacturer.trim() || null,
+      description: v.description.trim() || null,
+      isActive: !this.retired(),
+    };
+    this.send(request, (name) => {
+      this.notify.success(`${name} ${this.medicine ? 'saved' : 'added'}`);
+      void this.router.navigate(['/catalogue/medicines'], { queryParamsHandling: 'preserve' });
+    });
+  }
+
+  /** At once, and without what was changed in the form but not saved: that stays there. */
+  protected setRetired(retired: boolean): void {
+    this.asking.set(false);
+    const medicine = this.medicine?.value();
+    if (!medicine) return;
+    this.send({ ...medicine, isActive: !retired }, (name) => {
+      this.retired.set(retired);
+      this.notify.success(`${name} ${retired ? 'retired' : 'restored'}`);
+    });
+  }
+
+  private send(request: SaveMedicineRequest, done: (name: string) => void): void {
     this.saving.set(true);
-    this.catalogue
-      .saveMedicine(this.id, {
-        medicineName: v.medicineName.trim(),
-        mg: v.mg,
-        price: v.price,
-        medicineTypeId: v.medicineTypeId,
-        manufacturer: v.manufacturer.trim() || null,
-        description: v.description.trim() || null,
-        requiresPrescription: v.requiresPrescription,
-        isActive: v.isActive,
-      })
-      .subscribe({
-        next: (saved) => {
-          this.notify.success(`${saved.medicineName} saved`);
-          this.router.navigate(['/catalogue/medicines']);
-        },
-        // The error interceptor has said why, e.g. that it's already in the catalogue.
-        error: () => this.saving.set(false),
-      });
+    this.catalogue.saveMedicine(this.id === null ? null : Number(this.id), request).subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        done(medicineLabel(saved));
+      },
+      error: () => this.saving.set(false), // the error interceptor has said why
+    });
   }
 }

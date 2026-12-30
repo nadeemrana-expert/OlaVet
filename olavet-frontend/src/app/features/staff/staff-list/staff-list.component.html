@@ -1,0 +1,103 @@
+<div class="page-header">
+  <h1>Staff accounts</h1>
+  <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add an account</a>
+</div>
+<div class="toolbar">
+  <app-search-box
+    #box
+    placeholder="Name, email or workplace"
+    [value]="filters.value().search"
+    (searchChange)="filters.set({ search: $event.trim() })"
+  />
+</div>
+
+@if (found(); as rows) {
+  @if (rows.length) {
+    <div class="table stack" [class.stale]="accounts.loading()">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Last signed in</th>
+            <th><span class="sr-only">Account</span></th>
+            <th><span class="sr-only">Close or reopen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (account of rows; track account.userId) {
+            <tr>
+              <td>
+                <div>
+                  <span class="row-title">{{ account.name }}</span>
+                  <small>{{ account.email }}</small>
+                </div>
+              </td>
+              <td>
+                <div>
+                  {{ account.what }}
+                  @if (account.where) {
+                    <small>{{ account.where }}</small>
+                  }
+                </div>
+              </td>
+              <td data-label="Last signed in">
+                {{ account.lastLoginDate ? (account.lastLoginDate | when) : 'Never' }}
+              </td>
+              <td>
+                @if (!account.isActive) {
+                  <app-status value="Closed" />
+                  @if (account.upcomingVisits; as count) {
+                    <a routerLink="/appointments" [queryParams]="{ vetId: account.entityId }"
+                      >{{ count | plural: 'visit' }} still booked</a
+                    >
+                  }
+                }
+              </td>
+              <td class="actions">
+                <button
+                  type="button"
+                  class="link-button"
+                  [disabled]="saving()"
+                  (click)="chosen.set(account)"
+                >
+                  {{ account.isActive ? 'Close' : 'Reopen'
+                  }}<span class="sr-only"> {{ account.name }}'s account</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <app-empty-state
+      icon="search"
+      title="Nobody found"
+      [message]="'No name, email or workplace has “' + filters.value().search + '” in it.'"
+    >
+      <button type="button" class="btn btn-outline" (click)="box.clear()">Clear the search</button>
+    </app-empty-state>
+  }
+} @else {
+  <app-load-state [of]="accounts" what="Staff accounts" />
+}
+
+<app-confirm-dialog
+  [isOpen]="!!chosen()"
+  [title]="question().title"
+  [message]="question().message"
+  [confirmText]="chosen()?.isActive ? 'Close the account' : 'Reopen it'"
+  [cancelText]="chosen()?.isActive ? 'Keep it open' : 'Cancel'"
+  [type]="chosen()?.isActive ? 'danger' : 'primary'"
+  (confirmed)="answer()"
+  (cancelled)="chosen.set(null)"
+>
+  @if (chosen()?.isActive && chosen()?.upcomingVisits; as count) {
+    <p class="notice warn">
+      {{ count | plural: 'visit' }} with them {{ count === 1 ? 'is' : 'are' }} booked and paid for.
+      Closing the account doesn't cancel or refund {{ count === 1 ? 'it' : 'them' }}: open them from
+      this list afterwards.
+    </p>
+  }
+</app-confirm-dialog>

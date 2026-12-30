@@ -1,74 +1,126 @@
 <div class="form-page">
-  <a routerLink="/catalogue/lab-tests" class="back-link"
-    ><app-icon name="back" [size]="16" /> Back</a
-  >
-  @if (loading()) {
-    <app-loading-spinner />
-  } @else if (notFound()) {
-    <p>This lab test could not be found.</p>
-  } @else {
-    <h1>{{ id === null ? 'Add Lab Test' : 'Edit Lab Test' }}</h1>
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
-      <div class="form-group">
-        <label for="labTestName">Name *</label>
-        <input id="labTestName" formControlName="labTestName" />
-        @if (f.labTestName.touched && f.labTestName.invalid) {
-          <span class="error">Enter a name of up to 150 characters</span>
-        }
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label for="testFee">Standard fee (PKR) *</label>
-          <input id="testFee" formControlName="testFee" type="number" min="0" step="0.01" />
-          @if (f.testFee.touched && f.testFee.invalid) {
-            <span class="error">Enter a fee above 0</span>
-          }
-          <span class="hint">Labs can set their own.</span>
+  <a routerLink="/catalogue/lab-tests" queryParamsHandling="preserve" class="back-link">
+    <app-icon name="back" [size]="16" /> Lab tests
+  </a>
+
+  @if (!test || test.value()) {
+    <h1>{{ test?.value()?.labTestName ?? 'Add a lab test' }}</h1>
+    @if (retired()) {
+      <p class="notice">
+        Retired: labs can't offer it.
+        <button type="button" class="link-button" [disabled]="saving()" (click)="setRetired(false)">
+          Restore it
+        </button>
+      </p>
+    }
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="part">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="labTestName">Name</label>
+            <input
+              id="labTestName"
+              formControlName="labTestName"
+              autocomplete="off"
+              aria-describedby="labTestName-error"
+            />
+            @if (f.labTestName.touched && f.labTestName.invalid) {
+              <span id="labTestName-error" class="error">Enter a name, up to 150 characters</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="labTestType">Type (optional)</label>
+            <input
+              id="labTestType"
+              formControlName="labTestType"
+              autocomplete="off"
+              aria-describedby="labTestType-hint"
+            />
+            @if (f.labTestType.touched && f.labTestType.invalid) {
+              <span id="labTestType-hint" class="error">Use at most 100 characters</span>
+            } @else {
+              <span id="labTestType-hint" class="hint">Such as Haematology or Imaging.</span>
+            }
+          </div>
         </div>
+      </div>
+
+      <div class="part">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="testFee">Fee (Rs)</label>
+            <input
+              id="testFee"
+              type="number"
+              inputmode="decimal"
+              formControlName="testFee"
+              aria-describedby="testFee-hint"
+            />
+            @if (f.testFee.touched && f.testFee.invalid) {
+              <span id="testFee-hint" class="error">Enter a fee, up to 1,000,000</span>
+            } @else {
+              <span id="testFee-hint" class="hint">Labs can set their own.</span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="turnaroundTimeHours">Results in (hours, optional)</label>
+            <input
+              id="turnaroundTimeHours"
+              type="number"
+              inputmode="numeric"
+              formControlName="turnaroundTimeHours"
+              aria-describedby="turnaroundTimeHours-error"
+            />
+            @if (f.turnaroundTimeHours.touched && f.turnaroundTimeHours.invalid) {
+              <span id="turnaroundTimeHours-error" class="error">Enter 1 to 1,440, or nothing</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="part">
         <div class="form-group">
-          <label for="turnaroundTimeHours">Result in (hours)</label>
-          <input
-            id="turnaroundTimeHours"
-            formControlName="turnaroundTimeHours"
-            type="number"
-            min="1"
-            step="1"
-          />
-          @if (f.turnaroundTimeHours.touched && f.turnaroundTimeHours.invalid) {
-            <span class="error">Enter 1 to 1,440, or leave empty</span>
+          <label for="labTestDescription">Description (optional)</label>
+          <textarea
+            id="labTestDescription"
+            rows="3"
+            formControlName="labTestDescription"
+            aria-describedby="labTestDescription-hint"
+          ></textarea>
+          @if (f.labTestDescription.touched && f.labTestDescription.invalid) {
+            <span id="labTestDescription-hint" class="error">Use at most 500 characters</span>
+          } @else {
+            <span id="labTestDescription-hint" class="hint">
+              What it shows and how to prepare. Owners read it when they choose a test.
+            </span>
           }
         </div>
       </div>
-      <div class="form-group">
-        <label for="labTestType">Type</label>
-        <input id="labTestType" formControlName="labTestType" placeholder="e.g. Haematology" />
-        @if (f.labTestType.touched && f.labTestType.invalid) {
-          <span class="error">At most 100 characters</span>
-        }
-      </div>
-      <div class="form-group">
-        <label for="labTestDescription">Description</label>
-        <textarea id="labTestDescription" formControlName="labTestDescription" rows="3"></textarea>
-        @if (f.labTestDescription.touched && f.labTestDescription.invalid) {
-          <span class="error">At most 500 characters</span>
-        }
-      </div>
-      @if (id !== null) {
-        <label class="check">
-          <input type="checkbox" formControlName="isActive" />
-          <span>
-            In use
-            <small
-              >Untick to retire it: no lab offers it any more. Tests already booked go ahead, and
-              results are kept.</small
-            >
-          </span>
-        </label>
-      }
+
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">Save</button>
-        <a routerLink="/catalogue/lab-tests" class="btn btn-cancel">Cancel</a>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ test ? 'Save' : 'Add the lab test' }}
+        </button>
+        <a routerLink="/catalogue/lab-tests" queryParamsHandling="preserve" class="btn btn-cancel"
+          >Cancel</a
+        >
+        @if (test && !retired()) {
+          <button type="button" class="link-button retire" (click)="asking.set(true)">
+            Retire this test
+          </button>
+        }
       </div>
     </form>
+    <app-confirm-dialog
+      [isOpen]="asking()"
+      [title]="'Retire ' + test?.value()?.labTestName + '?'"
+      message="No lab offers it any more, and nobody can book it. Tests already booked go ahead, and results stay. The labs' own fees are kept, so you can restore it at any time."
+      confirmText="Retire it"
+      cancelText="Keep it"
+      (confirmed)="setRetired(true)"
+      (cancelled)="asking.set(false)"
+    />
+  } @else {
+    <app-load-state [of]="test" what="This lab test" />
   }
 </div>
