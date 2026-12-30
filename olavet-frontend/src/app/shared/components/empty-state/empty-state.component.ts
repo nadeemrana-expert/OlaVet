@@ -9,36 +9,40 @@ import { IconName } from '../icon/icons';
   imports: [IconComponent],
   template: `
     <div class="empty-state">
-      <app-icon [name]="icon()" [size]="34" [stroke]="1.5" />
-      <h2>{{ title() }}</h2>
-      @if (message()) {
-        <p>{{ message() }}</p>
-      }
-      <ng-content />
+      <app-icon [name]="icon()" [size]="26" [stroke]="1.7" />
+      <div>
+        <h2>{{ title() }}</h2>
+        @if (message()) {
+          <p>{{ message() }}</p>
+        }
+        <div class="next"><ng-content /></div>
+      </div>
     </div>
   `,
   styles: [
     `
       .empty-state {
-        display: grid;
-        justify-items: center;
-        gap: 0.4rem;
-        padding: 3rem 1.25rem;
-        border: 1px dashed var(--line-strong);
+        display: flex;
+        gap: 1rem;
+        padding: 1.6rem 1.5rem;
         border-radius: var(--radius-lg);
-        text-align: center;
+        background: var(--wash);
         color: var(--ink-soft);
       }
       app-icon {
+        margin-top: 0.05rem;
         color: var(--petrol);
       }
       h2 {
-        margin-top: 0.35rem;
         color: var(--ink);
-        font-size: 1.1rem;
+        font-size: var(--text-l);
       }
       p {
-        max-width: 46ch;
+        max-width: 52ch;
+        margin-top: 0.2rem;
+      }
+      .next:not(:empty) {
+        margin-top: 0.9rem;
       }
     `,
   ],

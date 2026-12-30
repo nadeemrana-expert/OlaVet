@@ -9,6 +9,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
 import { AuthResponse, PagedResult, Pet } from '../../../core/models';
 
 const pet = (petId: number, name: string, species = 'Dog', breed = 'Labrador'): Pet => ({
+  ownerName: 'Ann Owner',
   petId,
   petOwnerId: 1,
   name,

@@ -71,7 +71,7 @@ export class StaffFormComponent {
   constructor() {
     forkJoin({
       staff: this.staff.getAll(),
-      vets: inject(VetService).getAll(1, 100),
+      vets: inject(VetService).getAll({ pageSize: 100 }),
       labs: inject(LabService).getAll(1, 100),
       stores: inject(StoreService).getAll(1, 100),
     })

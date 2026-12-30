@@ -1,0 +1,73 @@
+@for (group of groups(); track group.day) {
+  <div class="group" [class.dated]="byDay()">
+    @if (byDay()) {
+      <p class="day" role="heading" [attr.aria-level]="headingLevel()">
+        {{ group.day | when: 'day' }}
+        @if (group.near) {
+          <span>{{ group.day | when: 'weekday' }}</span>
+        }
+      </p>
+    }
+    <ul class="rows linked" [class.timed]="timed()" [class.one-pet]="onePet()">
+      @if (group.folded) {
+        <li class="fold">
+          <button type="button" class="link-button" (click)="unfolded.set(true)">
+            {{ group.folded }} earlier today
+          </button>
+        </li>
+      }
+      @for (item of group.items; track item.link.join('/'); let i = $index) {
+        @if (i === group.nowAt) {
+          <ng-container [ngTemplateOutlet]="nowLine" />
+        }
+        <li [class.closed]="closed(item)" [class.next]="item === next()">
+          @if (!onePet()) {
+            <app-pet-avatar [species]="item.petSpecies" [color]="item.petColor" [size]="40" />
+          }
+          <p class="row-title">
+            <a [routerLink]="item.link">{{ onePet() ? item.what : item.petName }}</a>
+          </p>
+          @if (!onePet()) {
+            <p class="for">{{ item.what }}</p>
+          }
+          <p class="who">
+            @for (name of people(item); track name) {
+              <span>{{ name }}</span>
+            }
+          </p>
+          @if (place(item); as place) {
+            <p class="place">{{ place }}</p>
+          }
+          <div class="edge">
+            <p class="at">
+              @if (!timed()) {
+                <strong>{{ item.at | when: 'day' }}</strong>
+              }
+              <span>{{ item.at | when: 'time' }}</span>
+            </p>
+            <div class="end">
+              @if (item === next()) {
+                <strong>Next</strong>
+              } @else if (end(); as template) {
+                <ng-container
+                  [ngTemplateOutlet]="template"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
+              } @else {
+                <app-visit-status [item]="item" />
+              }
+            </div>
+          </div>
+          <app-icon class="go" name="right" />
+        </li>
+      }
+      @if (group.nowAt === group.items.length) {
+        <ng-container [ngTemplateOutlet]="nowLine" />
+      }
+    </ul>
+  </div>
+}
+
+<ng-template #nowLine>
+  <li class="now"><span class="sr-only">Now: </span>{{ clock.now() | when: 'time' }}</li>
+</ng-template>

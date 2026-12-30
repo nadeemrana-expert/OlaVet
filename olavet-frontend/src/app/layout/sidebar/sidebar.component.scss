@@ -50,7 +50,7 @@ nav {
 .section {
   margin: 1.15rem 0.7rem 0.3rem;
   color: #92b3b1;
-  font-size: 0.86rem;
+  font-size: var(--text-s);
 }
 .account {
   position: relative;
@@ -84,17 +84,15 @@ nav {
   strong,
   span {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   strong {
+    overflow-wrap: anywhere;
     color: #fff;
     font-weight: 600;
   }
   span {
     color: #a9c4c2;
-    font-size: 0.88rem;
+    font-size: var(--text-s);
   }
 }
 .account-menu {
@@ -128,9 +126,11 @@ nav {
 }
 @media (max-width: 860px) {
   .sidebar {
-    // Also out of the tab order while it is off screen.
+    // From the right, where the Menu tab is; and out of the tab order while it is off screen.
+    inset: 0 0 0 auto;
+    width: min(300px, 86vw);
     visibility: hidden;
-    transform: translateX(-100%);
+    transform: translateX(100%);
     transition:
       transform 0.22s ease,
       visibility 0.22s;

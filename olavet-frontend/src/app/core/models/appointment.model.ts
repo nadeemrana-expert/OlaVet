@@ -1,9 +1,17 @@
-/** Mirrors OlaVet.Domain.Enums; the API sends and accepts enum names. */
-export type AppointmentType = 'Clinic' | 'Video';
-export type AppointmentStatus =
-  'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'NoShow';
 import { Review } from './review.model';
 import { StoredFileInfo } from './medical-record.model';
+
+/** Mirrors OlaVet.Domain.Enums; the API sends and accepts enum names. */
+export type AppointmentType = 'Clinic' | 'Video';
+export const APPOINTMENT_STATUSES = [
+  'Pending',
+  'Confirmed',
+  'Completed',
+  'Cancelled',
+  'Rejected',
+  'NoShow',
+] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Dispatched' | 'Delivered' | 'Cancelled';
 
@@ -21,10 +29,14 @@ export interface VetAppointment {
   notes?: string | null;
   petId: number;
   petName: string;
+  petSpecies: string;
+  petColor?: string | null;
   petOwnerId: number;
   ownerName: string;
   vetId: number;
   vetName: string;
+  /** Where it takes place: the clinic's address. */
+  location?: string | null;
   /** The vet's consultation fee. */
   fee: number;
   createdDate: string;
@@ -33,6 +45,23 @@ export interface VetAppointment {
   payment?: PaymentInfo | null;
   /** The owner's review (detail only), once completed and reviewed. */
   review?: Review | null;
+}
+
+/** GET /appointments/vet and /appointments/lab: which ones to list. */
+export interface AppointmentQuery {
+  page?: number;
+  pageSize?: number;
+  /**
+   * `upcoming`: pending or confirmed, from the start of today, soonest first. `history`: all the others, newest
+   * first. `fromToday`: an agenda, which is upcoming with what is done today. Without it, everything, newest first.
+   */
+  when?: 'upcoming' | 'history' | 'fromToday';
+  status?: AppointmentStatus;
+  petId?: number;
+  /** Vet visits only. */
+  vetId?: number;
+  /** Part of the pet's, owner's, vet's or lab's name. */
+  search?: string;
 }
 
 /** What was paid for an appointment or order. */
@@ -45,7 +74,7 @@ export interface PaymentInfo {
   refundedAt?: string | null;
 }
 
-/** A lab appointment as listed (without its tests). */
+/** A lab appointment as listed. */
 export interface LabAppointmentSummary {
   labAppointmentId: number;
   appointmentDateTime: string;
@@ -53,15 +82,19 @@ export interface LabAppointmentSummary {
   notes?: string | null;
   petId: number;
   petName: string;
+  petSpecies: string;
+  petColor?: string | null;
   petOwnerId: number;
   ownerName: string;
   labId: number;
   labName: string;
+  /** Where it takes place: the lab's address. */
+  location?: string | null;
+  tests: LabAppointmentTest[];
+  totalFee: number;
 }
 
 export interface LabAppointment extends LabAppointmentSummary {
-  tests: LabAppointmentTest[];
-  totalFee: number;
   createdDate: string;
   completedDate?: string | null;
   payment?: PaymentInfo | null;

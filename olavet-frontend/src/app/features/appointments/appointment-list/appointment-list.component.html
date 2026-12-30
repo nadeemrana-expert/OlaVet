@@ -1,99 +1,130 @@
 <div class="page-header">
-  <div>
-    <h1>{{ isOwner() ? 'My Appointments' : 'Appointments' }}</h1>
-    <p class="subtitle">{{ subtitle() }}</p>
-  </div>
-  @if (canBook()) {
-    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> New appointment</a>
+  <h1>Appointments</h1>
+  @if (canBook) {
+    <div class="actions">
+      <a routerLink="new" [queryParams]="{ kind: 'lab' }" class="btn btn-outline">Book tests</a>
+      <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Book a visit</a>
+    </div>
   }
 </div>
 
-@if (vetId()) {
+<div class="tabs">
+  <button
+    type="button"
+    [class.active]="when() === 'upcoming'"
+    [attr.aria-pressed]="when() === 'upcoming'"
+    (click)="filters.set({ when: 'upcoming', status: '' })"
+  >
+    Upcoming
+  </button>
+  <button
+    type="button"
+    [class.active]="when() === 'history'"
+    [attr.aria-pressed]="when() === 'history'"
+    (click)="filters.set({ when: 'history', status: '' })"
+  >
+    History
+  </button>
+</div>
+
+@if (filters.value().vetId) {
   <p class="notice" role="status">
-    Upcoming visits with {{ filteredVet() }}. Open one to cancel it, which refunds the owner.
+    Only visits with {{ filteredVet() }}. Open one to cancel it, which refunds the owner.
     <a routerLink="/appointments">Show all appointments</a>
   </p>
-} @else if (showVetTab() && showLabTab()) {
-  <div class="tabs">
-    <button
-      type="button"
-      [class.active]="activeTab() === 'vet'"
-      [attr.aria-pressed]="activeTab() === 'vet'"
-      (click)="switchTab('vet')"
-    >
-      Vet Appointments
-    </button>
-    <button
-      type="button"
-      [class.active]="activeTab() === 'lab'"
-      [attr.aria-pressed]="activeTab() === 'lab'"
-      (click)="switchTab('lab')"
-    >
-      {{ isVet() ? "Patients' Lab Tests" : 'Lab Appointments' }}
-    </button>
+}
+@if (!together()) {
+  <div class="toolbar">
+    @if (bothKinds && !filters.value().vetId) {
+      <div class="segmented" role="group" aria-label="Kind of appointment">
+        <button
+          type="button"
+          [class.active]="kind() === 'vet'"
+          [attr.aria-pressed]="kind() === 'vet'"
+          (click)="filters.set({ kind: 'vet' })"
+        >
+          {{ isVet ? 'Visits' : 'Vet visits' }}
+        </button>
+        <button
+          type="button"
+          [class.active]="kind() === 'lab'"
+          [attr.aria-pressed]="kind() === 'lab'"
+          (click)="filters.set({ kind: 'lab' })"
+        >
+          Lab tests
+        </button>
+      </div>
+    }
+    @if (!isOwner) {
+      <select
+        #status
+        aria-label="Status"
+        [value]="filters.value().status"
+        (change)="filters.set({ status: status.value })"
+      >
+        <option value="">Any status</option>
+        @for (option of statuses(); track option.value) {
+          <option [value]="option.value" [selected]="option.value === filters.value().status">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+      <app-search-box
+        [placeholder]="'Search ' + searchIn()"
+        [value]="filters.value().search"
+        (searchChange)="filters.set({ search: $event.trim() })"
+      />
+    }
   </div>
 }
 
-@if (loading()) {
-  <app-loading-spinner message="Loading appointments…" />
-} @else if (!result()?.items?.length) {
-  <app-empty-state
-    icon="calendar"
-    title="No appointments"
-    [message]="
-      vetId()
-        ? 'This vet has no upcoming visits.'
-        : canBook()
-          ? 'Book one with New appointment.'
+@if (list.value(); as page) {
+  @if (page.items.length) {
+    <app-appointment-rows
+      [class.stale]="list.loading()"
+      [items]="page.items"
+      [byDay]="!isOwner && when() === 'upcoming'"
+    >
+      <ng-template #end let-item>
+        <app-visit-step [item]="item" (done)="list.reload()" />
+      </ng-template>
+    </app-appointment-rows>
+    <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+  } @else if (filtered()) {
+    <app-empty-state
+      icon="search"
+      title="Nothing matches"
+      message="No appointment fits this search and status."
+    >
+      <button
+        type="button"
+        class="btn btn-outline"
+        (click)="filters.set({ status: '', search: '' })"
+      >
+        Clear the filters
+      </button>
+    </app-empty-state>
+  } @else if (when() === 'history') {
+    <app-empty-state
+      icon="calendar"
+      title="No past appointments"
+      message="Visits move here once they are over."
+    />
+  } @else {
+    <app-empty-state
+      icon="calendar"
+      title="Nothing booked"
+      [message]="
+        canBook
+          ? 'Choose a vet or a lab, then a day and time that suit you.'
           : 'New bookings appear here.'
-    "
-  />
-} @else if (result(); as page) {
-  <div class="table-card stack">
-    <table>
-      <thead>
-        <tr>
-          <th>When</th>
-          <th>Pet</th>
-          @if (!isOwner()) {
-            <th>Owner</th>
-          }
-          @if (showProvider()) {
-            <th>{{ activeTab() === 'vet' ? 'Veterinarian' : 'Lab' }}</th>
-          }
-          <th>Status</th>
-          <th><span class="sr-only">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (appt of page.items; track link(appt).join('/')) {
-          <tr>
-            <td>{{ appt.appointmentDateTime | date: 'EEE d MMM y, h:mm a' }}</td>
-            <td data-label="Pet">{{ appt.petName }}</td>
-            @if (!isOwner()) {
-              <td data-label="Owner">{{ appt.ownerName || '—' }}</td>
-            }
-            @if (showProvider()) {
-              <td [attr.data-label]="activeTab() === 'vet' ? 'Vet' : 'Lab'">
-                {{ provider(appt) || '—' }}
-              </td>
-            }
-            <td data-label="Status">
-              <span [class]="appt.status | statusBadge">{{ appt.status }}</span>
-            </td>
-            <td>
-              <a [routerLink]="link(appt)" class="btn-sm">Open</a>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-
-  <app-pagination
-    [currentPage]="page.page"
-    [totalPages]="page.totalPages"
-    [totalCount]="page.totalCount"
-    (pageChange)="currentPage.set($event)"
-  />
+      "
+    />
+  }
+} @else if (list.loading()) {
+  <app-loading-spinner message="Loading appointments…" />
+} @else {
+  <app-empty-state icon="error" title="Appointments could not be loaded">
+    <button type="button" class="btn btn-outline" (click)="list.reload()">Try again</button>
+  </app-empty-state>
 }

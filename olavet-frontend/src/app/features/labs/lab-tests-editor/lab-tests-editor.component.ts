@@ -14,7 +14,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
     @if (loading()) {
       <app-loading-spinner message="Loading tests…" />
     } @else {
-      <div class="table-card stack">
+      <div class="table stack">
         <table>
           <thead>
             <tr>
@@ -85,7 +85,7 @@ import { MoneyPipe } from '../../../shared/pipes/money.pipe';
         max-width: 70ch;
         margin-top: 0.8rem;
         color: var(--ink-soft);
-        font-size: 0.94rem;
+        font-size: var(--text-m);
       }
     `,
   ],

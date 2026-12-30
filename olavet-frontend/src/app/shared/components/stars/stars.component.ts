@@ -31,7 +31,7 @@ import { DecimalPipe } from '@angular/common';
         letter-spacing: 0.08em;
       }
       .on {
-        color: #b57800;
+        color: #946200;
       }
       strong {
         color: var(--ink);

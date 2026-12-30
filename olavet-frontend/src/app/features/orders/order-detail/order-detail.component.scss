@@ -12,7 +12,7 @@ tfoot {
   th,
   td {
     border-top: 1px solid var(--line);
-    font-size: 1.05rem;
+    font-size: var(--text-l);
     color: var(--ink);
   }
   .total {
@@ -42,7 +42,7 @@ tfoot {
   border: 0;
   background: none;
   color: var(--line-strong);
-  font-size: 1.8rem;
+  font-size: var(--text-figure);
   line-height: 1;
 
   &.on {

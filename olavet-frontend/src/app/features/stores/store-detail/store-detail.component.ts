@@ -65,7 +65,7 @@ import { StarsComponent } from '../../../shared/components/stars/stars.component
           (stale)="load(store.storeId)"
         />
       } @else {
-        <div class="table-card">
+        <div class="table">
           <table>
             <thead>
               <tr>

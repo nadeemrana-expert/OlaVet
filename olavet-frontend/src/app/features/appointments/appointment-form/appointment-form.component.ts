@@ -189,7 +189,7 @@ export class AppointmentFormComponent {
   constructor() {
     this.prefill();
     this.load(this.petService.getAll(1, 100), (page) => this.pets.set(page.items));
-    this.load(this.vetService.getAll(1, 100), (page) => this.vets.set(page.items));
+    this.load(this.vetService.getAll({ pageSize: 100 }), (page) => this.vets.set(page.items));
     this.load(this.labService.getAll(1, 100), (page) => this.labs.set(page.items));
 
     const ownerId = this.auth.currentUser()?.petOwnerId;

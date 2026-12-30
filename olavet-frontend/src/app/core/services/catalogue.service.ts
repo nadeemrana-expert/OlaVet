@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { queryParams } from './query-params';
 import {
   CatalogueLabTest,
   CatalogueMedicine,
@@ -14,8 +15,8 @@ import {
 export interface CatalogueQuery {
   page: number;
   pageSize: number;
-  search: string;
-  includeRetired: boolean;
+  search?: string;
+  includeRetired?: true;
 }
 
 /** The medicines and lab tests every pharmacy and lab chooses from (admins only). */
@@ -27,7 +28,7 @@ export class CatalogueService {
 
   getMedicines(query: CatalogueQuery): Observable<PagedResult<CatalogueMedicine>> {
     return this.http.get<PagedResult<CatalogueMedicine>>(this.medicinesUrl, {
-      params: params(query),
+      params: queryParams(query),
     });
   }
 
@@ -48,7 +49,7 @@ export class CatalogueService {
 
   getLabTests(query: CatalogueQuery): Observable<PagedResult<CatalogueLabTest>> {
     return this.http.get<PagedResult<CatalogueLabTest>>(this.labTestsUrl, {
-      params: params(query),
+      params: queryParams(query),
     });
   }
 
@@ -62,11 +63,4 @@ export class CatalogueService {
       ? this.http.post<CatalogueLabTest>(this.labTestsUrl, request)
       : this.http.put<CatalogueLabTest>(`${this.labTestsUrl}/${id}`, request);
   }
-}
-
-function params({ page, pageSize, search, includeRetired }: CatalogueQuery): HttpParams {
-  let result = new HttpParams().set('page', page).set('pageSize', pageSize);
-  if (search) result = result.set('search', search);
-  if (includeRetired) result = result.set('includeRetired', true);
-  return result;
 }

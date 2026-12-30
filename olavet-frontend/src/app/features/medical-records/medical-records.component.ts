@@ -175,7 +175,7 @@ const PICKER_SIZE = 20;
       .more {
         padding: 0.6rem;
         color: var(--ink-soft);
-        font-size: 0.92rem;
+        font-size: var(--text-m);
       }
       .records-header {
         display: flex;

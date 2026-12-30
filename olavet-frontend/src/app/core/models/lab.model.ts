@@ -19,9 +19,6 @@ export interface Lab {
   reviewCount: number;
 }
 
-/** @deprecated Every Lab now carries its rating. */
-export type LabWithRating = Lab;
-
 /** GET /labs/{id}/appointments — appointments are limited to those the caller may see. */
 export interface LabDetails extends Lab {
   totalAppointments: number;

@@ -66,11 +66,6 @@
   </ul>
 
   @if (result(); as page) {
-    <app-pagination
-      [currentPage]="page.page"
-      [totalPages]="page.totalPages"
-      [totalCount]="page.totalCount"
-      (pageChange)="currentPage.set($event)"
-    />
+    <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
   }
 }

@@ -61,7 +61,7 @@
     grid-template-columns: 2.4rem minmax(0, 1fr) 1.5rem;
     align-items: center;
     gap: 0.7rem;
-    font-size: 0.94rem;
+    font-size: var(--text-m);
     font-variant-numeric: tabular-nums;
   }
   .track {

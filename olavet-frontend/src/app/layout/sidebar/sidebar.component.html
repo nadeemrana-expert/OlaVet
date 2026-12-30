@@ -1,5 +1,5 @@
 <aside class="sidebar" [class.open]="open()">
-  <a class="brand" routerLink="/dashboard" aria-label="OlaVet, dashboard" (click)="chosen()">
+  <a class="brand" routerLink="/dashboard" aria-label="OlaVet, home" (click)="chosen()">
     <app-brand />
   </a>
 
@@ -41,7 +41,9 @@
       <app-avatar [name]="name()" [size]="36" />
       <span class="who">
         <strong>{{ name() }}</strong>
-        <span>{{ role() }}</span>
+        @if (!name().includes(role())) {
+          <span>{{ role() }}</span>
+        }
       </span>
       <app-icon name="down" class="turn" />
     </button>

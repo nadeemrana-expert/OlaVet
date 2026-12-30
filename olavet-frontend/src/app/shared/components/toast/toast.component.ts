@@ -38,7 +38,7 @@ import { IconComponent } from '../icon/icon.component';
       .toast-container {
         position: fixed;
         right: 1.25rem;
-        bottom: 1.25rem;
+        bottom: calc(var(--tab-bar) + 1.25rem);
         z-index: 9999;
         display: grid;
         gap: 0.6rem;
@@ -80,7 +80,7 @@ import { IconComponent } from '../icon/icon.component';
           font-weight: 600;
         }
         p {
-          font-size: 0.94rem;
+          font-size: var(--text-m);
           opacity: 0.92;
         }
       }

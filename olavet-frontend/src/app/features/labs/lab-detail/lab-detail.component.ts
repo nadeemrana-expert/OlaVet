@@ -154,7 +154,7 @@ import { StarsComponent } from '../../../shared/components/stars/stars.component
       }
       .meta {
         color: var(--ink-soft);
-        font-size: 0.94rem;
+        font-size: var(--text-m);
       }
       .test-name .meta {
         margin-left: 0.5rem;

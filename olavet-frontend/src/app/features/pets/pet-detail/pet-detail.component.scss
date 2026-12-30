@@ -41,7 +41,7 @@
     display: grid;
     gap: 0.35rem;
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: var(--text-m);
   }
   input,
   select,
@@ -72,7 +72,7 @@
 }
 .vet-badge {
   color: var(--ink-soft);
-  font-size: 0.94rem;
+  font-size: var(--text-m);
 }
 .record-actions {
   display: flex;

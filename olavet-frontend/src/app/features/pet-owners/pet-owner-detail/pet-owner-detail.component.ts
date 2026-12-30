@@ -83,7 +83,7 @@ import { IconComponent, speciesIcon } from '../../../shared/components/icon/icon
       @if (wallet().length) {
         <section>
           <h2>Wallet history</h2>
-          <div class="table-card">
+          <div class="table">
             <table>
               <thead>
                 <tr>

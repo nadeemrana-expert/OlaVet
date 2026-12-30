@@ -52,7 +52,7 @@ interface OwnerPage {
     } @else if (owners().length === 0) {
       <app-empty-state icon="users" title="No owners found" />
     } @else {
-      <div class="table-card stack">
+      <div class="table stack">
         <table>
           <thead>
             <tr>
@@ -87,12 +87,7 @@ interface OwnerPage {
         </table>
       </div>
       @if (result(); as page) {
-        <app-pagination
-          [currentPage]="page.page"
-          [totalPages]="page.totalPages"
-          [totalCount]="page.totalCount"
-          (pageChange)="currentPage.set($event)"
-        />
+        <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
       }
     }
   `,

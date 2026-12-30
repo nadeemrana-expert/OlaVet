@@ -47,7 +47,7 @@ import { IconName } from '../../../shared/components/icon/icons';
       }
       app-brand {
         position: relative;
-        font-size: 2rem;
+        font-size: var(--text-2xl);
       }
       p {
         position: relative;
@@ -99,11 +99,11 @@ import { IconName } from '../../../shared/components/icon/icons';
           height: 200px;
         }
         app-brand {
-          font-size: 1.6rem;
+          font-size: var(--text-figure);
         }
         p {
           max-width: 24ch;
-          font-size: 1.1rem;
+          font-size: var(--text-l);
         }
         main {
           align-items: start;

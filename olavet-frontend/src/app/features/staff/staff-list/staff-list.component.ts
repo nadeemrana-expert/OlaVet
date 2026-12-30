@@ -50,7 +50,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     } @else if (visible().length === 0) {
       <app-empty-state icon="staff" title="No staff accounts found" />
     } @else {
-      <div class="table-card stack">
+      <div class="table stack">
         <table>
           <thead>
             <tr>
@@ -120,7 +120,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     `
       .visits {
         display: block;
-        font-size: 0.92rem;
+        font-size: var(--text-m);
       }
     `,
   ],

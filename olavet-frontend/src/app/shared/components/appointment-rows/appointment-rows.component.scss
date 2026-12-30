@@ -1,0 +1,313 @@
+// The layout follows the room the list has, not the screen: the same rows sit on a full page and in a column.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+// ── The days ──
+.group + .group {
+  margin-top: 1.6rem;
+}
+.day {
+  font-size: var(--text-l);
+  font-weight: 650;
+  line-height: 1.45rem;
+
+  span {
+    margin-left: 0.35rem;
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+    font-weight: 400;
+  }
+}
+
+// ── A visit: two lines, everything else on the first of them ──
+li {
+  --at: 6rem; // one width in all lists of a page, so the pets stand in one column
+  grid-template-columns: var(--at) 40px auto minmax(0, 1fr) auto 1rem;
+  // What stands at the ends may be taller than the text: the last line takes the difference.
+  grid-template-rows: max-content max-content 1fr;
+  grid-template-areas:
+    'at pet title who   end go'
+    'at pet for   for   end go'
+    'at pet place place end go';
+  align-items: start;
+  gap: 0 1rem;
+  line-height: 1.45rem;
+
+  .one-pet & {
+    grid-template-columns: var(--at) minmax(0, 1fr) auto 1rem;
+    grid-template-areas:
+      'at title end go'
+      'at who   end go'
+      'at place end go';
+  }
+}
+app-pet-avatar {
+  grid-area: pet;
+  margin-top: 0.15rem;
+}
+.row-title {
+  grid-area: title;
+  line-height: inherit;
+}
+.for,
+.who,
+.place {
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+}
+.for,
+.who,
+.who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.for {
+  grid-area: for;
+}
+.who {
+  grid-area: who;
+
+  span + span::before {
+    content: ', ';
+  }
+}
+.place {
+  grid-area: place;
+}
+// When it is and how it stands: apart where there is room, one above the other at the right edge of a phone.
+.edge {
+  display: contents;
+}
+.at {
+  grid-area: at;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  > * {
+    display: block;
+  }
+  strong,
+  .timed & {
+    color: var(--ink);
+    font-weight: 500;
+  }
+}
+.end,
+.go {
+  align-self: center;
+  justify-self: end;
+}
+.end {
+  grid-area: end;
+}
+.go {
+  grid-area: go;
+  margin-right: -6px; // its arrow stands well inside its box
+  color: var(--ink-soft);
+}
+
+// ── Today: what is done, the present after it, and the one that is next. `li` outweighs the global .rows > li ──
+.closed {
+  --ink: var(--ink-soft);
+  color: var(--ink);
+
+  .row-title {
+    font-weight: 500;
+  }
+  app-pet-avatar {
+    opacity: 0.6;
+  }
+}
+li.fold,
+li.now {
+  display: flex;
+  align-items: center;
+
+  &:hover {
+    background: none;
+  }
+}
+li.fold {
+  padding-block: 0.25rem;
+
+  button {
+    min-height: 40px;
+  }
+}
+li.now {
+  gap: 0.75rem;
+  padding-block: 0.15rem;
+  color: var(--warn);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  &::after {
+    content: '';
+    position: static;
+    flex: 1;
+    height: 2px;
+    background: var(--marigold);
+  }
+}
+li.next {
+  --ink: #fff;
+  --ink-soft: #cfe0de;
+  margin-block: 0.3rem;
+  padding-block: 1.05rem;
+  background: var(--petrol);
+  color: var(--ink);
+
+  &:hover {
+    background: var(--petrol-deep);
+  }
+  .row-title a:hover {
+    color: inherit;
+  }
+  .at span,
+  .end {
+    color: var(--marigold);
+  }
+  // From edge to edge of a phone.
+  @media (max-width: 640px) {
+    margin-inline: calc(0.75rem - var(--page-pad));
+    padding-inline: var(--page-pad);
+    border-radius: 0;
+  }
+}
+li.next::after,
+li:has(+ .now)::after {
+  display: none;
+}
+
+// ── Plenty of room, or a phone: a line for each person ──
+@container (max-width: 520px) or (min-width: 861px) {
+  .who span {
+    display: block;
+
+    &:first-child {
+      color: var(--ink);
+    }
+    & + span::before {
+      content: none;
+    }
+  }
+}
+
+// ── Plenty of room: the days in a column of their own, the people in theirs ──
+@container (min-width: 861px) {
+  .dated {
+    display: grid;
+    grid-template-columns: 7.25rem minmax(0, 1fr);
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line-strong);
+
+    &:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+  }
+  .dated + .group {
+    margin-top: 0.5rem;
+  }
+  .day {
+    padding-top: calc(0.8rem - 1px);
+
+    span {
+      display: block;
+      margin: 0;
+    }
+  }
+  li {
+    grid-template-columns: var(--at) 40px minmax(0, 2fr) minmax(0, 1fr) 8rem 1rem;
+    grid-template-rows: max-content 1fr;
+    grid-template-areas:
+      'at pet title who end go'
+      'at pet for   who end go';
+
+    .dated & {
+      --at: 4.7rem;
+    }
+    &:has(.place) {
+      grid-template-areas:
+        'at pet title who   end go'
+        'at pet for   place end go';
+    }
+    .one-pet & {
+      grid-template-columns: var(--at) minmax(0, 2fr) minmax(0, 1fr) 8rem 1rem;
+      grid-template-areas:
+        'at title who   end go'
+        'at title place end go';
+    }
+  }
+}
+
+// ── A phone: like a list of messages, with the time at the right and how it stands under it ──
+@container (max-width: 520px) {
+  li {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'pet title edge'
+      'pet for   edge'
+      'pet who   edge'
+      'pet place place';
+    column-gap: 0.85rem;
+
+    .one-pet & {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: max-content 1fr;
+      grid-template-areas:
+        'title edge'
+        'who   edge'
+        'place place';
+    }
+  }
+  .edge {
+    grid-area: edge;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    text-align: right;
+  }
+  .at,
+  .end {
+    grid-area: auto; // in the edge now, one under the other
+  }
+  .end:not(:has(button, a, app-status, strong)) {
+    display: none; // nothing to say, so no gap above it either
+  }
+  // A question with two answers ("Did they come?") needs a line of its own for them.
+  li:has(.btn-sm + .btn-sm) {
+    grid-template-areas:
+      'pet title at'
+      'pet for   at'
+      'pet who   at'
+      'pet end   end';
+
+    .edge {
+      display: contents;
+    }
+    .at {
+      grid-area: at;
+    }
+    .end {
+      grid-area: end;
+      margin-top: 0.4rem;
+    }
+  }
+  .for {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+  }
+  .go {
+    display: none;
+  }
+}

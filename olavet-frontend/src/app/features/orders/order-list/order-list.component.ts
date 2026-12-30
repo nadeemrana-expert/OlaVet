@@ -56,7 +56,7 @@ export class OrderListComponent {
         tap(() => this.loading.set(true)),
         switchMap((page) =>
           this.storeService
-            .getOrders(page, this.pageSize)
+            .getOrders({ page, pageSize: this.pageSize })
             .pipe(catchError(() => of<PagedResult<MedicineOrderSummary> | null>(null))),
         ),
         takeUntilDestroyed(),

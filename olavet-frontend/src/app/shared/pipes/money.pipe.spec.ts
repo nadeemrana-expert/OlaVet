@@ -1,7 +1,8 @@
+import { plain } from '../../../testing';
 import { MoneyPipe } from './money.pipe';
 
 describe('MoneyPipe', () => {
-  const money = (v: number | null) => new MoneyPipe().transform(v).replace('\u00a0', ' ');
+  const money = (v: number | null) => plain(new MoneyPipe().transform(v));
 
   it('groups thousands and shows decimals only when there are any', () => {
     expect(money(10300)).toBe('PKR 10,300');

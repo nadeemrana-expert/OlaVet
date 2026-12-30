@@ -45,7 +45,7 @@
         message="Top-ups, payments and refunds show here."
       />
     } @else {
-      <div class="table-card" [attr.aria-busy]="loadingLedger()">
+      <div class="table" [attr.aria-busy]="loadingLedger()">
         <table>
           <thead>
             <tr>
@@ -71,12 +71,7 @@
           </tbody>
         </table>
       </div>
-      <app-pagination
-        [currentPage]="page.page"
-        [totalPages]="page.totalPages"
-        [totalCount]="page.totalCount"
-        (pageChange)="currentPage.set($event)"
-      />
+      <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
     }
   } @else if (loadingLedger()) {
     <app-loading-spinner message="Loading history…" />

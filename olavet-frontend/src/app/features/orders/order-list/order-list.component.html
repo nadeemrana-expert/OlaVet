@@ -22,7 +22,7 @@
       "
     />
   } @else {
-    <div class="table-card stack">
+    <div class="table stack">
       <table>
         <thead>
           <tr>
@@ -62,12 +62,7 @@
         </tbody>
       </table>
     </div>
-    <app-pagination
-      [currentPage]="page.page"
-      [totalPages]="page.totalPages"
-      [totalCount]="page.totalCount"
-      (pageChange)="currentPage.set($event)"
-    />
+    <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
   }
 } @else {
   <app-empty-state icon="error" title="Orders could not be loaded" message="Please try again." />

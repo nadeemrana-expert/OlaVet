@@ -77,7 +77,7 @@ import { StarsComponent } from '../../../shared/components/stars/stars.component
       }
       li p {
         margin: 0.2rem 0 0.3rem;
-        font-size: 1.05rem;
+        font-size: var(--text-l);
       }
     `,
   ],

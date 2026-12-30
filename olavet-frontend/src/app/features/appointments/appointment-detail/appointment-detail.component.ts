@@ -133,7 +133,7 @@ interface StatusAction {
             </div>
           </dl>
           <h2 class="tests-title">Tests</h2>
-          <div class="table-card">
+          <div class="table">
             <table class="tests">
               <thead>
                 <tr>
@@ -336,7 +336,7 @@ interface StatusAction {
       .result-date {
         display: block;
         color: var(--ink-soft);
-        font-size: 0.9rem;
+        font-size: var(--text-m);
       }
       .actions,
       .review {
@@ -363,7 +363,7 @@ interface StatusAction {
         border: 0;
         background: none;
         color: var(--line-strong);
-        font-size: 1.8rem;
+        font-size: var(--text-figure);
         line-height: 1;
 
         &.on {

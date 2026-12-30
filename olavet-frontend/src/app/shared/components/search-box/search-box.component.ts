@@ -25,7 +25,7 @@ import { IconComponent } from '../icon/icon.component';
         [attr.aria-label]="placeholder()"
         type="search"
       />
-      @if (value()) {
+      @if (typed()) {
         <button type="button" class="clear-btn" (click)="clear()" aria-label="Clear search">
           <app-icon name="close" [size]="16" />
         </button>
@@ -75,14 +75,17 @@ export class SearchBoxComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly placeholder = input('Search...');
+  /** The term the list already has, e.g. from the address. */
+  readonly value = input('');
   readonly debounce = input(400);
   readonly searchChange = output<string>();
 
   readonly searchControl = new FormControl('', { nonNullable: true });
-  protected readonly value = toSignal(this.searchControl.valueChanges, { initialValue: '' });
+  protected readonly typed = toSignal(this.searchControl.valueChanges, { initialValue: '' });
 
   ngOnInit(): void {
-    // In ngOnInit, not the constructor: the debounce input isn't set until then.
+    // In ngOnInit, not the constructor: the inputs aren't set until then.
+    this.searchControl.setValue(this.value());
     this.searchControl.valueChanges
       .pipe(
         debounceTime(this.debounce()),

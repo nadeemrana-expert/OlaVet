@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { BrandComponent } from '../../shared/components/brand/brand.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
-import { HeaderComponent } from '../header/header.component';
+import { TabBarComponent } from '../tab-bar/tab-bar.component';
 
+/** The frame around every signed-in page: the menu beside it, or under it on phones. */
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, SidebarComponent, HeaderComponent],
+  imports: [RouterLink, RouterOutlet, BrandComponent, SidebarComponent, TabBarComponent],
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
   template: `
     <a class="skip" href="#content" (click)="skip($event, content)">Skip to content</a>
@@ -20,11 +22,14 @@ import { HeaderComponent } from '../header/header.component';
       ></button>
     }
     <div class="page">
-      <app-header [menuOpen]="menuOpen()" (toggleSidebar)="menuOpen.set(!menuOpen())" />
+      <header>
+        <a routerLink="/dashboard" aria-label="OlaVet, home"><app-brand /></a>
+      </header>
       <main id="content" #content tabindex="-1">
         <router-outlet />
       </main>
     </div>
+    <app-tab-bar [menuOpen]="menuOpen()" (menu)="menuOpen.set(true)" />
   `,
   styles: [
     `
@@ -32,9 +37,12 @@ import { HeaderComponent } from '../header/header.component';
         min-width: 0;
         margin-left: 248px;
       }
+      header {
+        display: none;
+      }
       main {
         max-width: 1180px;
-        padding: 2rem 2.5rem 4rem;
+        padding: 2rem var(--page-pad) 4rem;
         outline: none;
       }
       .skip {
@@ -60,8 +68,25 @@ import { HeaderComponent } from '../header/header.component';
         .page {
           margin-left: 0;
         }
+        /* Scrolls away with the page: a phone's screen is for the page itself. */
+        header {
+          display: grid;
+          place-items: center;
+          height: 50px;
+          background: var(--petrol-deep);
+          color: #fff;
+
+          a {
+            display: flex;
+            align-items: center;
+            height: 100%;
+            color: inherit;
+            font-size: 1.2rem;
+            text-decoration: none;
+          }
+        }
         main {
-          padding: 1.25rem 1rem 3rem;
+          padding: 1.25rem var(--page-pad) calc(var(--tab-bar) + 2.5rem);
         }
         .backdrop {
           display: block;
@@ -76,7 +101,7 @@ import { HeaderComponent } from '../header/header.component';
   ],
 })
 export class ShellComponent {
-  /** Phones only: the menu slides in over the page. */
+  /** Phones only: the whole menu slides in over the page. */
   protected readonly menuOpen = signal(false);
 
   /** With a base href, "#content" alone would navigate to the home page. */

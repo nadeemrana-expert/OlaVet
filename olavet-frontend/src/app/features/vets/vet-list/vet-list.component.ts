@@ -76,7 +76,7 @@ export class VetListComponent {
     const request = term
       ? this.vetService.search(term).pipe(map((vets): VetPage => ({ vets, page: null })))
       : this.vetService
-          .getAll(page, this.pageSize)
+          .getAll({ page, pageSize: this.pageSize })
           .pipe(map((result): VetPage => ({ vets: result.items, page: result })));
     // The error interceptor has already shown a toast; show the empty state rather than spin forever.
     return request.pipe(catchError(() => of<VetPage>({ vets: [], page: null })));

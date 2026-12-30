@@ -63,7 +63,7 @@ export class CatalogueListComponent {
           page: this.currentPage(),
           pageSize: this.pageSize,
           search: this.search(),
-          includeRetired: this.includeRetired(),
+          includeRetired: this.includeRetired() || undefined,
         },
       })),
     )
