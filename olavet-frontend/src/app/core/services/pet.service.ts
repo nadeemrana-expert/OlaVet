@@ -11,8 +11,8 @@ export class PetService {
   private readonly apiUrl = `${environment.apiUrl}/pets`;
 
   /**
-   * The pets the user is connected to, by name. `search` matches part of the name or breed; both filters
-   * cover every page, not just the one returned.
+   * The pets the user is connected to, by name. `search` matches part of the name or breed and, for staff, of the
+   * owner's name; both filters cover every page, not just the one returned.
    */
   getAll(
     page = 1,

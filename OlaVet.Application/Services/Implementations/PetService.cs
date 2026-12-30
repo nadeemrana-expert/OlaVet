@@ -24,7 +24,10 @@ public class PetService(IUnitOfWork unitOfWork, ICurrentUser currentUser, TimePr
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            predicate = predicate.And(p => p.Name.ToLower().Contains(term) || (p.Breed != null && p.Breed.ToLower().Contains(term)));
+            var byOwner = !currentUser.IsPetOwner(); // their own name is on every pet they have
+            predicate = predicate.And(p => p.Name.ToLower().Contains(term)
+                || (p.Breed != null && p.Breed.ToLower().Contains(term))
+                || (byOwner && p.PetOwner.OwnerName.ToLower().Contains(term)));
         }
 
         if (!string.IsNullOrWhiteSpace(species))

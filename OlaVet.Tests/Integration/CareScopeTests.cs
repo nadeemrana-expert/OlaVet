@@ -86,8 +86,15 @@ public sealed class CareScopeTests(SeededPostgresDatabase database) : IAsyncLife
         (await PetIdsAsync(admin, "/api/pets?search=%25")).Should().BeEmpty("% is a character to find, not a wildcard");
 
         var owner = await _api.SignInAsync("owner1@demo.olavet.local");
-        var someoneElses = pets.First(p => p.PetOwnerId != owner.Id("petOwnerId"));
+        var ownerId = owner.Id("petOwnerId");
+        var someoneElses = pets.First(p => p.PetOwnerId != ownerId);
         (await PetIdsAsync(owner, $"/api/pets?search={someoneElses.Name}&pageSize=100")).Should().NotContain(someoneElses.PetId);
+
+        // Staff find a pet by its owner's name too; owners don't, it would be on every pet they have.
+        var name = (await db.PetOwners.SingleAsync(o => o.PetOwnerId == ownerId)).OwnerName;
+        (await PetIdsAsync(admin, $"/api/pets?search={Uri.EscapeDataString(name)}&pageSize=100"))
+            .Should().Contain(pets.Where(p => p.PetOwnerId == ownerId).Select(p => p.PetId));
+        (await PetIdsAsync(owner, $"/api/pets?search={Uri.EscapeDataString(name)}")).Should().BeEmpty();
     }
 
     [PostgresFact]
