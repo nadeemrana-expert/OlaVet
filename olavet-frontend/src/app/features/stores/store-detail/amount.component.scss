@@ -1,0 +1,51 @@
+/* "Add" grows into the stepper: the same height, colours and right edge, so that plus is where "Add" was. */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius);
+  background: var(--petrol-wash);
+  box-shadow: inset 0 0 0 1px rgb(13 74 79 / 30%);
+  color: var(--petrol);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 34px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+
+    /* A finger leaves no hover behind on the plus it has just tapped. */
+    @media (hover: hover) {
+      &:hover:not([aria-disabled='true']) {
+        background: var(--petrol);
+        color: #fff;
+      }
+    }
+    &[aria-disabled='true'] {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+  input {
+    width: 2.25rem;
+    min-height: 34px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  @media (max-width: 860px) {
+    button {
+      width: 40px;
+      height: 40px;
+    }
+    input {
+      min-height: 40px;
+    }
+  }
+}

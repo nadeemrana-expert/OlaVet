@@ -5,6 +5,7 @@
 export interface Pet {
   petId: number;
   petOwnerId: number;
+  ownerName: string;
   name: string;
   species: string;
   breed?: string;
@@ -17,6 +18,9 @@ export interface Pet {
   gender?: string;
   isActive: boolean;
   createdDate: string;
+  /** The next pending or confirmed vet visit, and the last completed one, as far as you may see them. */
+  nextVisitAt?: string | null;
+  lastVisitAt?: string | null;
 }
 
 export interface PetOwnerContact {

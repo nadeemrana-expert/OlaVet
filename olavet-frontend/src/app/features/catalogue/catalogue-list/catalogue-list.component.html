@@ -1,10 +1,7 @@
 <div class="page-header">
-  <div>
-    <h1>Catalogue</h1>
-    <p class="subtitle">What pharmacies can stock and labs can offer, with the standard prices</p>
-  </div>
-  <a [routerLink]="['/catalogue', kind(), 'new']" class="btn btn-primary">
-    {{ isMedicines() ? '+ Add Medicine' : '+ Add Lab Test' }}
+  <h1>Catalogue</h1>
+  <a routerLink="new" queryParamsHandling="preserve" class="btn btn-primary">
+    <app-icon name="plus" /> {{ isMedicines ? 'Add a medicine' : 'Add a lab test' }}
   </a>
 </div>
 
@@ -13,71 +10,89 @@
     Medicines
   </a>
   <a routerLink="/catalogue/lab-tests" routerLinkActive="active" ariaCurrentWhenActive="page">
-    Lab Tests
+    Lab tests
   </a>
 </nav>
 
 <div class="toolbar">
-  <app-search-box
-    [placeholder]="isMedicines() ? 'Search by name or manufacturer…' : 'Search by name or type…'"
-    (searchChange)="onSearch($event)"
-  />
-  <label>
-    <input type="checkbox" [checked]="includeRetired()" (change)="toggleRetired()" />
+  <label class="check">
+    <input
+      #retired
+      type="checkbox"
+      [checked]="!!filters.value().retired"
+      (change)="filters.set({ retired: retired.checked ? 'yes' : '' })"
+    />
     Show retired
   </label>
+  <app-search-box
+    #box
+    [placeholder]="isMedicines ? 'Name or maker' : 'Name or type'"
+    [value]="filters.value().search"
+    (searchChange)="filters.set({ search: $event.trim() })"
+  />
 </div>
 
-@if (loading()) {
-  <app-loading-spinner message="Loading the catalogue…" />
-} @else if (!result()?.items?.length) {
-  <app-empty-state
-    icon="📚"
-    title="Nothing found"
-    message="Try another search, or show retired ones too."
-  />
-} @else if (result(); as page) {
-  <div class="table-card stack">
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>{{ isMedicines() ? 'Prescription' : 'Result in' }}</th>
-          <th class="num">{{ isMedicines() ? 'Price' : 'Fee' }}</th>
-          <th><span class="sr-only">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of page.items; track row.id) {
+@if (list.value(); as page) {
+  @if (page.items.length) {
+    <div class="table linked stack" [class.stale]="list.loading()">
+      <table>
+        <thead>
           <tr>
-            <td>
-              {{ row.name }} <small>{{ row.extra }}</small>
-              @if (!row.isActive) {
-                <span class="badge badge-default">Retired</span>
-              }
-            </td>
-            <td data-label="Type">{{ row.type || '—' }}</td>
-            <td [attr.data-label]="isMedicines() ? 'Prescription' : 'Result in'">
-              {{ row.detail || '—' }}
-            </td>
-            <td class="num" [attr.data-label]="isMedicines() ? 'Price' : 'Fee'">
-              {{ row.price | money }}
-            </td>
-            <td>
-              <a [routerLink]="['/catalogue', kind(), row.id]" class="btn-sm"
-                >Edit<span class="sr-only"> {{ row.name }} {{ row.extra }}</span></a
-              >
-            </td>
+            <th>Name</th>
+            @for (heading of headings; track heading) {
+              <th>{{ heading }}</th>
+            }
+            <th class="num">{{ isMedicines ? 'Price' : 'Fee' }}</th>
+            <th><span class="sr-only">Open</span></th>
           </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <app-pagination
-    [currentPage]="page.page"
-    [totalPages]="page.totalPages"
-    [totalCount]="page.totalCount"
-    (pageChange)="currentPage.set($event)"
-  />
+        </thead>
+        <tbody>
+          @for (row of page.items; track row.id) {
+            <tr>
+              <td class="row-title">
+                <a [routerLink]="[row.id]" queryParamsHandling="preserve">{{ row.name }}</a>
+                @if (!row.isActive) {
+                  <app-status value="Retired" />
+                }
+              </td>
+              @for (cell of row.cells; track $index) {
+                <td [attr.data-label]="headings[$index]">{{ cell }}</td>
+              }
+              <td class="num" [attr.data-label]="isMedicines ? 'Price' : 'Fee'">
+                {{ row.price | money }}
+              </td>
+              <td><app-icon class="go" name="right" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+  } @else if (filters.value().search; as search) {
+    <app-empty-state
+      icon="search"
+      title="Nothing found"
+      [message]="
+        'Nothing here has “' +
+        search +
+        '” in its name or ' +
+        (isMedicines ? 'maker' : 'type') +
+        (filters.value().retired ? '.' : ', leaving out what is retired.')
+      "
+    >
+      <button type="button" class="btn btn-outline" (click)="box.clear()">Clear the search</button>
+    </app-empty-state>
+  } @else {
+    <app-empty-state
+      icon="catalogue"
+      title="Nothing here yet"
+      [message]="
+        isMedicines
+          ? 'Pharmacies sell what you add here.'
+          : 'Labs offer the tests that you add here.'
+      "
+    />
+  }
+} @else {
+  <app-load-state [of]="list" [what]="isMedicines ? 'The medicines' : 'The lab tests'" />
 }

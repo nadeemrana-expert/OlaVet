@@ -16,6 +16,9 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
 {
     private static readonly AppointmentStatus[] Active = [AppointmentStatus.Pending, AppointmentStatus.Confirmed];
 
+    /// <summary>Nobody comes to these, so they don't count among a day's or a week's appointments.</summary>
+    private static readonly AppointmentStatus[] CalledOff = [AppointmentStatus.Cancelled, AppointmentStatus.Rejected];
+
     public async Task<AdminStatsDto> GetAdminStatsAsync(CancellationToken ct = default) => new(
         PetOwners: await context.PetOwners.CountAsync(o => o.IsActive, ct),
         Vets: await context.Vets.CountAsync(v => v.IsActive, ct),
@@ -46,9 +49,10 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
     public async Task<VetStatsDto> GetVetStatsAsync(int vetId, StatsPeriods periods, CancellationToken ct = default)
     {
         var mine = context.VetAppointments.Where(a => a.VetId == vetId);
+        var kept = mine.Where(a => !CalledOff.Contains(a.Status));
         return new VetStatsDto(
-            TodayAppointments: await mine.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
-            WeekAppointments: await mine.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            TodayAppointments: await kept.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            WeekAppointments: await kept.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
             VetAppointments: await mine.CountAsync(ct),
             TotalPatients: await mine.Select(a => a.PetId).Distinct().CountAsync(ct));
     }
@@ -73,10 +77,11 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
         CancellationToken ct = default)
     {
         var q = context.VetAppointments.AsNoTracking().Apply(scope);
+        var kept = q.Where(a => !CalledOff.Contains(a.Status));
         return new AppointmentCountsDto(
-            Today: await q.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
-            ThisWeek: await q.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
-            ThisMonth: await q.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            Today: await kept.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            ThisWeek: await kept.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            ThisMonth: await kept.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
             Completed: await q.CountAsync(a => a.Status == AppointmentStatus.Completed, ct),
             Scheduled: await q.CountAsync(a => Active.Contains(a.Status), ct),
             Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct),
@@ -88,10 +93,11 @@ public class DashboardQueries(OlaVetDbContext context) : IDashboardQueries
         CancellationToken ct = default)
     {
         var q = context.LabAppointments.AsNoTracking().Apply(scope, context);
+        var kept = q.Where(a => !CalledOff.Contains(a.Status));
         return new AppointmentCountsDto(
-            Today: await q.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
-            ThisWeek: await q.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
-            ThisMonth: await q.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            Today: await kept.CountAsync(a => a.AppointmentDateTime >= periods.TodayFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            ThisWeek: await kept.CountAsync(a => a.AppointmentDateTime >= periods.WeekFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
+            ThisMonth: await kept.CountAsync(a => a.AppointmentDateTime >= periods.MonthFromUtc && a.AppointmentDateTime < periods.EndUtc, ct),
             Completed: await q.CountAsync(a => a.Status == AppointmentStatus.Completed, ct),
             Scheduled: await q.CountAsync(a => Active.Contains(a.Status), ct),
             Cancelled: await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled, ct),

@@ -1,41 +1,47 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { PagedResult } from '../../../core/models';
+import { IconComponent } from '../icon/icon.component';
 
+/** Which part of a long list is on screen, and the way to the rest. */
 @Component({
   selector: 'app-pagination',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IconComponent],
   template: `
-    @if (totalPages() > 1) {
+    @if (page().totalPages > 1) {
       <nav class="pagination" aria-label="Pages">
         <button
           type="button"
-          (click)="go(currentPage() - 1)"
-          [disabled]="currentPage() === 1"
+          (click)="go(page().page - 1)"
+          [disabled]="page().page === 1"
           class="page-btn"
         >
-          ← Prev
+          <app-icon name="left" [size]="16" /> <span class="word">Prev</span>
         </button>
         @for (p of pages(); track p) {
-          <button
-            type="button"
-            (click)="go(p)"
-            [class.active]="p === currentPage()"
-            [attr.aria-current]="p === currentPage() ? 'page' : null"
-            class="page-btn page-number"
-          >
-            {{ p }}
-          </button>
+          @if (p < 0) {
+            <span class="gap" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              (click)="go(p)"
+              [class.active]="p === page().page"
+              [attr.aria-current]="p === page().page ? 'page' : null"
+              class="page-btn page-number"
+            >
+              {{ p }}
+            </button>
+          }
         }
         <button
           type="button"
-          (click)="go(currentPage() + 1)"
-          [disabled]="currentPage() === totalPages()"
+          (click)="go(page().page + 1)"
+          [disabled]="page().page === page().totalPages"
           class="page-btn"
         >
-          Next →
+          <span class="word">Next</span> <app-icon name="right" [size]="16" />
         </button>
-        <span class="page-info"
-          >Page {{ currentPage() }} of {{ totalPages() }} ({{ totalCount() }} items)</span
-        >
+        <span class="page-info">{{ range() }}</span>
       </nav>
     }
   `,
@@ -44,59 +50,88 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
       .pagination {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
         flex-wrap: wrap;
-        margin-top: 1rem;
+        gap: 0.25rem;
+        /* The first arrow lines up with the list above it. */
+        margin: 1.1rem 0 0 -1rem;
       }
       .page-btn {
-        padding: 0.4rem 0.75rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        background: #fff;
-        cursor: pointer;
-        font-size: 0.85rem;
-        transition: all 0.2s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        min-width: 38px;
+        min-height: 38px;
+        padding: 0.25rem 0.65rem;
+        border: 0;
+        border-radius: var(--radius);
+        background: none;
+        color: var(--petrol);
+        font-weight: 600;
+
         &:hover:not(:disabled):not(.active) {
-          background: #f7fafc;
-          border-color: #667eea;
+          background: var(--petrol-wash);
         }
         &:disabled {
-          opacity: 0.4;
-          cursor: not-allowed;
+          color: var(--ink-soft);
+          opacity: 0.55;
         }
         &.active {
-          background: #667eea;
+          background: var(--petrol);
           color: #fff;
-          border-color: #667eea;
+        }
+      }
+      .gap {
+        min-width: 1.5rem;
+        color: var(--ink-soft);
+        text-align: center;
+      }
+      /* The arrows say enough where the numbers need the room. */
+      @media (max-width: 640px) {
+        .word {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
         }
       }
       .page-info {
         margin-left: auto;
-        font-size: 0.8rem;
-        color: #888;
+        color: var(--ink-soft);
+        font-size: var(--text-m);
       }
     `,
   ],
 })
 export class PaginationComponent {
-  readonly currentPage = input(1);
-  readonly totalPages = input(1);
-  readonly totalCount = input(0);
+  readonly page = input.required<PagedResult<unknown>>();
   readonly pageChange = output<number>();
 
-  /** Up to two pages either side of the current one. */
-  readonly pages = computed(() => {
-    const delta = 2;
-    const range: number[] = [];
-    const last = Math.min(this.totalPages(), this.currentPage() + delta);
-    for (let i = Math.max(1, this.currentPage() - delta); i <= last; i++) {
-      range.push(i);
-    }
-    return range;
+  /** "1-20 of 47" */
+  protected readonly range = computed(() => {
+    const { page, pageSize, totalCount } = this.page();
+    return `${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, totalCount)} of ${totalCount}`;
   });
 
-  go(page: number): void {
-    if (page >= 1 && page <= this.totalPages() && page !== this.currentPage()) {
+  /** The first, the last, and those around the current one; -1 and -2 stand for what is left out between them. */
+  protected readonly pages = computed(() => {
+    const { page, totalPages } = this.page();
+    const wanted = [1, page - 1, page, page + 1, totalPages];
+    if (page <= 3) wanted.push(2, 3);
+    if (page >= totalPages - 2) wanted.push(totalPages - 1, totalPages - 2);
+    const shown = [...new Set(wanted)]
+      .filter((p) => p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
+    return shown.flatMap((p, i) => {
+      const missing = i > 0 ? p - shown[i - 1] - 1 : 0;
+      if (missing === 1) return [p - 1, p];
+      return missing ? [i === 1 ? -1 : -2, p] : [p];
+    });
+  });
+
+  protected go(page: number): void {
+    if (page >= 1 && page <= this.page().totalPages && page !== this.page().page) {
       this.pageChange.emit(page);
     }
   }

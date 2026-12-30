@@ -1,14 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import {
-  Lab,
-  LabDetails,
-  LabTestOption,
-  LabTestSetting,
-  UpdateLabTestSettingRequest,
-} from '../models';
+import { ALL_ERRORS, HANDLED_ERRORS } from '../interceptors/error.interceptor';
+import { Lab, LabTestOption, LabTestSetting, UpdateLabTestSettingRequest } from '../models';
 import { Review, RatingDistribution, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -43,11 +38,11 @@ export class LabService {
     testId: number,
     request: UpdateLabTestSettingRequest,
   ): Observable<LabTestSetting> {
-    return this.http.put<LabTestSetting>(`${this.apiUrl}/${id}/test-settings/${testId}`, request);
-  }
-
-  getWithAppointments(id: number): Observable<LabDetails> {
-    return this.http.get<LabDetails>(`${this.apiUrl}/${id}/appointments`);
+    // The editor says why beside the row.
+    const context = new HttpContext().set(HANDLED_ERRORS, ALL_ERRORS);
+    return this.http.put<LabTestSetting>(`${this.apiUrl}/${id}/test-settings/${testId}`, request, {
+      context,
+    });
   }
 
   getWithRatings(): Observable<Lab[]> {

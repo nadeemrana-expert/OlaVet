@@ -1,173 +1,90 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PetOwner, UpdatePetOwnerRequest } from '../../../core/models';
-import { PetOwnerService } from '../../../core/services/pet-owner.service';
+import { tap } from 'rxjs';
+import { UpdatePetOwnerRequest } from '../../../core/models';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { NotificationService } from '../../../core/services/notification.service';
+import { PetOwnerService } from '../../../core/services/pet-owner.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { load } from '../../../shared/load';
 
+/** Adds an owner who doesn't register themselves, or changes one's details (admins only). */
 @Component({
   selector: 'app-pet-owner-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="form-page">
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
-      <h1>{{ ownerId() !== null ? 'Edit Owner' : 'Add Owner' }}</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
-        <div class="form-group">
-          <label for="ownerName">Name *</label>
-          <input id="ownerName" formControlName="ownerName" />
-          @if (form.controls.ownerName.touched && form.controls.ownerName.invalid) {
-            <span class="error">Name is required</span>
-          }
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="email">Email *</label>
-            <input id="email" formControlName="email" type="email" />
-            @if (form.controls.email.touched && form.controls.email.invalid) {
-              <span class="error">Enter a valid email address</span>
-            }
-          </div>
-          <div class="form-group">
-            <label for="contactNumber">Phone *</label>
-            <input id="contactNumber" formControlName="contactNumber" type="tel" />
-            @if (form.controls.contactNumber.touched && form.controls.contactNumber.invalid) {
-              <span class="error">Phone is required</span>
-            }
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="homeAddress">Address</label>
-          <input id="homeAddress" formControlName="homeAddress" />
-        </div>
-        <div class="form-actions">
-          <a routerLink="/pet-owners" class="btn btn-cancel">Cancel</a>
-          <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            {{ ownerId() !== null ? 'Update' : 'Create' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  `,
-  styles: [
-    `
-      .form-page {
-        max-width: 640px;
-        margin: 0 auto;
-      }
-      h1 {
-        margin: 0 0 1.5rem;
-        font-size: 1.5rem;
-      }
-      .form-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      }
-      .form-group {
-        margin-bottom: 1.25rem;
-        display: flex;
-        flex-direction: column;
-        label {
-          font-weight: 500;
-          margin-bottom: 0.35rem;
-          font-size: 0.9rem;
-        }
-        input {
-          padding: 0.6rem 0.9rem;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          font-size: 0.9rem;
-          &:focus {
-            outline: none;
-            border-color: #667eea;
-          }
-        }
-        .error {
-          color: #e53e3e;
-          font-size: 0.8rem;
-          margin-top: 0.25rem;
-        }
-      }
-      .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-      }
-      .form-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.75rem;
-        margin-top: 1rem;
-      }
-    `,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, LoadStateComponent],
+  templateUrl: './pet-owner-form.component.html',
 })
-export class PetOwnerFormComponent implements OnInit {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly ownerService = inject(PetOwnerService);
-  private readonly route = inject(ActivatedRoute);
+export class PetOwnerFormComponent {
+  private readonly owners = inject(PetOwnerService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
 
-  protected readonly ownerId = signal<number | null>(null);
+  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+  protected readonly back = this.id ? ['/pet-owners', this.id] : ['/pet-owners'];
   protected readonly saving = signal(false);
-  /** The owner as loaded, for the fields this form doesn't show. */
-  private loaded: PetOwner | null = null;
-
-  protected readonly form = this.fb.group({
+  protected readonly form = inject(NonNullableFormBuilder).group({
     ownerName: ['', [Validators.required, Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email]],
-    contactNumber: ['', Validators.required],
-    homeAddress: [''],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+    contactNumber: [
+      '',
+      [Validators.required, Validators.pattern(/^\+?[\d\-\s]+$/), Validators.maxLength(20)],
+    ],
+    homeAddress: ['', Validators.maxLength(500)],
+    /** Asked for only when adding; from then on the wallet is topped up. */
+    openingBalance: [null as number | null, [Validators.min(0), Validators.max(1_000_000)]],
   });
+  protected readonly f = this.form.controls;
 
-  ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
-    this.ownerId.set(Number(id));
-    this.ownerService.getById(Number(id)).subscribe((owner) => {
-      this.loaded = owner;
-      this.form.setValue({
-        ownerName: owner.ownerName,
-        email: owner.email,
-        contactNumber: owner.contactNumber,
-        homeAddress: owner.homeAddress ?? '',
-      });
+  /** The one to edit; undefined when adding. */
+  protected readonly owner =
+    this.id === null
+      ? undefined
+      : load(() =>
+          this.owners
+            .getById(Number(this.id))
+            .pipe(
+              tap((owner) =>
+                this.form.patchValue({ ...owner, homeAddress: owner.homeAddress ?? '' }),
+              ),
+            ),
+        );
+
+  constructor() {
+    pageTitle(() => {
+      const name = this.owner?.value()?.ownerName;
+      return name && `Edit ${name}`;
     });
   }
 
-  protected submit(): void {
-    if (this.form.invalid) {
+  protected save(): void {
+    if (this.form.invalid || this.saving()) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
-    // PUT replaces the whole record, so fields this form doesn't show (date of birth, gender) are sent back
-    // unchanged from the loaded owner instead of being cleared.
+    const loaded = this.owner?.value();
     const details: UpdatePetOwnerRequest = {
       ownerName: v.ownerName.trim(),
       email: v.email.trim(),
       contactNumber: v.contactNumber.trim(),
       homeAddress: v.homeAddress.trim() || undefined,
-      dateOfBirth: this.loaded?.dateOfBirth,
-      gender: this.loaded?.gender,
+      // PUT replaces everything: what this form doesn't ask for goes back as it came.
+      dateOfBirth: loaded?.dateOfBirth,
+      gender: loaded?.gender,
     };
-    const id = this.ownerId();
-    const op =
-      id === null
-        ? this.ownerService.create({ ...details, initialWalletBalance: 0 })
-        : this.ownerService.update(id, details);
-
     this.saving.set(true);
-    op.subscribe({
-      next: () => {
-        this.notify.success(id === null ? 'Owner created!' : 'Owner updated!');
-        this.router.navigate(['/pet-owners']);
+    (loaded
+      ? this.owners.update(loaded.petOwnerId, details)
+      : this.owners.create({ ...details, initialWalletBalance: v.openingBalance ?? 0 })
+    ).subscribe({
+      next: ({ petOwnerId, ownerName }) => {
+        this.notify.success(loaded ? 'Details saved' : 'Owner added', ownerName);
+        void this.router.navigate(['/pet-owners', petOwnerId]);
       },
-      error: () => this.saving.set(false),
+      error: () => this.saving.set(false), // the error interceptor has said why
     });
   }
 }

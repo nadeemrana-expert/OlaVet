@@ -1,14 +1,22 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { HANDLED_ERRORS } from '../interceptors/error.interceptor';
 import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } from '../models';
+
+/** A note that this browser has a session, so that only then the start waits for it. Not a credential. */
+const HAS_SESSION = 'olavet_has_session';
+
+/** Signing in, creating an account and changing the password say at the form what went wrong, so no toast does. */
+const atTheForm = () =>
+  new HttpContext().set(HANDLED_ERRORS, [0, 400, 401, 409, 429, 500, 502, 503, 504]);
 
 /**
  * Session handling (see docs/auth.md):
- * - The access token lives only in memory. Nothing is written to localStorage, so a script injected through
- *   an XSS bug can't read a long-lived credential, and closing the tab really ends it.
+ * - The access token lives only in memory, never in localStorage, so a script injected through an XSS bug
+ *   can't read a long-lived credential, and closing the tab really ends it.
  * - The refresh token is an HttpOnly cookie the browser sends to /api/auth; this code never sees it.
  * - On page load, `restoreSession()` exchanges the cookie for a fresh access token.
  *
@@ -55,14 +63,14 @@ export class AuthService {
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/login`, credentials)
-      .pipe(tap((res) => this.session.set(res)));
+      .post<AuthResponse>(`${this.apiUrl}/login`, credentials, { context: atTheForm() })
+      .pipe(tap((res) => this.startSession(res)));
   }
 
   register(data: RegisterRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/register`, data)
-      .pipe(tap((res) => this.session.set(res)));
+      .post<AuthResponse>(`${this.apiUrl}/register`, data, { context: atTheForm() })
+      .pipe(tap((res) => this.startSession(res)));
   }
 
   /**
@@ -73,10 +81,12 @@ export class AuthService {
     this.refreshInFlight$ ??= this.http
       .post<AuthResponse>(`${this.apiUrl}/refresh-token`, null)
       .pipe(
-        tap((res) => this.session.set(res)),
-        catchError((err) => {
-          this.clearSession();
-          return throwError(() => err);
+        tap((res) => this.startSession(res)),
+        catchError((error: HttpErrorResponse) => {
+          this.session.set(null);
+          // Refused: nothing to come back to. After any other failure the cookie may still be good.
+          if (error.status === 401) localStorage.removeItem(HAS_SESSION);
+          return throwError(() => error);
         }),
         finalize(() => (this.refreshInFlight$ = null)),
         shareReplay({ bufferSize: 1, refCount: false }),
@@ -84,8 +94,19 @@ export class AuthService {
     return this.refreshInFlight$;
   }
 
-  /** Called once at startup: signs the user back in if their refresh cookie is still valid. Never fails. */
+  /**
+   * Called once at startup: signs the user back in if their refresh cookie is still valid. Never fails. The app
+   * starts when it completes, and the API may first have to wake up (docs/deployment.md, "Cold starts"). So a
+   * visitor without a session doesn't wait; the request only wakes the API while they fill in the form.
+   */
   restoreSession(): Observable<void> {
+    if (!localStorage.getItem(HAS_SESSION)) {
+      const quietly = new HttpContext().set(HANDLED_ERRORS, [0, 502, 503, 504]);
+      this.http
+        .get(`${environment.apiUrl}/health`, { responseType: 'text', context: quietly })
+        .subscribe({ error: () => undefined });
+      return of(undefined);
+    }
     return this.refresh().pipe(
       map(() => undefined),
       catchError(() => of(undefined)),
@@ -95,29 +116,31 @@ export class AuthService {
   changePassword(data: ChangePasswordRequest): Observable<void> {
     // The server revokes every session on a password change, this one included.
     return this.http
-      .post<void>(`${this.apiUrl}/change-password`, data)
+      .post<void>(`${this.apiUrl}/change-password`, data, { context: atTheForm() })
       .pipe(tap(() => this.endSession()));
-  }
-
-  getMe(): Observable<AuthResponse> {
-    return this.http.get<AuthResponse>(`${this.apiUrl}/me`);
   }
 
   /** Revokes the refresh token on the server (the endpoint needs only the cookie), then clears local state. */
   logout(): void {
     this.http
       .post<void>(`${this.apiUrl}/logout`, null)
-      .pipe(finalize(() => this.endSession()))
+      .pipe(
+        finalize(() => {
+          localStorage.removeItem(HAS_SESSION);
+          this.endSession();
+        }),
+      )
       .subscribe({ error: () => undefined });
   }
 
   /** Forget the session locally and go to the login page (e.g. after the session was revoked elsewhere). */
   endSession(): void {
-    this.clearSession();
+    this.session.set(null);
     this.router.navigate(['/auth/login']);
   }
 
-  private clearSession(): void {
-    this.session.set(null);
+  private startSession(session: AuthResponse): void {
+    this.session.set(session);
+    localStorage.setItem(HAS_SESSION, 'yes');
   }
 }

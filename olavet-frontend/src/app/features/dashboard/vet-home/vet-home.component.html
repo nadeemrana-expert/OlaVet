@@ -1,0 +1,104 @@
+<div class="page-header">
+  <div>
+    <h1>Today</h1>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      <span>{{ summary() }}</span>
+      @if (requests.value()?.totalCount; as count) {
+        <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+          >{{ count | plural: 'request' }} to answer</a
+        >
+      }
+    </p>
+  </div>
+</div>
+
+<div class="with-side">
+  <div>
+    <section class="section">
+      <h2>Visits</h2>
+      @if (today.value(); as visits) {
+        @if (visits.length) {
+          <app-appointment-rows
+            [items]="visits"
+            [next]="next()"
+            timeOnly
+            [class.stale]="today.loading()"
+          >
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        } @else {
+          <p class="empty-line">Nobody is booked for today.</p>
+        }
+      } @else {
+        <app-load-state [of]="today" what="Today's visits" />
+      }
+    </section>
+
+    @if (requests.value(); as page) {
+      @if (page.totalCount) {
+        <section class="section rest">
+          <div class="section-head">
+            <h2>{{ page.totalCount === 1 ? 'A request' : 'Requests' }} to answer</h2>
+            @if (page.totalCount > page.items.length) {
+              <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+                >All {{ page.totalCount }}</a
+              >
+            }
+          </div>
+          <app-appointment-rows [items]="page.items" [class.stale]="requests.loading()">
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        </section>
+      }
+    }
+
+    @if (unclosed.value(); as page) {
+      @if (page.totalCount) {
+        <section class="section rest">
+          <div class="section-head">
+            <h2>Did they come?</h2>
+            @if (page.totalCount > page.items.length) {
+              <a routerLink="/appointments" [queryParams]="{ when: 'history', status: 'Confirmed' }"
+                >All {{ page.totalCount }}</a
+              >
+            }
+          </div>
+          <app-appointment-rows [items]="page.items" [class.stale]="unclosed.loading()">
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" cameOrNot (done)="reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        </section>
+      }
+    }
+
+    @if (later.value(); as visits) {
+      @if (visits.length) {
+        <section class="section rest">
+          <div class="section-head">
+            <h2>Coming days</h2>
+            <a routerLink="/appointments">All visits</a>
+          </div>
+          <app-appointment-rows [items]="visits" />
+        </section>
+      }
+    }
+  </div>
+
+  @if (upNext(); as visit) {
+    <aside class="side">
+      <section class="panel up-next">
+        <h2>Up next: {{ visit.petName }}</h2>
+        @if (!next()) {
+          <p>{{ visit.at | when }}</p>
+        }
+        <app-patient-summary [petId]="visit.petId" />
+      </section>
+    </aside>
+  }
+</div>

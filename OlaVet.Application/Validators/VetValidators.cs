@@ -22,7 +22,7 @@ public class CreateVetValidator : AbstractValidator<CreateVetDto>
         
         RuleFor(x => x.ClinicLocation)
             .NotEmpty().WithMessage("Clinic location is required")
-            .MaximumLength(500).WithMessage("Clinic location cannot exceed 500 characters");
+            .MaximumLength(300).WithMessage("Clinic location cannot exceed 300 characters");
         
         RuleFor(x => x.Fee)
             .GreaterThan(0).WithMessage("Fee must be greater than 0")
@@ -30,7 +30,8 @@ public class CreateVetValidator : AbstractValidator<CreateVetDto>
         
         RuleFor(x => x.ContactNumber)
             .NotEmpty().WithMessage("Contact number is required")
-            .Matches(@"^\+?[\d\-\s]+$").WithMessage("Invalid phone number format");
+            .Matches(@"^\+?[\d\-\s]+$").WithMessage("Invalid phone number format")
+            .MaximumLength(20).WithMessage("Contact number cannot exceed 20 characters");
         
         RuleFor(x => x.Email)
             .EmailAddress().When(x => !string.IsNullOrEmpty(x.Email))
@@ -59,7 +60,7 @@ public class UpdateVetValidator : AbstractValidator<UpdateVetDto>
         
         RuleFor(x => x.ClinicLocation)
             .NotEmpty().WithMessage("Clinic location is required")
-            .MaximumLength(500).WithMessage("Clinic location cannot exceed 500 characters");
+            .MaximumLength(300).WithMessage("Clinic location cannot exceed 300 characters");
         
         RuleFor(x => x.Fee)
             .GreaterThan(0).WithMessage("Fee must be greater than 0")
@@ -67,7 +68,8 @@ public class UpdateVetValidator : AbstractValidator<UpdateVetDto>
         
         RuleFor(x => x.ContactNumber)
             .NotEmpty().WithMessage("Contact number is required")
-            .Matches(@"^\+?[\d\-\s]+$").WithMessage("Invalid phone number format");
+            .Matches(@"^\+?[\d\-\s]+$").WithMessage("Invalid phone number format")
+            .MaximumLength(20).WithMessage("Contact number cannot exceed 20 characters");
         
         RuleFor(x => x.Email)
             .EmailAddress().When(x => !string.IsNullOrEmpty(x.Email))

@@ -27,22 +27,28 @@ public class VetAppointmentService(
 
     private TimeZoneInfo Zone => clinic.Value.TimeZoneInfo;
 
-    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, int? vetId = null,
-        bool upcoming = false, CancellationToken ct = default)
+    public async Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(VetAppointmentListQuery query, CancellationToken ct = default)
     {
         // A filter narrows what you may see, never replaces it: a vet can't ask for a colleague's list.
-        if (Scope() is not { } scope || (vetId is not null && scope.VetId is not null && scope.VetId != vetId))
+        if (Scope() is not { } scope || (query.VetId is not null && scope.VetId is not null && scope.VetId != query.VetId))
         {
             return Result<PagedResult<VetAppointmentDto>>.Forbidden();
         }
 
+        var upcomingFrom = ClinicTime.UpcomingFromUtc(forOwner: scope.PetOwnerId is not null, clock, Zone);
+        var agenda = query.When == AppointmentPeriod.FromToday;
         var filter = scope with
         {
-            VetId = scope.VetId ?? vetId,
-            FromUtc = upcoming ? clock.GetUtcNow().UtcDateTime : null,
-            Statuses = upcoming ? Active : null,
+            VetId = scope.VetId ?? query.VetId,
+            PetId = query.PetId,
+            Statuses = query.Status is { } status ? [status] : agenda ? AppointmentWorkflow.TakesPlace : null,
+            FromUtc = agenda ? ClinicTime.StartOfTodayUtc(clock, Zone) : null,
+            UpcomingFromUtc = query.When == AppointmentPeriod.Upcoming ? upcomingFrom : null,
+            HistoryBeforeUtc = query.When == AppointmentPeriod.History ? upcomingFrom : null,
+            Search = query.Search,
         };
-        var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, page, pageSize, newestFirst: !upcoming, ct);
+        var paged = await unitOfWork.VetAppointments.GetPagedAsync(filter, query.Page, query.PageSize,
+            newestFirst: query.When is null or AppointmentPeriod.History, ct);
         return new PagedResult<VetAppointmentDto>(paged.Items.Select(a => a.ToDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
@@ -157,7 +163,7 @@ public class VetAppointmentService(
     {
         if (currentUser.IsOtherOwner(dto.PetOwnerId))
         {
-            return Result<VetAppointmentDto>.Forbidden("You can only book appointments for your own pets.");
+            return Result<VetAppointmentDto>.Forbidden("You can only book for your own pets.");
         }
 
         var owner = await unitOfWork.PetOwners.GetByIdAsync(dto.PetOwnerId, ct);
@@ -187,12 +193,12 @@ public class VetAppointmentService(
         var now = clock.GetUtcNow().UtcDateTime;
         if (at <= now)
         {
-            return Result<VetAppointmentDto>.Failure("The appointment must be in the future", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("The visit must be in the future", ErrorType.Validation);
         }
 
         if (at > now.AddYears(1))
         {
-            return Result<VetAppointmentDto>.Failure("Appointments can be booked up to a year ahead", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("Visits can be booked up to a year ahead", ErrorType.Validation);
         }
 
         var localDate = ClinicTime.LocalDate(dto.AppointmentDateTime, Zone);
@@ -205,7 +211,7 @@ public class VetAppointmentService(
         // Checked here for a clear message; the partial unique index still catches two bookings racing (409).
         if (!await unitOfWork.VetAppointments.IsTimeSlotAvailableAsync(vet.VetId, at))
         {
-            return Result<VetAppointmentDto>.Conflict("That slot has just been booked. Please pick another.");
+            return Result<VetAppointmentDto>.Conflict("Someone has just booked that time. Choose another.");
         }
 
         // The fee is paid from the wallet when booking and refunded if the vet rejects or anyone cancels.
@@ -237,8 +243,7 @@ public class VetAppointmentService(
             },
         };
 
-        var local = TimeZoneInfo.ConvertTimeFromUtc(at, Zone);
-        owner.Pay(vet.Fee, Workflow.Reference($"Vet appointment: {pet.Name} with {vet.VetName}, {Workflow.When(local)}"), now);
+        owner.Pay(vet.Fee, LedgerText.VetVisit(pet.Name, vet.VetName, TimeZoneInfo.ConvertTimeFromUtc(at, Zone)), now);
 
         // One SaveChanges: the appointment, the payment, the balance and the ledger row are written together,
         // and the owner's row version rejects a concurrent spend of the same money (409).
@@ -275,9 +280,9 @@ public class VetAppointmentService(
             return appointment.ToDto(); // already there: repeating the request changes nothing
         }
 
-        if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
+        if (!Workflow.TryAppendNote(appointment.Notes, AppointmentWorkflow.NoteLabel(dto.Status), dto.Notes, out var notes))
         {
-            return Result<VetAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("The visit's notes are nearly full. Shorten what you wrote.", ErrorType.Validation);
         }
 
         var from = appointment.Status;
@@ -290,7 +295,8 @@ public class VetAppointmentService(
 
         if (AppointmentWorkflow.Refunds(dto.Status) && appointment.VetPayment is { } payment)
         {
-            appointment.PetOwner.Refund(payment, $"Refund: vet appointment #{appointment.VetAppointmentId} {dto.Status.ToString().ToLowerInvariant()}", now);
+            var localTime = TimeZoneInfo.ConvertTimeFromUtc(appointment.AppointmentDateTime, Zone);
+            appointment.PetOwner.Refund(payment, LedgerText.VetVisit(appointment.Pet.Name, appointment.Vet.VetName, localTime, refunded: true), now);
         }
 
         await unitOfWork.SaveChangesAsync(ct); // the appointment's row version rejects a concurrent change (409)
@@ -328,7 +334,7 @@ public class VetAppointmentService(
     private async Task<bool> TakesBookingsAsync(int vetId, CancellationToken ct) =>
         (await unitOfWork.Vets.GetTakingBookingsAsync([vetId], ct)).Contains(vetId);
 
-    private static string NotTakingBookings(Vet vet) => $"{vet.VetName} is no longer taking bookings. Please choose another vet.";
+    private static string NotTakingBookings(Vet vet) => $"{vet.VetName} is no longer taking bookings. Choose another vet.";
 
     private bool CanSee(VetAppointment a) => Scope() is { } scope &&
         (scope.PetOwnerId is null || scope.PetOwnerId == a.PetOwnerId) &&

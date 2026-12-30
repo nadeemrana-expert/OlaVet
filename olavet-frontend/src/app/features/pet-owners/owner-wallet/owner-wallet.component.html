@@ -1,0 +1,69 @@
+<h2>Wallet</h2>
+<p class="balance">{{ balance() | money }}</p>
+@if (open()) {
+  <form [formGroup]="form" (ngSubmit)="add()">
+    <div class="form-group">
+      <label for="amount">Amount (Rs)</label>
+      <input
+        #amountField
+        id="amount"
+        type="number"
+        inputmode="numeric"
+        formControlName="amount"
+        aria-describedby="amount-error"
+      />
+      <div class="choices" role="group" aria-label="Usual amounts">
+        @for (amount of amounts; track amount) {
+          <label class="choice">
+            <input
+              type="radio"
+              name="usual"
+              [checked]="f.amount.value === amount"
+              (change)="f.amount.setValue(amount)"
+            />
+            {{ amount | number }}
+          </label>
+        }
+      </div>
+      @if (f.amount.touched && f.amount.invalid) {
+        <span id="amount-error" class="error">Enter an amount from 1 to 1,000,000</span>
+      }
+    </div>
+    <fieldset class="form-group" aria-describedby="way-error">
+      <legend>How was it paid?</legend>
+      <div class="choices">
+        @for (way of ways; track way) {
+          <label class="choice">
+            <input type="radio" formControlName="way" [value]="way" /> {{ way }}
+          </label>
+        }
+      </div>
+      @if (f.way.touched && f.way.invalid) {
+        <span id="way-error" class="error">Choose one</span>
+      }
+    </fieldset>
+    @if (f.words.enabled) {
+      <div class="form-group">
+        <label for="words">In a few words</label>
+        <input id="words" formControlName="words" aria-describedby="words-hint" />
+        @if (f.words.touched && f.words.invalid) {
+          <span id="words-hint" class="error">{{
+            f.words.hasError('maxlength') ? 'Use at most 190 characters' : 'Say how it was paid'
+          }}</span>
+        } @else {
+          <span id="words-hint" class="hint"
+            >The owner reads it after “Top-up:” in the wallet.</span
+          >
+        }
+      </div>
+    }
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">
+        Add {{ f.amount.value && f.amount.valid ? (f.amount.value | money) : 'money' }}
+      </button>
+      <button type="button" class="btn btn-cancel" (click)="close()">Cancel</button>
+    </div>
+  </form>
+} @else {
+  <button #openButton type="button" class="btn btn-primary" (click)="open.set(true)">Top up</button>
+}

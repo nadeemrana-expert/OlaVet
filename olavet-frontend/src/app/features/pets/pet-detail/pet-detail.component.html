@@ -1,209 +1,172 @@
-@if (loading()) {
-  <app-loading-spinner message="Loading pet details…" />
-} @else if (pet(); as pet) {
-  <div class="detail-header">
-    <a routerLink="/pets" class="back-link">← Back</a>
-    <div class="header-row">
-      <div class="pet-avatar" aria-hidden="true">
-        {{ pet.species === 'Dog' ? '🐕' : pet.species === 'Cat' ? '🐈' : '🐾' }}
-      </div>
+@if (pet.value(); as pet) {
+  <a routerLink="/pets" class="back-link">
+    <app-icon name="back" [size]="16" /> {{ isVet ? 'Patients' : 'Pets' }}
+  </a>
+  <div class="page-header">
+    <div class="who">
+      <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="88" />
       <div>
         <h1>{{ pet.name }}</h1>
-        <span class="species-badge">{{ pet.species }} — {{ pet.breed }}</span>
+        <p class="meta">
+          @for (fact of facts(); track fact) {
+            <span>{{ fact }}</span>
+          }
+          @if (canEdit) {
+            <a routerLink="edit">Edit</a>
+          }
+          @if (canRemove) {
+            <button type="button" class="link-button" (click)="askToRemove()">Remove</button>
+          }
+        </p>
       </div>
-      <div class="header-actions">
-        @if (canBook()) {
-          <a
-            routerLink="/appointments/new"
-            [queryParams]="{ petId: pet.petId }"
-            class="btn btn-outline"
-            >Book appointment</a
-          >
-          <a
-            routerLink="/appointments/new"
-            [queryParams]="{ kind: 'lab', petId: pet.petId }"
-            class="btn btn-outline"
-            >Book lab tests</a
-          >
-        }
-        @if (canEditPet()) {
-          <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
-        }
-      </div>
+    </div>
+    <div class="actions">
+      @if (canBook) {
+        <a
+          routerLink="/appointments/new"
+          [queryParams]="{ kind: 'lab', petId: pet.petId }"
+          class="btn btn-outline"
+          >Book tests</a
+        >
+        <a
+          routerLink="/appointments/new"
+          [queryParams]="{ petId: pet.petId }"
+          class="btn"
+          [class]="writing() ? 'btn-outline' : 'btn-primary'"
+          >Book a visit</a
+        >
+      } @else if (canWrite && !writing()) {
+        <button type="button" class="btn btn-primary" (click)="write('new')">
+          <app-icon name="plus" /> Add a record
+        </button>
+      }
     </div>
   </div>
 
-  <!-- Tabs -->
-  <div class="tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'info'"
-      [attr.aria-selected]="activeTab() === 'info'"
-      (click)="activeTab.set('info')"
-    >
-      Pet Info
-    </button>
-    <button
-      type="button"
-      role="tab"
-      [class.active]="activeTab() === 'medical'"
-      [attr.aria-selected]="activeTab() === 'medical'"
-      (click)="activeTab.set('medical')"
-    >
-      Medical History
-    </button>
-  </div>
+  <div class="with-side">
+    <div>
+      <section class="section">
+        <h2 class="sr-only">Next visit</h2>
+        @if (visits.value()) {
+          @if (next(); as next) {
+            <app-next-visit [visit]="next" onePet />
+          } @else {
+            <p class="nothing">{{ nothingBooked() }}</p>
+          }
+        } @else {
+          <app-load-state [of]="visits" what="The visits" />
+        }
+      </section>
 
-  @if (activeTab() === 'info') {
-    <div class="info-grid">
-      <div class="info-card">
-        <h3>Details</h3>
-        <div class="info-row">
-          <span>Age</span><strong>{{ pet.age }}</strong>
-        </div>
-        <div class="info-row">
-          <span>Weight</span><strong>{{ pet.petWeight }} kg</strong>
-        </div>
-        <div class="info-row">
-          <span>Gender</span><strong>{{ pet.gender }}</strong>
-        </div>
-        <div class="info-row">
-          <span>Color</span><strong>{{ pet.color }}</strong>
-        </div>
-      </div>
-      @if (pet.owner) {
-        <div class="info-card">
-          <h3>Owner</h3>
-          <div class="info-row">
-            <span>Name</span><strong>{{ pet.owner.ownerName }}</strong>
-          </div>
-          <div class="info-row">
-            <span>Email</span><strong>{{ pet.owner.email }}</strong>
-          </div>
-          <div class="info-row">
-            <span>Phone</span><strong>{{ pet.owner.contactNumber }}</strong>
-          </div>
-          @if (canOpenOwner()) {
-            <a [routerLink]="['/pet-owners', pet.owner.petOwnerId]" class="link">View Owner →</a>
+      @if (ahead().length > 1) {
+        <section class="section later">
+          <h2>After that</h2>
+          <app-appointment-rows [items]="ahead().slice(1)" onePet>
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="visits.reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        </section>
+      }
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Medical records</h2>
+          @if (canBook && canWrite && !writing()) {
+            <button type="button" class="link-button" (click)="write('new')">Add a record</button>
           }
         </div>
+        @if (canWrite && writing() === 'new') {
+          <app-record-form [petId]="pet.petId" (closed)="close($event)" />
+        }
+        @if (records.value(); as all) {
+          @if (all.length) {
+            <app-record-rows
+              [records]="latestRecords()!"
+              [open]="writing()"
+              (edit)="write($event)"
+              [class.stale]="records.loading()"
+            >
+              <ng-template #form let-record>
+                <app-record-form [petId]="pet.petId" [record]="record" (closed)="close($event)" />
+              </ng-template>
+            </app-record-rows>
+            @if (all.length > latestRecords()!.length) {
+              <button type="button" class="link-button rest" (click)="allRecords.set(true)">
+                Show all {{ all.length }} records
+              </button>
+            }
+          } @else if (!writing()) {
+            <p class="empty-line">
+              {{
+                isOwner
+                  ? 'No records yet. Vets write them after a visit, and you can add what you have on paper, such as a vaccination card.'
+                  : 'No records yet.'
+              }}
+            </p>
+          }
+        } @else {
+          <app-load-state [of]="records" what="The medical records" />
+        }
+      </section>
+
+      @if (past().length) {
+        <section class="section">
+          <h2>{{ isVet ? 'Past visits with you' : 'Past visits' }}</h2>
+          <app-appointment-rows [items]="latestVisits()" onePet>
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="visits.reload()" />
+            </ng-template>
+          </app-appointment-rows>
+          @if (past().length > latestVisits().length) {
+            <button type="button" class="link-button rest" (click)="allVisits.set(true)">
+              Show all {{ past().length }} visits
+            </button>
+          }
+        </section>
       }
     </div>
-  }
 
-  @if (activeTab() === 'medical') {
-    @if (recordsError()) {
-      <p class="no-data">{{ recordsError() }}</p>
-    } @else {
-      @if (canWrite()) {
-        <form class="record-form" [formGroup]="recordForm" (ngSubmit)="addRecord()">
-          <h3>Add a record</h3>
-          <div class="form-row">
-            <label
-              >Type
-              <select formControlName="recordType">
-                @for (type of recordTypes; track type) {
-                  <option [value]="type">{{ type }}</option>
-                }
-              </select>
-            </label>
-            <label
-              >Date
-              <input type="date" formControlName="recordDate" [max]="today" />
-            </label>
-          </div>
-          <label
-            >Diagnosis
-            <input formControlName="diagnosis" maxlength="500" />
-          </label>
-          <label
-            >Treatment
-            <textarea formControlName="treatmentDescription" rows="3" maxlength="2000"></textarea>
-          </label>
-          <label
-            >Attachment (PDF or image, up to 5 MB, optional)
-            <input #newFile type="file" [accept]="acceptedTypes" (change)="pickFile($event)" />
-          </label>
-          <button type="submit" class="btn btn-primary" [disabled]="saving() || draftIsEmpty()">
-            Save record
-          </button>
-        </form>
-      }
-
-      <div class="medical-list">
-        @for (record of medicalHistory(); track record.recordId) {
-          <div class="medical-card">
-            <div class="record-date">{{ record.recordDate | date: 'mediumDate' }}</div>
-            <div class="record-body">
-              <span class="record-type">{{ record.recordType }}</span>
-              @if (record.diagnosis) {
-                <p class="diagnosis"><strong>Diagnosis:</strong> {{ record.diagnosis }}</p>
-              }
-              @if (record.treatmentDescription) {
-                <p class="treatment">
-                  <strong>Treatment:</strong> {{ record.treatmentDescription }}
-                </p>
-              }
-              <span class="vet-badge">{{
-                record.vetName ? '👨‍⚕️ ' + record.vetName : 'Added by the owner'
-              }}</span>
-              <div class="record-actions">
-                @if (record.attachment) {
-                  <button type="button" class="link-button" (click)="download(record)">
-                    📎 {{ record.attachment.fileName }} ({{
-                      record.attachment.sizeBytes / 1024 | number: '1.0-0'
-                    }}
-                    KB)
-                  </button>
-                }
-                @if (record.canEdit) {
-                  <!-- A button opens the hidden file input, so the action can be reached by keyboard. -->
-                  <button
-                    type="button"
-                    class="link-button"
-                    [disabled]="saving()"
-                    (click)="replaceFile.click()"
-                  >
-                    {{ record.attachment ? 'Replace file' : 'Attach file' }}
-                  </button>
-                  <input
-                    #replaceFile
-                    type="file"
-                    hidden
-                    [accept]="acceptedTypes"
-                    (change)="attach(record, $event)"
-                  />
-                }
-                @if (canDelete(record)) {
-                  <button
-                    type="button"
-                    class="link-button danger"
-                    [disabled]="saving()"
-                    (click)="pendingDelete.set(record)"
-                  >
-                    Delete
-                  </button>
-                }
-              </div>
+    @if (!isOwner && pet.owner; as owner) {
+      <aside class="side">
+        <section class="panel">
+          <h2>Owner</h2>
+          <p class="name">
+            <a [routerLink]="['/pet-owners', owner.petOwnerId]">{{ owner.ownerName }}</a>
+          </p>
+          <dl class="facts">
+            <div>
+              <dt>Phone</dt>
+              <dd>
+                <a [href]="'tel:' + owner.contactNumber.replaceAll(' ', '')">{{
+                  owner.contactNumber
+                }}</a>
+              </dd>
             </div>
-          </div>
-        } @empty {
-          <p class="no-data">No medical records found.</p>
-        }
-      </div>
+            <div>
+              <dt>Email</dt>
+              <dd>
+                <a [href]="'mailto:' + owner.email">{{ owner.email }}</a>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
     }
-  }
-} @else {
-  <a routerLink="/pets" class="back-link">← Back</a>
-  <p class="no-data">This pet could not be found.</p>
-}
+  </div>
 
-<app-confirm-dialog
-  [isOpen]="pendingDelete() !== null"
-  title="Delete record"
-  [message]="deleteMessage(pendingDelete())"
-  confirmText="Delete"
-  (confirmed)="confirmDelete()"
-  (cancelled)="pendingDelete.set(null)"
-/>
+  <app-confirm-dialog
+    [isOpen]="removing()"
+    [title]="'Remove ' + pet.name + '?'"
+    message="Nobody can open its page or its records any more, its owner included."
+    [confirmText]="'Remove ' + pet.name"
+    (confirmed)="remove()"
+    (cancelled)="removing.set(false)"
+  />
+} @else {
+  <a routerLink="/pets" class="back-link">
+    <app-icon name="back" [size]="16" /> {{ isVet ? 'Patients' : 'Pets' }}
+  </a>
+  <h1 class="sr-only">Pet</h1>
+  <app-load-state [of]="pet" what="This pet" />
+}

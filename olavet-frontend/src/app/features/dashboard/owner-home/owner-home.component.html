@@ -1,0 +1,94 @@
+<div class="page-header">
+  <h1>Next visit</h1>
+  <a routerLink="/appointments/new" class="btn btn-primary">
+    <app-icon name="plus" /> Book a visit
+  </a>
+</div>
+
+<div class="with-side">
+  <div>
+    <section class="section">
+      @if (next(); as visit) {
+        <app-next-visit [visit]="visit" />
+        @if (later().length) {
+          <div class="later">
+            <div class="section-head">
+              <h2>After that</h2>
+              <a routerLink="/appointments">All visits</a>
+            </div>
+            <app-appointment-rows [items]="later()" />
+          </div>
+        }
+      } @else if (visits.value()) {
+        <app-empty-state
+          icon="calendar"
+          title="Nothing booked"
+          message="Choose a vet by what your pet needs, or go straight to the first free time."
+        >
+          <a routerLink="/vets" class="btn btn-outline">Find a vet</a>
+        </app-empty-state>
+      } @else {
+        <app-load-state [of]="visits" what="Your visits" />
+      }
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Your pets</h2>
+        <a routerLink="/pets/new">Add a pet</a>
+      </div>
+      @if (pets.value(); as pets) {
+        @if (pets.length) {
+          <app-pet-rows [pets]="pets">
+            <ng-template #note let-pet>
+              @if (waitingFor(pet); as tests) {
+                <p class="results">
+                  <a [routerLink]="tests.link">{{ tests.what }}</a>, {{ tests.at | when: 'day' }}:
+                  no results yet
+                </p>
+              }
+            </ng-template>
+          </app-pet-rows>
+        } @else {
+          <p class="empty-line">Add your first pet to book a visit for it.</p>
+        }
+      } @else {
+        <app-load-state [of]="pets" what="Your pets" />
+      }
+    </section>
+  </div>
+
+  <aside class="side">
+    <section class="panel">
+      <div class="section-head">
+        <h2>Medicine ordered</h2>
+        <a routerLink="/stores">Pharmacies</a>
+      </div>
+      @if (orders.value(); as orders) {
+        <ul class="orders">
+          @for (order of orders; track order.medicineOrderId) {
+            <li>
+              <a [routerLink]="['/orders', order.medicineOrderId]">{{ summary(order.items) }}</a>
+              <span>
+                <app-status [value]="order.status" of="order" />
+                <small>{{ order.store?.storeName }}</small>
+              </span>
+            </li>
+          } @empty {
+            <li class="none">Nothing at the moment. <a routerLink="/orders">Past orders</a></li>
+          }
+        </ul>
+      }
+    </section>
+    <section class="panel">
+      <h2>Wallet</h2>
+      @if (stats.value(); as stats) {
+        <p class="balance">{{ stats.walletBalance | money }}</p>
+      }
+      <p>
+        <small>Visits, tests and orders are paid from it.</small>
+        <a routerLink="/wallet">Payments and refunds</a>
+      </p>
+    </section>
+  </aside>
+</div>

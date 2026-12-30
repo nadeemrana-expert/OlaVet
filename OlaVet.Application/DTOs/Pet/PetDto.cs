@@ -24,6 +24,13 @@ public record PetDto
     public string? Gender { get; init; }
     public bool IsActive { get; init; }
     public DateTime CreatedDate { get; init; }
+    public string OwnerName { get; init; } = string.Empty;
+
+    /// <summary>The pet's next pending or confirmed visit, at a vet or a lab (UTC). Not sent to lab technicians.</summary>
+    public DateTime? NextVisitAt { get; init; }
+
+    /// <summary>The last visit that took place (UTC). Not sent to lab technicians.</summary>
+    public DateTime? LastVisitAt { get; init; }
 }
 
 /// <summary>The owner fields shown alongside a pet.</summary>

@@ -30,22 +30,33 @@ public class MedicineOrderRepository : Repository<MedicineOrder>, IMedicineOrder
             .FirstOrDefaultAsync(o => o.MedicineOrderId == orderId);
     }
 
-    public async Task<PagedResult<MedicineOrder>> GetPagedAsync(int page, int pageSize, int? petOwnerId, int? storeId,
-        IReadOnlyCollection<OrderStatus>? statuses, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<MedicineOrder>> GetPagedAsync(MedicineOrderFilter filter, int page, int pageSize,
+        bool newestFirst, CancellationToken cancellationToken = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = _dbSet.AsNoTracking()
-            .Where(o => (petOwnerId == null || o.PetOwnerId == petOwnerId) &&
-                        (storeId == null || o.StoreId == storeId) &&
-                        (statuses == null || statuses.Contains(o.Status)));
+        var query = _dbSet.AsNoTracking();
+        if (filter.PetOwnerId is { } ownerId) query = query.Where(o => o.PetOwnerId == ownerId);
+        if (filter.StoreId is { } storeId) query = query.Where(o => o.StoreId == storeId);
+        if (filter.Statuses is { } statuses) query = query.Where(o => statuses.Contains(o.Status));
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var term = filter.Search.Trim().ToLower();
+            int? number = int.TryParse(term.TrimStart('#'), out var parsed) ? parsed : null;
+            query = query.Where(o => o.MedicineOrderId == number || o.PetOwner.OwnerName.ToLower().Contains(term) ||
+                o.Store.StoreName.ToLower().Contains(term) ||
+                o.MedicineOrderDetails.Any(d => d.Medicine.MedicineName.ToLower().Contains(term)));
+        }
 
         var total = await query.CountAsync(cancellationToken);
-        var items = await query
+        var ordered = newestFirst
+            ? query.OrderByDescending(o => o.OrderDateTime).ThenByDescending(o => o.MedicineOrderId)
+            : query.OrderBy(o => o.OrderDateTime).ThenBy(o => o.MedicineOrderId);
+        var items = await ordered
             .Include(o => o.Store)
             .Include(o => o.PetOwner)
-            .OrderByDescending(o => o.OrderDateTime)
+            .Include(o => o.MedicineOrderDetails).ThenInclude(d => d.Medicine)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

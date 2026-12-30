@@ -1,68 +1,71 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, of, switchMap, tap } from 'rxjs';
-import { StoreService } from '../../../core/services/store.service';
-import { AuthService } from '../../../core/services/auth.service';
 import { RoleNames } from '../../../core/constants/permissions';
-import { MedicineOrderSummary, PagedResult } from '../../../core/models';
-import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { OrderStatus } from '../../../core/models';
+import { AuthService } from '../../../core/services/auth.service';
+import { StoreService } from '../../../core/services/store.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { OrderRowsComponent } from '../../../shared/components/order-rows/order-rows.component';
+import { OrderStepComponent } from '../../../shared/components/order-rows/order-step.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
+import { statusLabel } from '../../../shared/components/status/status.component';
+import { load } from '../../../shared/load';
+import { urlFilters } from '../../../shared/url-filters';
 
-/** Medicine orders: the API scopes the list (owners see theirs, store managers their store's, admins all). */
+/** Medicine orders: those still to arrive, the longest waiting first, and those that did or were cancelled. */
 @Component({
   selector: 'app-order-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    MoneyPipe,
-    DatePipe,
     RouterLink,
-    PaginationComponent,
-    LoadingSpinnerComponent,
     EmptyStateComponent,
-    StatusBadgePipe,
+    LoadStateComponent,
+    OrderRowsComponent,
+    OrderStepComponent,
+    PaginationComponent,
+    SearchBoxComponent,
   ],
   templateUrl: './order-list.component.html',
-  styleUrl: './order-list.component.scss',
+  styles: [
+    `
+      /* On a line of its own, where its placeholder fits. */
+      @media (max-width: 640px) {
+        .toolbar app-search-box {
+          flex-basis: 100%;
+        }
+      }
+    `,
+  ],
 })
 export class OrderListComponent {
-  private readonly storeService = inject(StoreService);
+  private readonly stores = inject(StoreService);
   private readonly auth = inject(AuthService);
+  protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
 
-  protected readonly pageSize = 10;
-  protected readonly currentPage = signal(1);
-  protected readonly loading = signal(true);
-  protected readonly result = signal<PagedResult<MedicineOrderSummary> | null>(null);
-
-  // A column that would repeat the user's own name (or pharmacy) on every row is left out.
-  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
-  protected readonly isManager = computed(() => this.auth.hasRole(RoleNames.StoreManager));
-  protected readonly subtitle = computed(() => {
-    if (this.isOwner()) return 'Your medicine orders and their delivery';
-    return this.isManager()
-      ? 'Orders placed at your pharmacy: confirm, dispatch and deliver them'
-      : 'Medicine orders at every pharmacy';
+  protected readonly filters = urlFilters({ when: 'open', status: '', search: '', page: 1 });
+  protected readonly open = computed(() => this.filters.value().when !== 'history');
+  protected readonly filtered = computed(
+    () => !!this.filters.value().status || !!this.filters.value().search,
+  );
+  /** For staff. An owner's list is short enough to read. */
+  protected readonly statuses = computed(() => {
+    const statuses: OrderStatus[] = this.open()
+      ? ['Pending', 'Confirmed', 'Dispatched']
+      : ['Delivered', 'Cancelled'];
+    return statuses.map((value) => ({ value, label: statusLabel(value, 'order') }));
   });
 
-  constructor() {
-    // Reloads when the page changes; switchMap drops a response to an older page.
-    toObservable(this.currentPage)
-      .pipe(
-        tap(() => this.loading.set(true)),
-        switchMap((page) =>
-          this.storeService
-            .getOrders(page, this.pageSize)
-            .pipe(catchError(() => of<PagedResult<MedicineOrderSummary> | null>(null))),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((result) => {
-        this.result.set(result);
-        this.loading.set(false);
-      });
-  }
+  protected readonly list = load(
+    () => this.filters.value(),
+    ({ when, status, search, page }) =>
+      this.stores.getOrders({
+        open: when !== 'history',
+        status: (status || undefined) as OrderStatus,
+        search,
+        page,
+        pageSize: 20,
+      }),
+  );
 }

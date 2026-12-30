@@ -1,12 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { pageOf, textOf } from '../../../../testing';
 import { PaginationComponent } from './pagination.component';
 
 describe('PaginationComponent', () => {
-  const render = async (currentPage: number, totalPages: number) => {
+  /** Pages of 10, the last one with 7. */
+  const pageAt = (page: number, totalPages: number) => ({
+    ...pageOf([]),
+    page,
+    pageSize: 10,
+    totalPages,
+    totalCount: totalPages * 10 - 3,
+  });
+  const render = async (page: number, totalPages: number) => {
     const fixture = TestBed.createComponent(PaginationComponent);
-    fixture.componentRef.setInput('currentPage', currentPage);
-    fixture.componentRef.setInput('totalPages', totalPages);
-    fixture.componentRef.setInput('totalCount', totalPages * 10);
+    fixture.componentRef.setInput('page', pageAt(page, totalPages));
     await fixture.whenStable();
     return fixture;
   };
@@ -19,16 +26,27 @@ describe('PaginationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
   });
 
-  it('shows up to two pages either side of the current one', async () => {
-    const fixture = await render(5, 9);
-    expect(numbers(fixture.nativeElement)).toEqual(['3', '4', '5', '6', '7']);
+  it('shows the pages around the current one, and always the first and the last', async () => {
+    const shown = async (page: number, of: number) => {
+      const element = (await render(page, of)).nativeElement as HTMLElement;
+      return [...element.querySelectorAll('.page-number, .gap')]
+        .map((e) => e.textContent?.trim())
+        .join(' ');
+    };
+    expect(await shown(1, 9)).toBe('1 2 3 … 9');
+    expect(await shown(5, 9)).toBe('1 … 4 5 6 … 9');
+    expect(await shown(8, 9)).toBe('1 … 7 8 9');
+    expect(await shown(4, 9)).toBe('1 2 3 4 5 … 9'); // a gap of one page is that page
+    expect(await shown(2, 3)).toBe('1 2 3');
   });
 
   it('follows the current page when the input changes', async () => {
     const fixture = await render(1, 9);
-    fixture.componentRef.setInput('currentPage', 9);
+    expect(textOf(fixture.nativeElement)).toContain('1-10 of 87');
+    fixture.componentRef.setInput('page', pageAt(9, 9));
     await fixture.whenStable();
-    expect(numbers(fixture.nativeElement)).toEqual(['7', '8', '9']);
+    expect(numbers(fixture.nativeElement)).toEqual(['1', '7', '8', '9']);
+    expect(textOf(fixture.nativeElement)).toContain('81-87 of 87');
   });
 
   it('emits the page clicked, but not the current page or past the ends', async () => {

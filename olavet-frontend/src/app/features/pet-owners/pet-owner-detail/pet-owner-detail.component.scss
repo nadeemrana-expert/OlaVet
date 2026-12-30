@@ -1,0 +1,20 @@
+/* Topping up is what an admin comes here for: the wallet stands beside the rest, and on a phone above it. */
+@media (min-width: 1101px) {
+  .side {
+    grid-area: 1 / 2;
+  }
+  // "Edit" stays at the edge, however long the address is.
+  .page-header > div {
+    flex: 1;
+  }
+}
+
+/* For a thumb: to call them, to write to them, and to read on. */
+.rest {
+  min-height: 40px;
+}
+@media (max-width: 640px) {
+  .meta a {
+    min-height: 40px;
+  }
+}

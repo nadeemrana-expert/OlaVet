@@ -19,6 +19,19 @@ public static class OrderMappings
         DeliveredDate = order.DeliveredDate,
         Store = order.Store is null ? null : new OrderStoreDto { StoreId = order.Store.StoreId, StoreName = order.Store.StoreName },
         Owner = order.PetOwner is null ? null : new OrderOwnerDto { PetOwnerId = order.PetOwner.PetOwnerId, OwnerName = order.PetOwner.OwnerName },
+        Items = order.MedicineOrderDetails
+            .OrderBy(d => d.OrderDetailId)
+            .Select(d => new OrderItemDto
+            {
+                OrderDetailId = d.OrderDetailId,
+                MedicineId = d.MedicineId,
+                MedicineName = d.Medicine?.MedicineName ?? string.Empty,
+                Mg = d.Medicine?.MG,
+                Quantity = d.Quantity,
+                UnitPrice = d.UnitPrice,
+                Subtotal = d.Subtotal,
+            })
+            .ToList(),
     };
 
     public static MedicineOrderDto ToDto(this MedicineOrder order)
@@ -29,17 +42,7 @@ public static class OrderMappings
             MedicineOrderId = summary.MedicineOrderId, OrderDateTime = summary.OrderDateTime,
             TotalAmount = summary.TotalAmount, Status = summary.Status, DeliveryAddress = summary.DeliveryAddress,
             DeliveredDate = summary.DeliveredDate, Store = summary.Store, Owner = summary.Owner,
-            Items = order.MedicineOrderDetails
-                .Select(d => new OrderItemDto
-                {
-                    OrderDetailId = d.OrderDetailId,
-                    MedicineId = d.MedicineId,
-                    MedicineName = d.Medicine?.MedicineName ?? string.Empty,
-                    Quantity = d.Quantity,
-                    UnitPrice = d.UnitPrice,
-                    Subtotal = d.Subtotal,
-                })
-                .ToList(),
+            Items = summary.Items,
             Payment = order.StorePayment?.ToDto(),
             Review = order.StoreReview?.ToDto(),
         };

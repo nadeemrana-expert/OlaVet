@@ -1,0 +1,43 @@
+/* In a narrow panel two times a day stand under each other, on a page of its own next to each other. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  padding-block: 0.25rem;
+  font-size: var(--text-m);
+  font-variant-numeric: tabular-nums;
+}
+.windows > span {
+  display: block;
+  white-space: nowrap;
+}
+.closed {
+  color: var(--ink-soft);
+}
+[aria-current] {
+  font-weight: 600;
+}
+
+@container (min-width: 480px) {
+  li {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    padding-block: 0.7rem;
+    border-bottom: 1px solid var(--line);
+    font-size: inherit;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  .windows > span {
+    display: inline;
+
+    & + span::before {
+      content: ', ';
+    }
+  }
+}

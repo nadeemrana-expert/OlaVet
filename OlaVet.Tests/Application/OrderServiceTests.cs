@@ -94,10 +94,38 @@ public sealed class OrderServiceTests : IDisposable
         AddOrder(_bob, _store);
         AddOrder(_bob, _otherStore);
 
-        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(1, 10)).Data!.TotalCount.Should().Be(1);
-        (await As(FakeCurrentUser.StoreManager(_store.StoreId)).GetPagedAsync(1, 10)).Data!.TotalCount.Should().Be(2);
-        (await As(FakeCurrentUser.Admin()).GetPagedAsync(1, 10)).Data!.TotalCount.Should().Be(3);
-        (await As(FakeCurrentUser.StoreManager(storeId: null)).GetPagedAsync(1, 10)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).GetPagedAsync(new())).Data!.TotalCount.Should().Be(1);
+        (await As(FakeCurrentUser.StoreManager(_store.StoreId)).GetPagedAsync(new())).Data!.TotalCount.Should().Be(2);
+        (await As(FakeCurrentUser.Admin()).GetPagedAsync(new())).Data!.TotalCount.Should().Be(3);
+        (await As(FakeCurrentUser.StoreManager(storeId: null)).GetPagedAsync(new())).ErrorType.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Fact]
+    public async Task OrderLists_SayWhatWasOrdered_AndSplitOpenFromFinished()
+    {
+        var older = AddOrder(_ann, _store);
+        var newer = AddOrder(_bob, _store);
+        var delivered = AddOrder(_bob, _store);
+        older.OrderDateTime = newer.OrderDateTime.AddDays(-3);
+        newer.Status = OrderStatus.Dispatched;
+        delivered.Status = OrderStatus.Delivered;
+        newer.MedicineOrderDetails.Add(new MedicineOrderDetail { Medicine = _meloxicam, Quantity = 2, UnitPrice = 400 });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        async Task<IReadOnlyList<MedicineOrderSummaryDto>> List(OrderListQuery query) =>
+            (await As(FakeCurrentUser.StoreManager(_store.StoreId)).GetPagedAsync(query)).Data!.Items.ToList();
+
+        var open = await List(new() { Open = true });
+        open.Select(o => o.MedicineOrderId).Should().Equal([older.MedicineOrderId, newer.MedicineOrderId], "the longest waiting comes first");
+        open[1].Items.Should().Contain(i => i.MedicineName == "Meloxicam" && i.Quantity == 2);
+
+        (await List(new() { Open = false })).Should().ContainSingle(o => o.MedicineOrderId == delivered.MedicineOrderId);
+        (await List(new() { Open = true, Status = OrderStatus.Pending })).Should().ContainSingle(o => o.MedicineOrderId == older.MedicineOrderId);
+        (await List(new() { Open = true, Status = OrderStatus.Delivered })).Should().BeEmpty();
+        (await List(new() { Search = "meloxi" })).Should().ContainSingle(o => o.MedicineOrderId == newer.MedicineOrderId);
+        (await List(new() { Search = "ann" })).Should().ContainSingle(o => o.MedicineOrderId == older.MedicineOrderId);
+        (await List(new() { Search = $"#{delivered.MedicineOrderId}" })).Should().ContainSingle(o => o.MedicineOrderId == delivered.MedicineOrderId);
     }
 
     [Fact]
@@ -149,7 +177,7 @@ public sealed class OrderServiceTests : IDisposable
         var result = await As(FakeCurrentUser.Owner(_bob.PetOwnerId)).CreateAsync(Order(_bob.PetOwnerId, _store.StoreId, (_meloxicam.MedicineId, 1)));
 
         result.ErrorType.Should().Be(ErrorType.Failure);
-        result.Error.Should().Contain("PKR 0.00").And.Contain("PKR 400.00");
+        result.Error.Should().Contain("(Rs 0)").And.Contain("(Rs 400)");
         (await Stock(_meloxicam)).Should().Be(1);
         (await _db.MedicineOrders.CountAsync()).Should().Be(0);
     }
@@ -192,7 +220,8 @@ public sealed class OrderServiceTests : IDisposable
 
         (await Stock(_amoxicillin)).Should().Be(10);
         (await Wallet(_ann)).Should().Be(5000);
-        (await _db.WalletTransactions.CountAsync(t => t.Type == WalletTransactionType.Refund)).Should().Be(2, "no double refund");
+        (await _db.WalletTransactions.Where(t => t.Type == WalletTransactionType.Refund).Select(t => t.Reference).ToListAsync())
+            .Should().Equal([$"Medicine refunded: {_store.StoreName}", $"Medicine refunded: {_store.StoreName}"], "no double refund");
     }
 
     [Fact]

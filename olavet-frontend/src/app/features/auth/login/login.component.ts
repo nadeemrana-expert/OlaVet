@@ -3,55 +3,78 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { PasswordFieldComponent } from '../../../shared/components/password-field/password-field.component';
+import { emailError, errorFocus, failureText, isWrong, showErrors } from '../auth-form';
+import { AuthLayoutComponent } from '../auth-layout/auth-layout.component';
+import { WakingUpComponent } from '../waking-up.component';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AuthLayoutComponent,
+    PasswordFieldComponent,
+    WakingUpComponent,
+  ],
   templateUrl: './login.component.html',
-  styleUrl: './login.component.scss',
+  styleUrl: '../auth-form.scss',
 })
 export class LoginComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly notify = inject(NotificationService);
+  private readonly returnUrl =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl') || '/dashboard';
+  private readonly focusError = errorFocus();
 
-  protected readonly form = this.fb.group({
+  // No rules for the password here: it may be older than they are, and the API asks for none either.
+  protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', Validators.required],
   });
   protected readonly f = this.form.controls;
   protected readonly submitting = signal(false);
-  protected readonly showPassword = signal(false);
-  private readonly returnUrl: string =
-    this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
+  /** Why the API didn't let them in. */
+  private readonly refusal = signal<string | null>(null);
+  protected readonly failure = signal<string | null>(null);
 
-  protected togglePassword(): void {
-    this.showPassword.update((shown) => !shown);
+  protected emailError(): string | null {
+    return emailError(this.f.email);
+  }
+  protected passwordError(): string | null {
+    return isWrong(this.f.password) ? 'Enter your password' : this.refusal();
+  }
+  protected clearRefusal(): void {
+    this.refusal.set(null);
+    this.failure.set(null);
   }
 
   protected onSubmit(): void {
+    if (this.submitting()) return;
+    this.clearRefusal();
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
+      showErrors(this.form);
+      this.focusError();
       return;
     }
 
     this.submitting.set(true);
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => {
-        this.notify.success('Welcome back!', 'You have successfully logged in.');
-        this.router.navigateByUrl(this.returnUrl);
-      },
-      error: (err: unknown) => {
+      next: () => this.router.navigateByUrl(this.returnUrl),
+      error: (error: unknown) => {
         this.submitting.set(false);
-        // The error interceptor toasts every failure except 401 (wrong credentials), so only that one is
-        // reported here; otherwise a 400 or 429 would show two toasts.
-        if (err instanceof HttpErrorResponse && err.status === 401) {
-          // The API answers with problem details; `detail` says why when there is more to say.
-          this.notify.error('Login Failed', err.error?.detail || 'Invalid email or password.');
+        if (error instanceof HttpErrorResponse && error.status === 401) {
+          // Five wrong passwords lock the account for a quarter of an hour; only the API's text tells the two apart.
+          const locked = /locked/i.test(error.error?.detail ?? '');
+          this.refusal.set(
+            locked
+              ? 'Too many wrong passwords. Wait 15 minutes, then try again.'
+              : "Email or password isn't right",
+          );
+          this.focusError();
+        } else {
+          this.failure.set(failureText(error));
         }
       },
     });

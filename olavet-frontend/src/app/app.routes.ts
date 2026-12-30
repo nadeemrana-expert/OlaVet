@@ -107,9 +107,12 @@ export const routes: Routes = [
             (m) => m.medicalRecordsRoutes,
           ),
       },
+      {
+        path: '**',
+        title: 'Page not found',
+        loadComponent: () =>
+          import('./features/not-found/not-found.component').then((m) => m.NotFoundComponent),
+      },
     ],
   },
-
-  // ── Fallback ───────────────────────────────────────
-  { path: '**', redirectTo: 'dashboard' },
 ];

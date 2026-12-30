@@ -15,15 +15,24 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
     : IOrderService
 {
     private static readonly OrderStatus[] AwaitingStore = [OrderStatus.Pending, OrderStatus.Confirmed];
+    private static readonly OrderStatus[] Open = [OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Dispatched];
+    private static readonly OrderStatus[] Closed = [OrderStatus.Delivered, OrderStatus.Cancelled];
 
-    public async Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(OrderListQuery query, CancellationToken ct = default)
     {
         if (Scope() is not { } scope)
         {
             return Result<PagedResult<MedicineOrderSummaryDto>>.Forbidden();
         }
 
-        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(page, pageSize, scope.OwnerId, scope.StoreId, statuses: null, ct);
+        var statuses = query.Open switch { true => Open, false => Closed, null => null };
+        if (query.Status is { } status)
+        {
+            statuses = statuses is null || statuses.Contains(status) ? [status] : [];
+        }
+
+        var filter = scope with { Statuses = statuses, Search = query.Search };
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(filter, query.Page, query.PageSize, newestFirst: query.Open != true, ct);
         return new PagedResult<MedicineOrderSummaryDto>(paged.Items.Select(o => o.ToSummaryDto()).ToList(), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
@@ -42,7 +51,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Forbidden();
         }
 
-        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(1, 100, ownerId, scope.StoreId, statuses: null, ct);
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(scope with { PetOwnerId = ownerId }, 1, 100, newestFirst: true, ct);
         return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Success(paged.Items.Select(o => o.ToSummaryDto()).ToList());
     }
 
@@ -53,9 +62,8 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Forbidden();
         }
 
-        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(1, 100, scope.OwnerId, scope.StoreId, AwaitingStore, ct);
-        return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Success(
-            paged.Items.OrderBy(o => o.OrderDateTime).Select(o => o.ToSummaryDto()).ToList());
+        var paged = await unitOfWork.MedicineOrders.GetPagedAsync(scope with { Statuses = AwaitingStore }, 1, 100, newestFirst: false, ct);
+        return Result<IReadOnlyList<MedicineOrderSummaryDto>>.Success(paged.Items.Select(o => o.ToSummaryDto()).ToList());
     }
 
     public async Task<Result<MedicineOrderDto>> CreateAsync(CreateOrderDto dto, CancellationToken ct = default)
@@ -103,7 +111,9 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             }
             else if (line.Quantity < quantity)
             {
-                problems.Add($"Only {line.Quantity} of {line.Medicine.MedicineName} in stock.");
+                problems.Add(line.Quantity == 0
+                    ? $"{line.Medicine.MedicineName} has sold out."
+                    : $"Only {line.Quantity} of {line.Medicine.MedicineName} left.");
             }
             else
             {
@@ -138,7 +148,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             PaymentMethod = PaymentMethod.Wallet,
             TransactionId = Workflow.NewTransactionId("ORD"),
         };
-        owner.Pay(order.TotalAmount, Workflow.Reference($"Medicine order at {store.StoreName}"), order.OrderDateTime);
+        owner.Pay(order.TotalAmount, LedgerText.Medicine(store.StoreName), order.OrderDateTime);
 
         // Everything checks out: reserve the stock (given back if the order is cancelled).
         foreach (var detail in order.MedicineOrderDetails)
@@ -170,7 +180,14 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         var to = dto.Status;
         if (from != to && !from.CanTransitionTo(to))
         {
-            return Result<MedicineOrderDto>.Conflict($"A {from} order can't become {to}.");
+            return Result<MedicineOrderDto>.Conflict(from switch
+            {
+                OrderStatus.Pending => "This order hasn't been confirmed yet.",
+                OrderStatus.Confirmed => "This order hasn't been sent yet.",
+                OrderStatus.Dispatched => "This order is already on its way.",
+                OrderStatus.Delivered => "This order has already been delivered.",
+                _ => "This order has already been cancelled.",
+            });
         }
 
         // The store (or an admin) moves the order along; the owner may cancel it until the store confirms it.
@@ -183,7 +200,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         if (!mayDo)
         {
             return Result<MedicineOrderDto>.Forbidden(isOwner
-                ? (to == OrderStatus.Cancelled ? "The store has confirmed this order; please contact them to cancel." : "Only the store can update this order.")
+                ? (to == OrderStatus.Cancelled ? "The pharmacy has already confirmed this order. Call them to cancel it." : "Only the pharmacy can do that.")
                 : "You can't change this order.");
         }
 
@@ -202,7 +219,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         // Orders placed before payments existed reserved no stock and took no money, so only paid orders give back.
         if (to == OrderStatus.Cancelled && order.StorePayment is { } payment)
         {
-            order.PetOwner.Refund(payment, $"Refund: medicine order #{order.MedicineOrderId} cancelled", now);
+            order.PetOwner.Refund(payment, LedgerText.Medicine(order.Store.StoreName, refunded: true), now);
 
             var stock = (await unitOfWork.Stores.GetInventoryAsync(order.StoreId, order.MedicineOrderDetails.Select(d => d.MedicineId).ToList()))
                 .ToDictionary(i => i.MedicineId);
@@ -228,30 +245,30 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
     // ------------------------------------------------------------------ helpers
 
     /// <summary>
-    /// Which orders the caller may list: null filters mean "all". Returns null when the caller is a pet owner or
-    /// store manager without a linked profile, who therefore may see nothing.
+    /// Which orders the caller may list. Null when the caller is a pet owner or store manager without a linked
+    /// profile, who therefore may see nothing.
     /// </summary>
-    private (int? OwnerId, int? StoreId)? Scope()
+    private MedicineOrderFilter? Scope()
     {
         if (currentUser.IsAdmin())
         {
-            return (null, null);
+            return new MedicineOrderFilter();
         }
 
         if (currentUser.IsPetOwner())
         {
-            return currentUser.PetOwnerId is { } ownerId ? (ownerId, null) : null;
+            return currentUser.PetOwnerId is { } ownerId ? new MedicineOrderFilter { PetOwnerId = ownerId } : null;
         }
 
         if (currentUser.IsInRole(RoleNames.StoreManager))
         {
-            return currentUser.StoreId is { } storeId ? (null, storeId) : null;
+            return currentUser.StoreId is { } storeId ? new MedicineOrderFilter { StoreId = storeId } : null;
         }
 
         return null;
     }
 
     private bool CanSee(MedicineOrder order) => Scope() is { } scope &&
-        (scope.OwnerId is null || scope.OwnerId == order.PetOwnerId) &&
+        (scope.PetOwnerId is null || scope.PetOwnerId == order.PetOwnerId) &&
         (scope.StoreId is null || scope.StoreId == order.StoreId);
 }

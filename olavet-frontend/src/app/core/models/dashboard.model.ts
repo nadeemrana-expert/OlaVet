@@ -46,26 +46,6 @@ export interface AppointmentStats {
   labAppointments: AppointmentCounts;
 }
 
-export interface TopPerformers {
-  topVets: { vetId: number; vetName: string; specialization: string }[];
-  topLabs: { labId: number; labName: string; specialization: string }[];
-  topStores: { storeId: number; storeName: string; storeAddress: string }[];
-}
-
-export interface SpeciesDistribution {
-  species: string;
-  count: number;
-}
-
-/** Revenue of one local day (yyyy-MM-dd); the trend has every day of the range, oldest first. */
-export interface RevenueDay {
-  date: string;
-  vetRevenue: number;
-  labRevenue: number;
-  storeRevenue: number;
-  totalRevenue: number;
-}
-
 export interface PaymentStats {
   /** Local dates, yyyy-MM-dd, both inclusive. */
   period: { startDate: string; endDate: string };

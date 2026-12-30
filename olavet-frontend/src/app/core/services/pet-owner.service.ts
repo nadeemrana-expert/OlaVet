@@ -4,12 +4,10 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   PetOwner,
-  PetOwnerWithPets,
   CreatePetOwnerRequest,
   UpdatePetOwnerRequest,
   AddFundsRequest,
   WalletBalance,
-  OwnerPaymentSummary,
   PagedResult,
   WalletTransaction,
 } from '../models';
@@ -27,10 +25,6 @@ export class PetOwnerService {
 
   getById(id: number): Observable<PetOwner> {
     return this.http.get<PetOwner>(`${this.apiUrl}/${id}`);
-  }
-
-  getWithPets(id: number): Observable<PetOwnerWithPets> {
-    return this.http.get<PetOwnerWithPets>(`${this.apiUrl}/${id}/with-pets`);
   }
 
   search(term: string): Observable<PetOwner[]> {
@@ -52,10 +46,6 @@ export class PetOwnerService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
-  }
-
-  getPaymentSummary(id: number): Observable<OwnerPaymentSummary> {
-    return this.http.get<OwnerPaymentSummary>(`${this.apiUrl}/${id}/payment-summary`);
   }
 
   /** The wallet ledger, newest first (the owner or an admin). */

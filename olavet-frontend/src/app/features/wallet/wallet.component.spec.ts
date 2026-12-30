@@ -1,60 +1,43 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WalletComponent } from './wallet.component';
-import { AuthService } from '../../core/services/auth.service';
+import { TestPage, pageOf } from '../../../testing';
 
 describe('WalletComponent', () => {
-  let http: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [WalletComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+  const open = async (at = '/wallet') => {
+    const page = await TestPage.open(WalletComponent, {
+      role: 'PetOwner',
+      session: { petOwnerId: 7 },
+      at,
     });
-    http = TestBed.inject(HttpTestingController);
-    TestBed.inject(AuthService).login({ email: 'a@b.test', password: 'x' }).subscribe();
-    http
-      .expectOne('/api/auth/login')
-      .flush({ accessToken: 't', roles: ['PetOwner'], permissions: [], petOwnerId: 7 });
+    await page.answer('/petowners/7', { petOwnerId: 7, ownerName: 'Ann', wallet: 10300 });
+    return page;
+  };
+  const lines = '/petowners/7/wallet-transactions';
+  const refund = {
+    walletTransactionId: 1,
+    type: 'Refund',
+    amount: 500,
+    balanceAfter: 10300,
+    reference: 'Visit cancelled',
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+
+  it("shows the owner's own balance and movements, and how to add money", async () => {
+    const page = await open();
+    await page.answer(lines, pageOf([refund]));
+    expect(page.text).toContain('Balance Rs 10,300');
+    expect(page.text).toContain('cash at reception or by bank transfer');
+    expect(page.text).toContain('Visit cancelled');
+    expect(page.text).toMatch(/\+ ?Rs 500/);
   });
 
-  afterEach(() => http.verify());
+  it('opens at the page in the address', async () => {
+    const page = await open('/wallet?page=2');
+    expect(await page.answer(lines, pageOf([refund]))).toEqual({ page: '2', pageSize: '20' });
+  });
 
-  it("shows the owner's own balance and movements", async () => {
-    const fixture = TestBed.createComponent(WalletComponent);
-    await fixture.whenStable();
-    http.expectOne('/api/petowners/7').flush({ petOwnerId: 7, ownerName: 'Ann', wallet: 10300 });
-    http.expectOne('/api/petowners/7/payment-summary').flush({
-      totalVetPayments: 2500,
-      totalLabPayments: 0,
-      totalStorePayments: 0,
-      grandTotal: 2500,
-      totalTransactions: 1,
-    });
-    http
-      .expectOne((r) => r.url === '/api/petowners/7/wallet-transactions')
-      .flush({
-        items: [
-          {
-            walletTransactionId: 1,
-            type: 'Refund',
-            amount: 500,
-            balanceAfter: 10300,
-            reference: 'Visit cancelled',
-            createdAt: '2026-01-01T00:00:00Z',
-          },
-        ],
-        totalCount: 1,
-        page: 1,
-        pageSize: 20,
-        totalPages: 1,
-      });
-    await fixture.whenStable();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('10,300');
-    expect(text).toContain('Visit cancelled');
-    expect(text).toContain('+PKR');
+  it('says so when nothing has moved yet', async () => {
+    const page = await open();
+    await page.answer(lines, pageOf([]));
+    expect(page.text).toContain('Nothing yet');
   });
 });

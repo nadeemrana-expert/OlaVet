@@ -1,81 +1,147 @@
 <div class="form-page">
-  <a routerLink="/catalogue/medicines" class="back-link">← Back</a>
-  @if (loading()) {
-    <app-loading-spinner />
-  } @else if (notFound()) {
-    <p>This medicine could not be found.</p>
-  } @else {
-    <h1>{{ id === null ? 'Add Medicine' : 'Edit Medicine' }}</h1>
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-card">
-      <div class="form-group">
-        <label for="medicineName">Name *</label>
-        <input id="medicineName" formControlName="medicineName" />
-        @if (f.medicineName.touched && f.medicineName.invalid) {
-          <span class="error">Enter a name of up to 150 characters</span>
-        }
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label for="mg">Strength (mg)</label>
-          <input id="mg" formControlName="mg" type="number" min="1" step="1" />
-          @if (f.mg.touched && f.mg.invalid) {
-            <span class="error">Enter 1 to 100,000, or leave empty</span>
-          }
-        </div>
-        <div class="form-group">
-          <label for="price">Standard price (PKR) *</label>
-          <input id="price" formControlName="price" type="number" min="0" step="0.01" />
-          @if (f.price.touched && f.price.invalid) {
-            <span class="error">Enter a price above 0</span>
-          }
-          <span class="hint">Pharmacies can set their own.</span>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label for="medicineTypeId">Type</label>
-          <select id="medicineTypeId" formControlName="medicineTypeId">
-            <option [ngValue]="null">Not set</option>
-            @for (t of types(); track t.medicineTypeId) {
-              <option [ngValue]="t.medicineTypeId">{{ t.typeName }}</option>
+  <a routerLink="/catalogue/medicines" queryParamsHandling="preserve" class="back-link">
+    <app-icon name="back" [size]="16" /> Medicines
+  </a>
+
+  @if (!medicine || medicine.value()) {
+    <h1>{{ name() ?? 'Add a medicine' }}</h1>
+    @if (retired()) {
+      <p class="notice">
+        Retired: pharmacies can't sell it.
+        <button type="button" class="link-button" [disabled]="saving()" (click)="setRetired(false)">
+          Restore it
+        </button>
+      </p>
+    }
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <div class="part">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="medicineName">Name</label>
+            <input
+              id="medicineName"
+              formControlName="medicineName"
+              autocomplete="off"
+              aria-describedby="medicineName-error"
+            />
+            @if (f.medicineName.touched && f.medicineName.invalid) {
+              <span id="medicineName-error" class="error">Enter a name, up to 150 characters</span>
             }
-          </select>
+          </div>
+          <div class="form-group">
+            <label for="mg">Strength (mg, optional)</label>
+            <input
+              id="mg"
+              type="number"
+              inputmode="numeric"
+              formControlName="mg"
+              aria-describedby="mg-error"
+            />
+            @if (f.mg.touched && f.mg.invalid) {
+              <span id="mg-error" class="error">Enter 1 to 100,000, or nothing</span>
+            }
+          </div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="medicineTypeId">Type <small>(optional)</small></label>
+            <select id="medicineTypeId" formControlName="medicineTypeId">
+              <option [ngValue]="null">Not set</option>
+              @for (type of types.value(); track type.medicineTypeId) {
+                <option [ngValue]="type.medicineTypeId">{{ type.typeName }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="manufacturer">Maker <small>(optional)</small></label>
+            <input
+              id="manufacturer"
+              formControlName="manufacturer"
+              autocomplete="off"
+              aria-describedby="manufacturer-error"
+            />
+            @if (f.manufacturer.touched && f.manufacturer.invalid) {
+              <span id="manufacturer-error" class="error">Use at most 100 characters</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="part">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="price">Price (Rs)</label>
+            <input
+              id="price"
+              type="number"
+              inputmode="decimal"
+              formControlName="price"
+              aria-describedby="price-hint"
+            />
+            @if (f.price.touched && f.price.invalid) {
+              <span id="price-hint" class="error">Enter a price, up to 1,000,000</span>
+            } @else {
+              <span id="price-hint" class="hint">Pharmacies can set their own.</span>
+            }
+          </div>
+          <fieldset class="form-group">
+            <legend>Prescription</legend>
+            <div class="choices">
+              <label class="choice">
+                <input type="radio" formControlName="requiresPrescription" [value]="true" /> Needed
+              </label>
+              <label class="choice">
+                <input type="radio" formControlName="requiresPrescription" [value]="false" /> Not
+                needed
+              </label>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+
+      <div class="part">
         <div class="form-group">
-          <label for="manufacturer">Manufacturer</label>
-          <input id="manufacturer" formControlName="manufacturer" />
-          @if (f.manufacturer.touched && f.manufacturer.invalid) {
-            <span class="error">At most 100 characters</span>
+          <label for="description">Description <small>(optional)</small></label>
+          <textarea
+            id="description"
+            rows="3"
+            formControlName="description"
+            aria-describedby="description-hint"
+          ></textarea>
+          @if (f.description.touched && f.description.invalid) {
+            <span id="description-hint" class="error">Use at most 500 characters</span>
+          } @else {
+            <span id="description-hint" class="hint">
+              What it is for and the size of the pack. Only the catalogue shows it.
+            </span>
           }
         </div>
       </div>
-      <div class="form-group">
-        <label for="description">Description</label>
-        <textarea id="description" formControlName="description" rows="3"></textarea>
-        @if (f.description.touched && f.description.invalid) {
-          <span class="error">At most 500 characters</span>
-        }
-      </div>
-      <label class="check">
-        <input type="checkbox" formControlName="requiresPrescription" />
-        <span>Needs a prescription</span>
-      </label>
-      @if (id !== null) {
-        <label class="check">
-          <input type="checkbox" formControlName="isActive" />
-          <span>
-            In use
-            <small
-              >Untick to retire it: it leaves every pharmacy's shelf and can't be ordered. Orders
-              already placed go ahead, and stock counts are kept in case you restore it.</small
-            >
-          </span>
-        </label>
-      }
+
       <div class="form-actions">
-        <a routerLink="/catalogue/medicines" class="btn btn-cancel">Cancel</a>
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">Save</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ medicine ? 'Save' : 'Add the medicine' }}
+        </button>
+        <a routerLink="/catalogue/medicines" queryParamsHandling="preserve" class="btn btn-cancel"
+          >Cancel</a
+        >
+        @if (medicine && !retired()) {
+          <button type="button" class="link-button retire" (click)="asking.set(true)">
+            Retire this medicine
+          </button>
+        }
       </div>
     </form>
+    <app-confirm-dialog
+      [isOpen]="asking()"
+      [title]="'Retire ' + name() + '?'"
+      message="It leaves every pharmacy's shelf, and nobody can order it any more. Orders already placed go ahead. The pharmacies' stock and prices are kept, so you can restore it at any time."
+      confirmText="Retire it"
+      cancelText="Keep it"
+      (confirmed)="setRetired(true)"
+      (cancelled)="asking.set(false)"
+    />
+  } @else {
+    <app-load-state [of]="medicine" what="This medicine" />
   }
 </div>

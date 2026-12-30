@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ALL_ERRORS, HANDLED_ERRORS } from '../interceptors/error.interceptor';
+import { queryParams } from './query-params';
 import {
   InventoryItem,
   MedicineOption,
@@ -14,6 +16,7 @@ import {
 } from '../models';
 import {
   MedicineOrderSummary,
+  OrderQuery,
   Review,
   SaveReviewRequest,
   UpdateOrderStatusRequest,
@@ -53,7 +56,11 @@ export class StoreService {
     medicineId: number,
     request: UpdateInventoryRequest,
   ): Observable<InventoryItem> {
-    return this.http.put<InventoryItem>(`${this.apiUrl}/${id}/inventory/${medicineId}`, request);
+    // The editor says why beside the row.
+    const context = new HttpContext().set(HANDLED_ERRORS, ALL_ERRORS);
+    return this.http.put<InventoryItem>(`${this.apiUrl}/${id}/inventory/${medicineId}`, request, {
+      context,
+    });
   }
 
   getWithRatings(): Observable<Store[]> {
@@ -70,39 +77,26 @@ export class StoreService {
     return this.http.get<Store[]>(`${this.apiUrl}/search`, { params });
   }
 
-  getStoresWithMedicine(medicineId: number): Observable<Store[]> {
-    return this.http.get<Store[]>(`${this.apiUrl}/with-medicine/${medicineId}`);
-  }
-
-  getOpenStores(): Observable<Store[]> {
-    return this.http.get<Store[]>(`${this.apiUrl}/open`);
-  }
-
   getReviews(id: number): Observable<Review[]> {
     return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }
 
   // ── Orders ───────────────────────────────────
 
-  getOrders(page = 1, pageSize = 10): Observable<PagedResult<MedicineOrderSummary>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<MedicineOrderSummary>>(this.ordersUrl, { params });
+  getOrders(query: OrderQuery = {}): Observable<PagedResult<MedicineOrderSummary>> {
+    return this.http.get<PagedResult<MedicineOrderSummary>>(this.ordersUrl, {
+      params: queryParams(query),
+    });
   }
 
   getOrderById(id: number): Observable<MedicineOrder> {
     return this.http.get<MedicineOrder>(`${this.ordersUrl}/${id}`);
   }
 
-  getOrdersByOwner(ownerId: number): Observable<MedicineOrderSummary[]> {
-    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/owner/${ownerId}`);
-  }
-
-  getPendingOrders(): Observable<MedicineOrderSummary[]> {
-    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/pending`);
-  }
-
+  /** Turned down when something has sold out meanwhile, or costs more than the wallet has: the shop says which. */
   createOrder(request: CreateOrderRequest): Observable<MedicineOrder> {
-    return this.http.post<MedicineOrder>(this.ordersUrl, request);
+    const context = new HttpContext().set(HANDLED_ERRORS, [400, 409]);
+    return this.http.post<MedicineOrder>(this.ordersUrl, request, { context });
   }
 
   changeOrderStatus(id: number, request: UpdateOrderStatusRequest): Observable<MedicineOrder> {

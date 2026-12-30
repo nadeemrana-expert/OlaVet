@@ -1,72 +1,135 @@
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.25rem;
-  margin-bottom: 1rem;
-
-  app-search-box {
-    flex: 1 1 220px;
+:host {
+  display: block;
+  container-type: inline-size;
+  max-width: 54rem;
+  outline: 0;
+}
+.toolbar {
+  margin-bottom: 1.25rem;
+}
+.to-add {
+  max-width: 26rem;
+}
+.table {
+  table {
+    table-layout: fixed;
+  }
+  th:nth-child(2) {
+    width: 13rem;
+  }
+  th:nth-child(3) {
+    width: 18.5rem;
+  }
+  td {
+    padding-block: 0.5rem;
+  }
+  input {
+    width: 7.5rem;
+    margin-right: 0.75rem;
+    text-align: right;
+  }
+  td:nth-child(2) input {
+    width: 6rem;
+  }
+  small {
+    display: inline;
+    white-space: nowrap;
+  }
+  .low {
+    color: var(--warn);
+    font-weight: 600;
+  }
+  .none {
+    color: var(--bad);
+    font-weight: 600;
+  }
+  .link-button {
+    margin-left: 0.75rem;
+  }
+  .news {
+    color: var(--warn);
   }
 }
-.low-only {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.9rem;
+.changed td:first-child {
+  box-shadow: inset 3px 0 var(--marigold);
 }
-.add h3 {
-  font-size: 1rem;
-  margin-bottom: 0.6rem;
+form > .hint {
+  margin-bottom: 1.25rem;
 }
-.add {
-  background: #fff;
-  border-radius: 12px;
-  padding: 1rem 1.25rem;
-  margin-bottom: 1rem;
-  box-shadow: var(--shadow);
-
-  ul {
-    list-style: none;
-    margin-top: 0.75rem;
-    max-height: 260px;
-    overflow-y: auto;
+.save-bar {
+  .link-button {
+    min-height: 40px;
+    margin: -0.5rem 0 -0.5rem 0.75rem;
+    color: inherit;
   }
-  li {
+}
+/* The name on a line of its own, then the two numbers. */
+@container (max-width: 640px) {
+  .table {
+    overflow: visible;
+  }
+  thead {
+    display: none;
+  }
+  table,
+  tbody {
+    display: block;
+  }
+  tbody tr {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.45rem 0;
-    border-bottom: 1px solid #f0f0f0;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.35rem 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
+
+    &:last-child {
+      border-bottom: 0;
+    }
   }
-}
-small {
-  color: #666;
-}
-td input {
-  width: 7rem;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid #cbd5e0;
-  border-radius: 6px;
-}
-.badge {
-  margin-left: 0.35rem;
-}
-.btn-sm:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.problem {
-  color: #c53030;
-  font-size: 0.8rem;
-  margin-top: 0.25rem;
-}
-.none,
-.note {
-  color: #666;
-  font-size: 0.85rem;
-}
-.note {
-  margin-top: 0.75rem;
+  .changed {
+    box-shadow:
+      -0.6rem 0 var(--surface),
+      calc(-0.6rem - 3px) 0 var(--marigold);
+
+    td:first-child {
+      box-shadow: none;
+    }
+  }
+  .table td {
+    padding: 0;
+    border: 0;
+
+    &:first-child {
+      grid-column: 1 / -1;
+      font-weight: 600;
+    }
+    &:not(:first-child) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: start;
+      align-items: center;
+      gap: 0 0.6rem;
+
+      &::before {
+        content: attr(data-label);
+        color: var(--ink-soft);
+        font-size: var(--text-m);
+      }
+    }
+    input:nth-child(1) {
+      width: 100%;
+      margin: 0;
+    }
+    small {
+      grid-column: 2;
+      text-align: right;
+    }
+    .error {
+      font-weight: 400;
+    }
+    .link-button {
+      min-height: 40px;
+      margin-block: -0.5rem;
+    }
+  }
 }

@@ -1,151 +1,120 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import { tap } from 'rxjs';
+import { LabTestSetting } from '../../../core/models';
 import { LabService } from '../../../core/services/lab.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { LabTestSetting } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { Drafts, amountText, changesText, parseAmount, priceProblem } from '../../../shared/drafts';
+import { load } from '../../../shared/load';
+import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
+import { plural } from '../../../shared/pipes/plural.pipe';
+import { UnsavedChanges } from '../../../shared/unsaved-changes';
 
-/** Which catalogue tests a lab offers, and at what fee, as its technicians edit it. */
+interface Draft {
+  isOffered: boolean;
+  /** As typed. Empty: what the catalogue charges. */
+  fee: string;
+  refusal?: string;
+}
+
+/** Which of the catalogue's tests a lab offers, and for how much: for its technicians and admins. */
 @Component({
   selector: 'app-lab-tests-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadingSpinnerComponent, MoneyPipe],
-  template: `
-    @if (loading()) {
-      <app-loading-spinner message="Loading tests…" />
-    } @else {
-      <div class="table-card stack">
-        <table>
-          <thead>
-            <tr>
-              <th>Offered</th>
-              <th>Test</th>
-              <th class="num">Catalogue fee</th>
-              <th>Your fee</th>
-              <th class="num">Owners pay{{ discount() ? ' (' + discount() + '% off)' : '' }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (test of tests(); track test.labTestId) {
-              <tr [class.off]="!test.isOffered">
-                <td data-label="Offered">
-                  <input
-                    type="checkbox"
-                    [checked]="test.isOffered"
-                    [disabled]="saving()"
-                    [attr.aria-label]="'Offer ' + test.labTestName"
-                    (change)="save(test, !test.isOffered, test.fee ?? null)"
-                  />
-                </td>
-                <td>
-                  {{ test.labTestName }} <small>{{ test.labTestType }}</small>
-                </td>
-                <td class="num" data-label="Catalogue fee">{{ test.listPrice | money }}</td>
-                <td data-label="Your fee">
-                  <input
-                    #fee
-                    type="number"
-                    inputmode="decimal"
-                    min="0"
-                    step="0.01"
-                    placeholder="Same"
-                    [value]="test.fee ?? ''"
-                    [disabled]="saving() || !test.isOffered"
-                    [attr.aria-label]="'Your fee for ' + test.labTestName"
-                    (change)="saveFee(test, fee)"
-                  />
-                </td>
-                <td class="num" data-label="Owners pay">
-                  {{ test.isOffered ? (test.price | money) : '—' }}
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <p class="note">
-        Changes save as you make them. Leave “Your fee” empty to follow the catalogue.
-        @if (discount()) {
-          Your lab's {{ discount() }}% discount comes off either fee.
-        }
-        Bookings already made keep their fee.
-      </p>
-    }
-  `,
-  styles: [
-    `
-      td input[type='number'] {
-        width: 7rem;
-        padding: 0.35rem 0.5rem;
-        border: 1px solid #cbd5e0;
-        border-radius: 6px;
-      }
-      .off td {
-        color: #767676;
-      }
-      small,
-      .note {
-        color: #666;
-      }
-      .note {
-        margin-top: 0.75rem;
-        font-size: 0.85rem;
-      }
-    `,
-  ],
+  imports: [LoadStateComponent, MoneyPipe],
+  templateUrl: './lab-tests-editor.component.html',
+  styleUrl: './lab-tests-editor.component.scss',
+  host: { tabindex: '-1' },
 })
-export class LabTestsEditorComponent implements OnInit {
+export class LabTestsEditorComponent {
   private readonly labs = inject(LabService);
   private readonly notify = inject(NotificationService);
 
   readonly labId = input.required<number>();
+  /** Percent that owners get off every fee. */
   readonly discount = input(0);
 
-  protected readonly tests = signal<LabTestSetting[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly saving = signal(false);
+  protected readonly loaded = load(this.labId, (id) => this.labs.getTestSettings(id));
+  /** What the page loaded; saved tests replace theirs. */
+  private readonly tests = linkedSignal(() => this.loaded.value() ?? []);
+  protected readonly drafts = new Drafts<Draft>();
 
-  ngOnInit(): void {
-    this.load();
+  private readonly rows = computed(() => this.tests().map((test) => this.row(test)));
+  /** By what is saved, so a test stays where it is while someone changes it. */
+  protected readonly groups = computed(() =>
+    [
+      { title: 'Offered', rows: this.rows().filter((row) => row.test.isOffered) },
+      { title: 'Not offered', rows: this.rows().filter((row) => !row.test.isOffered) },
+    ].filter((group) => group.rows.length),
+  );
+  private readonly changes = computed(() => this.rows().filter((row) => row.changed));
+  protected readonly summary = computed(() => changesText(this.changes()));
+  protected readonly amountText = amountText;
+
+  constructor() {
+    inject(UnsavedChanges).watch(computed(() => this.changes().length > 0));
   }
 
-  protected saveFee(test: LabTestSetting, field: HTMLInputElement): void {
-    const fee = field.value.trim() === '' ? null : Number(field.value);
-    if (fee !== null && !(fee > 0)) {
-      field.value = String(test.fee ?? '');
-      this.notify.error(
-        'Fee not saved',
-        'The fee must be more than 0, or empty for the catalogue fee.',
-      );
-      return;
-    }
-    this.save(test, test.isOffered, fee);
+  private row(test: LabTestSetting) {
+    const id = test.labTestId;
+    const stored = { isOffered: test.isOffered, fee: amountText(test.fee) };
+    const draft: Draft = this.drafts.all().get(id) ?? stored;
+    const typed = parseAmount(draft.fee);
+    // The API keeps no fee of its own that equals the catalogue's. What isn't offered keeps the fee it had.
+    const fee = !draft.isOffered ? (test.fee ?? null) : typed === test.listPrice ? null : typed;
+    const feeChanged = fee !== (test.fee ?? null);
+    const problem = draft.isOffered ? priceProblem(fee) : '';
+    const quiet = this.drafts.typingIn() === id;
+    return {
+      id,
+      test,
+      draft,
+      fee,
+      changed: feeChanged || draft.isOffered !== test.isOffered,
+      problem,
+      wrongFee: !quiet && !!problem,
+      complaint: quiet ? '' : problem || (draft.refusal ?? ''),
+      note:
+        feeChanged && test.fee
+          ? `was ${formatMoney(test.fee)}`
+          : fee === null
+            ? ''
+            : `catalogue ${formatMoney(test.listPrice)}`,
+      ownersPay:
+        draft.isOffered && !problem
+          ? Math.round((fee ?? test.listPrice) * (100 - this.discount())) / 100
+          : null,
+    };
   }
 
-  protected save(test: LabTestSetting, isOffered: boolean, fee: number | null): void {
-    this.saving.set(true);
-    this.labs.updateTestSetting(this.labId(), test.labTestId, { isOffered, fee }).subscribe({
-      next: (saved) => {
-        this.tests.update((all) => all.map((t) => (t.labTestId === saved.labTestId ? saved : t)));
-        this.saving.set(false);
-        this.notify.success(`${test.labTestName} saved`);
-      },
-      // The interceptor has said why; show what is really stored.
-      error: () => this.load(),
-    });
+  protected edit(id: number, draft: Draft, change: Partial<Draft>): void {
+    this.drafts.set(id, { ...draft, ...change, refusal: undefined });
   }
 
-  private load(): void {
-    this.labs.getTestSettings(this.labId()).subscribe({
-      next: (tests) => {
-        this.tests.set(tests);
-        this.saving.set(false);
-        this.loading.set(false);
+  protected save(event: Event): void {
+    event.preventDefault();
+    this.drafts.save(
+      this.changes(),
+      ({ id, draft, fee }) =>
+        this.labs
+          .updateTestSetting(this.labId(), id, { isOffered: draft.isOffered, fee })
+          .pipe(
+            tap((saved) =>
+              this.tests.update((all) => all.map((t) => (t.labTestId === id ? saved : t))),
+            ),
+          ),
+      (saved, refused) => {
+        if (refused || !saved.length) return;
+        const what = saved.length > 1 ? plural(saved.length, 'test') : saved[0].test.labTestName;
+        this.notify.success(`${what} saved`);
       },
-      error: () => {
-        this.saving.set(false);
-        this.loading.set(false);
-      },
-    });
+    );
   }
 }

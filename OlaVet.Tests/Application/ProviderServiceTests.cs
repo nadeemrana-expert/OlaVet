@@ -9,6 +9,7 @@ using OlaVet.Application.Services.Implementations;
 using OlaVet.Application.Validators;
 using OlaVet.Domain.Entities;
 using OlaVet.Domain.Enums;
+using OlaVet.Domain.Interfaces;
 using OlaVet.Infrastructure.Data;
 using OlaVet.Infrastructure.Repositories;
 using OlaVet.Tests.TestDoubles;
@@ -25,7 +26,8 @@ public sealed class ProviderServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private VetService Vets(ICurrentUser user) => new(new UnitOfWork(_db), user, Karachi, NullLogger<VetService>.Instance);
+    private VetService Vets(ICurrentUser user, DateTimeOffset? now = null) =>
+        new(new UnitOfWork(_db), user, Karachi, new FixedClock(now ?? DateTimeOffset.UtcNow), NullLogger<VetService>.Instance);
     private LabService Labs(ICurrentUser user) => new(new UnitOfWork(_db), user);
     private StoreService Stores(DateTimeOffset now) =>
         new(new UnitOfWork(_db), FakeCurrentUser.Admin(), Karachi, new FixedClock(now), NullLogger<StoreService>.Instance);
@@ -52,10 +54,60 @@ public sealed class ProviderServiceTests : IDisposable
         AddVet("Dr. A", 5, 4);
         AddVet("Dr. B");
 
-        var page = (await Vets(FakeCurrentUser.Owner(1)).GetPagedAsync(1, 10)).Data!;
+        var page = (await Vets(FakeCurrentUser.Owner(1)).GetPagedAsync(new())).Data!;
 
         page.Items.Single(v => v.VetName == "Dr. A").Should().BeEquivalentTo(new { AverageRating = 4.5, ReviewCount = 2 });
         page.Items.Single(v => v.VetName == "Dr. B").ReviewCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task VetLists_CanBeSearched_FilteredAndSorted()
+    {
+        var zara = AddVet("Dr. Zara", 3);
+        var ali = AddVet("Dr. Ali", 5);
+        var omar = AddVet("Dr. Omar");
+        (zara.Specialization, zara.Fee, zara.YearsOfExperience, zara.ClinicLocation) = ("Dentistry", 900, 20, "Gulberg");
+        (ali.Specialization, ali.Fee, ali.YearsOfExperience, ali.ClinicLocation) = ("Surgery", 3000, 5, "Model Town");
+        (omar.Specialization, omar.Fee, omar.ClinicLocation) = ("Surgery", 1500, "DHA");
+        await _db.SaveChangesAsync();
+
+        async Task<IEnumerable<string>> List(VetListQuery query) =>
+            (await Vets(FakeCurrentUser.Owner(1)).GetPagedAsync(query)).Data!.Items.Select(v => v.VetName);
+
+        (await List(new())).Should().Equal("Dr. Ali", "Dr. Omar", "Dr. Zara");
+        (await List(new() { Sort = VetSort.Rating })).Should().Equal(["Dr. Ali", "Dr. Zara", "Dr. Omar"], "no reviews comes last");
+        (await List(new() { Sort = VetSort.Fee })).Should().Equal("Dr. Zara", "Dr. Omar", "Dr. Ali");
+        (await List(new() { Sort = VetSort.Experience })).Should().Equal("Dr. Zara", "Dr. Ali", "Dr. Omar");
+        (await List(new() { Specialization = "surgery" })).Should().Equal("Dr. Ali", "Dr. Omar");
+        (await List(new() { Search = "MODEL" })).Should().Equal(["Dr. Ali"], "by where the clinic is");
+        (await List(new() { Search = "dent" })).Should().Equal("Dr. Zara");
+        (await Vets(FakeCurrentUser.Owner(1)).GetSpecializationsAsync()).Data.Should().Equal("Dentistry", "Surgery");
+    }
+
+    [Fact]
+    public async Task VetLists_SayWhenEachVetIsNextFree()
+    {
+        var tuesday = new DateTimeOffset(2026, 1, 6, 9, 10, 0, TimeSpan.FromHours(5)); // 09:10 in Karachi
+        var busy = AddVet("Dr. Busy");
+        var noHours = AddVet("Dr. No Hours");
+        _db.VetAvailabilities.Add(new VetAvailability
+        {
+            VetId = busy.VetId, DayOfWeek = DayOfWeek.Tuesday, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 30), SlotDurationMinutes = 30,
+        });
+        void Book(DateTimeOffset at, AppointmentStatus status) => _db.VetAppointments.Add(
+            new VetAppointment { VetId = busy.VetId, PetId = 1, PetOwnerId = 1, AppointmentDateTime = at.UtcDateTime, Status = status });
+        Book(tuesday.AddMinutes(20), AppointmentStatus.Confirmed); // 09:30
+        Book(tuesday.AddMinutes(50), AppointmentStatus.Cancelled); // 10:00, free again
+        await _db.SaveChangesAsync();
+
+        async Task<DateTime?> NextFree(Vet vet) => (await Vets(FakeCurrentUser.Owner(1), tuesday).GetByIdAsync(vet.VetId)).Data!.NextAvailableAt;
+
+        (await NextFree(busy)).Should().Be(tuesday.AddMinutes(50).UtcDateTime, "09:00 has passed and 09:30 is taken");
+        (await NextFree(noHours)).Should().BeNull();
+
+        Book(tuesday.AddMinutes(50), AppointmentStatus.Pending);
+        await _db.SaveChangesAsync();
+        (await NextFree(busy)).Should().Be(tuesday.AddDays(7).AddMinutes(-10).UtcDateTime, "the day is full, so next Tuesday at 09:00");
     }
 
     [Fact]

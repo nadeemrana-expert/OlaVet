@@ -21,7 +21,8 @@ public class PetsController(IPetService pets) : ControllerBase
 {
     /// <summary>
     /// The pets you're connected to (an owner's own, a vet's patients, a lab's booked pets, all for admins), by name.
-    /// <c>search</c> matches part of the name or breed; <c>species</c> is an exact match. Neither is case sensitive.
+    /// <c>search</c> matches part of the name or breed and, for staff, of the owner's name; <c>species</c> is an exact
+    /// match. Neither is case sensitive.
     /// </summary>
     [HttpGet]
     [HasPermission(Permissions.PetsRead)]

@@ -21,12 +21,15 @@ namespace OlaVet.API.Controllers;
 [Authorize]
 public class OrdersController(IOrderService orders, IReviewService reviews) : ControllerBase
 {
-    /// <summary>Your orders (pet owner), your store's orders (store manager) or all orders (admin), newest first.</summary>
+    /// <summary>
+    /// Your orders (pet owner), your store's orders (store manager) or all orders (admin). <c>open</c> picks those
+    /// still to be delivered or the finished ones.
+    /// </summary>
     [HttpGet]
     [HasPermission(Permissions.OrdersRead)]
     [ProducesResponseType<PagedResult<MedicineOrderSummaryDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
-        this.ToActionResult(await orders.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
+    public async Task<IActionResult> GetAll([FromQuery] OrderListQuery query, CancellationToken ct) =>
+        this.ToActionResult(await orders.GetPagedAsync(query, ct));
 
     [HttpGet("{id:int}")]
     [HasPermission(Permissions.OrdersRead)]

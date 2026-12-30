@@ -1,74 +1,98 @@
 <div class="page-header">
-  <div>
-    <h1>{{ isOwner() ? 'My Orders' : 'Orders' }}</h1>
-    <p class="subtitle">{{ subtitle() }}</p>
-  </div>
-  @if (isOwner()) {
-    <a routerLink="/stores" class="btn btn-primary">Browse pharmacies</a>
+  <h1>Orders</h1>
+  @if (isOwner) {
+    <a routerLink="/stores" class="btn btn-primary">Order medicine</a>
   }
 </div>
 
-@if (loading()) {
-  <app-loading-spinner message="Loading orders…" />
-} @else if (result(); as page) {
-  @if (page.items.length === 0) {
+<div class="tabs">
+  <button
+    type="button"
+    [class.active]="open()"
+    [attr.aria-pressed]="open()"
+    (click)="filters.set({ when: 'open', status: '' })"
+  >
+    Open
+  </button>
+  <button
+    type="button"
+    [class.active]="!open()"
+    [attr.aria-pressed]="!open()"
+    (click)="filters.set({ when: 'history', status: '' })"
+  >
+    History
+  </button>
+</div>
+
+@if (!isOwner) {
+  <div class="toolbar">
+    <select
+      #status
+      aria-label="Status"
+      [value]="filters.value().status"
+      (change)="filters.set({ status: status.value })"
+    >
+      <option value="">Any status</option>
+      @for (option of statuses(); track option.value) {
+        <option [value]="option.value" [selected]="option.value === filters.value().status">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+    <app-search-box
+      placeholder="Number, name or medicine"
+      [value]="filters.value().search"
+      (searchChange)="filters.set({ search: $event.trim() })"
+    />
+  </div>
+}
+
+@if (list.value(); as page) {
+  @if (page.items.length) {
+    <app-order-rows
+      [class.stale]="list.loading()"
+      [orders]="page.items"
+      [inFull]="!isOwner && open()"
+    >
+      <ng-template #end let-order>
+        <!-- Most orders arrive: a history only says which ones didn't. -->
+        @if (order.status !== 'Delivered') {
+          <app-order-step [order]="order" (done)="list.reload()" />
+        }
+      </ng-template>
+    </app-order-rows>
+    <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+  } @else if (filtered()) {
     <app-empty-state
-      icon="🧾"
-      title="No orders yet"
+      icon="search"
+      title="Nothing matches"
+      message="No order fits this search and status."
+    >
+      <button
+        type="button"
+        class="btn btn-outline"
+        (click)="filters.set({ status: '', search: '' })"
+      >
+        Clear the filters
+      </button>
+    </app-empty-state>
+  } @else if (open()) {
+    <app-empty-state
+      icon="receipt"
+      title="No open orders"
       [message]="
-        isOwner()
-          ? 'Order medicine from a pharmacy and follow its delivery here.'
-          : 'Orders appear here as soon as pet owners place them.'
+        isOwner
+          ? 'Order medicine from a pharmacy and see here how far it is.'
+          : 'New orders appear here.'
       "
     />
   } @else {
-    <div class="table-card">
-      <table>
-        <thead>
-          <tr>
-            <th>Ordered</th>
-            @if (!isManager()) {
-              <th>Pharmacy</th>
-            }
-            @if (!isOwner()) {
-              <th>Owner</th>
-            }
-            <th class="num">Total</th>
-            <th>Status</th>
-            <th><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (order of page.items; track order.medicineOrderId) {
-            <tr>
-              <td>{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</td>
-              @if (!isManager()) {
-                <td>{{ order.store?.storeName }}</td>
-              }
-              @if (!isOwner()) {
-                <td>{{ order.owner?.ownerName }}</td>
-              }
-              <td class="num">{{ order.totalAmount | money }}</td>
-              <td>
-                <span [class]="order.status | statusBadge">{{ order.status }}</span>
-              </td>
-              <td>
-                <a [routerLink]="[order.medicineOrderId]" class="btn-sm">
-                  View<span class="sr-only"> order {{ order.medicineOrderId }}</span>
-                </a>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <app-pagination
-      [currentPage]="page.page"
-      [totalPages]="page.totalPages"
-      [totalCount]="page.totalCount"
-      (pageChange)="currentPage.set($event)"
+    <app-empty-state
+      icon="receipt"
+      title="No past orders"
+      message="Orders move here once they are delivered or cancelled."
     />
   }
 } @else {
-  <app-empty-state icon="🧾" title="Orders could not be loaded" message="Please try again." />
+  <app-load-state [of]="list" what="Orders" />
 }

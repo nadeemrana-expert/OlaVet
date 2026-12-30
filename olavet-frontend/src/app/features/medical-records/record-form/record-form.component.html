@@ -1,0 +1,85 @@
+<form class="panel" [formGroup]="form" (ngSubmit)="save()">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="record-type">Kind of record</label>
+      <select #first id="record-type" formControlName="recordType">
+        @for (type of types; track type) {
+          <option [value]="type">{{ type }}</option>
+        }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="record-day">Date</label>
+      <input
+        id="record-day"
+        type="date"
+        formControlName="day"
+        [max]="today"
+        aria-describedby="record-day-error"
+      />
+      @if (form.controls.day.value > today) {
+        <span id="record-day-error" class="error">That day is still to come</span>
+      }
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="diagnosis">{{ isOwner ? 'What was found or done' : 'Diagnosis' }}</label>
+    <textarea
+      id="diagnosis"
+      formControlName="diagnosis"
+      maxlength="500"
+      aria-describedby="record-hint"
+    ></textarea>
+  </div>
+  <div class="form-group">
+    <label for="treatment">{{ isOwner ? 'Details' : 'Treatment' }}</label>
+    <textarea
+      id="treatment"
+      formControlName="treatment"
+      maxlength="2000"
+      aria-describedby="record-hint"
+    ></textarea>
+    <span id="record-hint" class="hint">Fill in at least one of the two.</span>
+  </div>
+  <div class="form-group">
+    @if (record()?.attachment; as attached) {
+      <p class="attached">
+        {{ attached.fileName }} <small>({{ size(attached.sizeBytes) }})</small>
+      </p>
+    }
+    <app-file-field
+      [label]="record()?.attachment ? 'Replace the file' : 'Attach a file'"
+      [disabled]="saving()"
+      [(file)]="file"
+    />
+  </div>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary" [disabled]="saving() || !complete()">
+      Save the record
+    </button>
+    <button type="button" class="btn btn-cancel" [disabled]="saving()" (click)="closed.emit(false)">
+      Cancel
+    </button>
+    @if (canDelete()) {
+      <button
+        type="button"
+        class="link-button danger"
+        [disabled]="saving()"
+        (click)="deleting.set(true)"
+      >
+        Delete the record
+      </button>
+    }
+  </div>
+</form>
+
+@if (record(); as record) {
+  <app-confirm-dialog
+    [isOpen]="deleting()"
+    title="Delete this record?"
+    [message]="question(record)"
+    confirmText="Delete the record"
+    (confirmed)="delete()"
+    (cancelled)="deleting.set(false)"
+  />
+}

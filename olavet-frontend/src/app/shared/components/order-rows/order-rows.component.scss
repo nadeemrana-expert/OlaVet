@@ -1,0 +1,130 @@
+/* As in appointment-rows: the layout follows the room the list has, and dates stand in a column of the same width. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+li {
+  /* One width for the last column, so the amounts stand under each other. */
+  grid-template-columns: 6rem minmax(0, 1fr) auto 8.25rem 1rem;
+  grid-template-areas:
+    'at title price end go'
+    'at line  line  end go';
+  align-items: start;
+  column-gap: 1rem;
+  row-gap: 0;
+  line-height: 1.45rem;
+}
+.at {
+  grid-area: at;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  > * {
+    display: block;
+  }
+  strong {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .late {
+    color: var(--warn);
+    font-weight: 600;
+  }
+}
+.row-title {
+  grid-area: title;
+  line-height: inherit;
+}
+/* As on a packing slip: how many in a column, what beside it. */
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.4rem;
+
+  b {
+    font-weight: inherit;
+  }
+}
+.line {
+  grid-area: line;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+}
+.who {
+  color: var(--ink);
+
+  &:has(+ .place)::after {
+    content: ', ';
+  }
+}
+.price {
+  grid-area: price;
+}
+.end {
+  grid-area: end;
+  align-self: center;
+  justify-self: end;
+}
+.go {
+  grid-area: go;
+}
+
+/* The address has a line of its own. */
+@container (min-width: 521px) {
+  .place {
+    display: block;
+  }
+  .who:has(+ .place)::after {
+    content: none;
+  }
+}
+
+/* Plenty of room: where it goes in a column of its own. */
+@container (min-width: 861px) {
+  li {
+    grid-template-columns: 6rem minmax(0, 1.2fr) minmax(0, 1fr) 6.5rem 8.25rem 1rem;
+    grid-template-areas:
+      'at title place price end go'
+      'at who   place price end go';
+  }
+  .line {
+    display: contents;
+  }
+  .who {
+    grid-area: who;
+    font-size: var(--text-m);
+  }
+  .place {
+    grid-area: place;
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+  }
+  .price {
+    text-align: right;
+  }
+}
+
+/* A phone: what and how much, since when, for whom; what to do with it at the right. */
+@container (max-width: 520px) {
+  li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title price'
+      'at    end'
+      'line  end';
+    column-gap: 0.85rem;
+  }
+  .at > * {
+    display: inline;
+  }
+  .at strong::after {
+    content: ', ';
+  }
+  .price {
+    justify-self: end;
+  }
+  .go {
+    display: none;
+  }
+}

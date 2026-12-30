@@ -1,0 +1,66 @@
+/* The sign-in and register forms. --big is the size of the figures beside them (auth-layout). */
+h1 {
+  /* Where it can, the button ends where the figures end. */
+  margin-bottom: clamp(1.5rem, 0.7 * var(--big) - 17.65rem, 3rem);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.longer h1 {
+  margin-bottom: 1.5rem;
+  font-size: 2.25rem;
+}
+form .btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.25rem;
+}
+/* Edge's own eye: "Show" at the password shows both. */
+input::-ms-reveal {
+  display: none;
+}
+/* What was only passed through isn't called wrong (isWrong). */
+input.ng-pristine.ng-touched:not(:hover, :focus) {
+  border-color: var(--line-field);
+}
+.failure {
+  margin-bottom: 1rem;
+}
+.next {
+  margin-top: 0.6rem;
+}
+.switch {
+  margin-top: 1.4rem;
+}
+.staff {
+  align-self: end;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+}
+/* A sentence, not the name of a field. */
+.form-group > .check {
+  margin-bottom: 0;
+  font-weight: 400;
+}
+@media (min-width: 600px) {
+  .form-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
+  h1,
+  .longer h1 {
+    margin-bottom: 1.1rem;
+    font-size: 2rem;
+  }
+  form .form-group {
+    margin-bottom: 1rem;
+  }
+  .switch {
+    margin-top: 1.1rem;
+  }
+  .staff {
+    margin-top: 0.9rem;
+  }
+}

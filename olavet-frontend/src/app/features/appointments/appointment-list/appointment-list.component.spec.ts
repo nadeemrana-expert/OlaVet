@@ -1,167 +1,163 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
 import { AppointmentListComponent } from './appointment-list.component';
-import {
-  AuthResponse,
-  LabAppointmentSummary,
-  PagedResult,
-  VetAppointment,
-} from '../../../core/models';
-import { AuthService } from '../../../core/services/auth.service';
+import { LabAppointmentSummary, VetAppointment } from '../../../core/models';
+import { TestPage, pageOf, textOf } from '../../../../testing';
 
-const page = <T>(items: T[]): PagedResult<T> => ({
-  items,
-  totalCount: items.length,
-  page: 1,
-  pageSize: 10,
-  totalPages: 1,
-  hasPrevious: false,
-  hasNext: false,
-});
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
 
-const vetAppointment: VetAppointment = {
+const visit = {
   vetAppointmentId: 7,
-  appointmentDateTime: '2026-01-05T05:00:00Z',
+  appointmentDateTime: tomorrow,
   appointmentType: 'Clinic',
   status: 'Pending',
-  petId: 1,
+  reason: 'Limping',
   petName: 'Biscuit',
-  petOwnerId: 1,
   ownerName: 'Ann Owner',
-  vetId: 2,
   vetName: 'Dr. Ayesha Khan',
-  fee: 2500,
-  createdDate: '2026-01-01T00:00:00Z',
-};
+} as VetAppointment;
 
-const labAppointment: LabAppointmentSummary = {
+const labVisit = {
   labAppointmentId: 9,
-  appointmentDateTime: '2026-01-06T05:00:00Z',
-  status: 'Confirmed',
-  petId: 1,
+  appointmentDateTime: tomorrow,
+  status: 'Pending',
   petName: 'Biscuit',
-  petOwnerId: 1,
   ownerName: 'Ann Owner',
-  labId: 3,
   labName: 'City Lab',
-};
+  tests: [{ testName: 'Urinalysis' }],
+} as LabAppointmentSummary;
 
 describe('AppointmentListComponent', () => {
-  let http: HttpTestingController;
+  const open = (role: string, at = '/appointments', permissions: string[] = []) =>
+    TestPage.open(AppointmentListComponent, { role, at, session: { permissions } });
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [AppointmentListComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+  it("starts with what is coming up for an owner's pets, at the vet and at the lab, in one list", async () => {
+    const page = await open('PetOwner');
+    expect(page.text).toContain('Loading visits');
+    expect(await page.answer('/appointments/vet', pageOf([visit]))).toMatchObject({
+      when: 'upcoming',
     });
-    http = TestBed.inject(HttpTestingController);
-    signIn(['PetOwner'], ['appointments.read']);
-  });
-
-  afterEach(() => http.verify());
-
-  function signIn(roles: string[], permissions: string[]): void {
-    TestBed.inject(AuthService).login({ email: 'a@b.test', password: 'x' }).subscribe();
-    http
-      .expectOne('/api/auth/login')
-      .flush({ accessToken: 't', roles, permissions } as Partial<AuthResponse>);
-  }
-
-  it('shows the vet appointments once the response arrives', async () => {
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Loading appointments');
-
-    http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([vetAppointment]));
-    await fixture.whenStable();
-
-    expect(el.textContent).toContain('Dr. Ayesha Khan');
-    expect(el.textContent).not.toContain('Loading appointments');
-  });
-
-  it("shows only one vet's upcoming visits when asked to", async () => {
-    signIn(['Admin'], ['appointments.read']);
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    fixture.componentRef.setInput('vetId', '2');
-    await fixture.whenStable();
-    const request = http.expectOne((r) => r.url === '/api/appointments/vet');
-    expect(request.request.params.get('vetId')).toBe('2');
-    expect(request.request.params.get('upcoming')).toBe('true');
-    request.flush(page([vetAppointment]));
-    await fixture.whenStable();
-
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Upcoming visits with Dr. Ayesha Khan',
+    const sooner = new Date(Date.now() + 3_600_000).toISOString();
+    await page.answer(
+      '/appointments/lab',
+      pageOf([{ ...labVisit, petName: 'Coco', appointmentDateTime: sooner }]),
     );
+    expect(page.all('.row-title')).toEqual(['Coco', 'Biscuit']);
+    expect(page.all('.who')).toEqual(['City Lab', 'Dr. Ayesha Khan']);
+    expect(page.text).not.toContain('Loading visits');
   });
 
-  it('loads the lab appointments when the lab tab is chosen', async () => {
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([]));
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('No appointments');
+  it("switches between vet and lab in an owner's history, and keeps both in the address", async () => {
+    const page = await open('PetOwner', '/appointments?when=history');
+    await page.answer('/appointments/vet', pageOf([]));
+    expect(page.text).toContain('No past visits');
 
-    const labTab = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Lab Appointments'),
+    await page.press('Lab tests');
+    expect(
+      await page.answer(
+        '/appointments/lab',
+        pageOf([{ ...labVisit, status: 'Cancelled' as const }]),
+      ),
+    ).toEqual({ when: 'history', page: '1', pageSize: '20' });
+    expect(page.text).toContain('Urinalysis City Lab');
+    expect(page.all('.end')).toEqual(['Cancelled']);
+    expect(page.screen.querySelector('a[href="/appointments/lab/9"]')).not.toBeNull();
+    expect(page.url).toBe('/appointments?when=history&kind=lab');
+  });
+
+  it('opens with the filters it was linked with, and can clear them', async () => {
+    const page = await open('Admin', '/appointments?when=history&status=Confirmed&search=ann');
+    const filters = { when: 'history', status: 'Confirmed', search: 'ann' };
+    expect(await page.answer('/appointments/vet', pageOf([]))).toMatchObject(filters);
+    expect(page.screen.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('ann');
+    expect(page.text).toContain('Nothing matches');
+
+    await page.press('Clear the filters');
+    expect(await page.answer('/appointments/vet', pageOf([visit]))).toEqual({
+      when: 'history',
+      page: '1',
+      pageSize: '20',
+    });
+  });
+
+  it('keeps what is done today on the day of whoever works there', async () => {
+    const page = await open('Vet');
+    const now = new Date().toISOString();
+    const done = { ...visit, petName: 'Max', appointmentDateTime: now, status: 'Completed' };
+    const asked = await page.answer('/appointments/vet', pageOf([done, visit]));
+    expect(asked).toMatchObject({ when: 'fromToday' });
+    expect(page.all('.closed .row-title')).toEqual(['Max']);
+  });
+
+  it('lists what has been under its days, for staff', async () => {
+    const page = await open('Vet', '/appointments?when=history');
+    const past = { ...visit, appointmentDateTime: '2026-12-01T06:00:00Z' };
+    await page.answer(
+      '/appointments/vet',
+      pageOf([
+        { ...past, status: 'NoShow' },
+        { ...past, vetAppointmentId: 8, status: 'Completed' },
+      ]),
     );
-    labTab!.click();
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/appointments/lab').flush(page([labAppointment]));
-    await fixture.whenStable();
+    expect(page.all('.day')).toHaveLength(1);
+    expect(page.all('.end')).toEqual(['No-show', '']);
+  });
 
-    expect(el.textContent).toContain('City Lab');
-    expect(el.querySelector('a[href="/lab/9"]')).not.toBeNull();
+  it('lets a vet confirm a request from the list', async () => {
+    const page = await open('Vet');
+    await page.answer('/appointments/vet', pageOf([visit]));
+    await page.press('Confirm', page.screen.querySelector('.end')!);
+    const change = page.request('/appointments/vet/7/status');
+    expect(change.request.body).toEqual({ status: 'Confirmed' });
+    change.flush({});
+    await page.settle();
+    await page.answer('/appointments/vet', pageOf([{ ...visit, status: 'Confirmed' }]));
+    expect(page.all('.end')).toEqual(['']);
+  });
+
+  it("only shows a vet their patients' lab tests: the lab confirms those", async () => {
+    const page = await open('Vet', '/appointments?kind=lab');
+    await page.answer('/appointments/lab', pageOf([labVisit]));
+    expect(page.text).toContain('City Lab');
+    expect(page.all('app-visit-step')).toEqual(['Unconfirmed']);
+  });
+
+  it("asks only for the lab's appointments for a technician, whom the API refuses vet visits", async () => {
+    const page = await open('LabTechnician');
+    await page.answer('/appointments/lab', pageOf([labVisit]));
+    expect(page.text).toContain('Ann Owner');
+    // Their own lab's name would repeat on every row, and there is no other kind to switch to.
+    expect(page.text).not.toContain('City Lab');
+    expect(page.text).not.toContain('Vet visits');
+  });
+
+  it("shows only one vet's visits when asked to", async () => {
+    const page = await open('Admin', '/appointments?vetId=2');
+    expect(await page.answer('/appointments/vet', pageOf([visit]))).toMatchObject({ vetId: '2' });
+    expect(page.text).toContain('Only visits with Dr. Ayesha Khan');
   });
 
   it('offers booking only to users who may create appointments', async () => {
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([]));
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).not.toContain('New Appointment');
+    const reader = await open('Admin');
+    await reader.answer('/appointments/vet', pageOf([]));
+    expect(reader.text).not.toContain('Book a visit');
+    TestBed.resetTestingModule();
 
-    signIn(['PetOwner'], ['appointments.read', 'appointments.create']);
-    await fixture.whenStable();
-    expect(el.textContent).toContain('New Appointment');
+    const booker = await open('Admin', '/appointments', ['appointments.create']);
+    await booker.answer('/appointments/vet', pageOf([]));
+    const button = () => booker.screen.querySelector('.page-header .btn');
+    expect(textOf(button())).toBe('Book a visit');
+    await booker.press('Lab tests');
+    await booker.answer('/appointments/lab', pageOf([]));
+    expect(textOf(button())).toBe('Book tests');
+    expect(button()!.getAttribute('href')).toBe('/appointments/new?kind=lab');
   });
 
-  it("shows a lab technician only the lab's appointments, without asking for vet ones", async () => {
-    signIn(['LabTechnician'], ['appointments.read']);
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    await fixture.whenStable();
-
-    // http.verify() in afterEach fails if a vet-appointments request was made (the API answers 403).
-    http.expectOne((r) => r.url === '/api/appointments/lab').flush(page([labAppointment]));
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Ann Owner');
-    expect(el.textContent).not.toContain('Vet Appointments');
-    // Their own lab's name would repeat on every row.
-    expect(el.textContent).not.toContain('City Lab');
-  });
-
-  it("offers a vet their patients' lab tests", async () => {
-    signIn(['Vet'], ['appointments.read']);
-    const fixture = TestBed.createComponent(AppointmentListComponent);
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/appointments/vet').flush(page([vetAppointment]));
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).not.toContain('Dr. Ayesha Khan');
-
-    const labTab = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes("Patients' Lab Tests"),
-    );
-    labTab!.click();
-    await fixture.whenStable();
-    http.expectOne((r) => r.url === '/api/appointments/lab').flush(page([labAppointment]));
-    await fixture.whenStable();
-    expect(el.textContent).toContain('City Lab');
+  it('can try again after a failure', async () => {
+    const page = await open('Vet');
+    await page.fail('/appointments/vet');
+    expect(page.text).toContain('could not be loaded');
+    await page.press('Try again');
+    await page.answer('/appointments/vet', pageOf([visit]));
+    expect(page.text).toContain('Biscuit');
   });
 });

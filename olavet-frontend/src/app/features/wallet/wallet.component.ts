@@ -1,74 +1,79 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of, switchMap, tap } from 'rxjs';
-import { PetOwnerService } from '../../core/services/pet-owner.service';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
-import { OwnerPaymentSummary, PagedResult, PetOwner, WalletTransaction } from '../../core/models';
+import { PetOwnerService } from '../../core/services/pet-owner.service';
+import { LoadStateComponent } from '../../shared/components/load-state/load-state.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
-import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
-import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { WalletRowsComponent } from '../../shared/components/wallet-rows/wallet-rows.component';
+import { load } from '../../shared/load';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { urlFilters } from '../../shared/url-filters';
 
-const TYPE_LABELS: Record<WalletTransaction['type'], string> = {
-  TopUp: 'Top-up',
-  Payment: 'Payment',
-  Refund: 'Refund',
-};
+/** Every owner's account has a profile; this only guards a half-created one. */
+const noProfile = throwError(() => new Error('This account has no owner profile'));
 
-/** A pet owner's own wallet: the balance, what it was spent on, and every movement. */
+/** An owner's wallet: what is in it, how to add to it, and every movement. */
 @Component({
   selector: 'app-wallet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, DatePipe, PaginationComponent, LoadingSpinnerComponent, EmptyStateComponent],
-  templateUrl: './wallet.component.html',
-  styleUrl: './wallet.component.scss',
+  imports: [LoadStateComponent, MoneyPipe, PaginationComponent, WalletRowsComponent],
+  template: `
+    <div class="page-header"><h1>Wallet</h1></div>
+    @if (owner.value(); as owner) {
+      <p>
+        Balance <strong class="balance">{{ owner.wallet ?? 0 | money }}</strong>
+      </p>
+      <p class="hint">
+        To add money, pay in cash at reception or by bank transfer, and the clinic puts it in your
+        wallet.
+      </p>
+      <section class="lines">
+        <h2>Money in and out</h2>
+        @if (lines.value(); as page) {
+          @if (page.items.length) {
+            <app-wallet-rows [class.stale]="lines.loading()" [lines]="page.items" />
+            <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+          } @else {
+            <p class="empty-line">Nothing yet. What you add, pay and get back appears here.</p>
+          }
+        } @else {
+          <app-load-state [of]="lines" what="Your payments" />
+        }
+      </section>
+    } @else {
+      <app-load-state [of]="owner" what="Your wallet" />
+    }
+  `,
+  styles: [
+    `
+      .balance {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-size: var(--text-figure);
+        font-weight: 650;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
+      }
+      .lines {
+        max-width: 56rem;
+        margin-top: 2.5rem;
+      }
+      h2 {
+        margin-bottom: 0.6rem;
+      }
+    `,
+  ],
 })
 export class WalletComponent {
   private readonly owners = inject(PetOwnerService);
-  private readonly ownerId = inject(AuthService).currentUser()?.petOwnerId ?? null;
+  private readonly ownerId = inject(AuthService).currentUser()?.petOwnerId;
 
-  protected readonly typeLabels = TYPE_LABELS;
-  protected readonly pageSize = 20;
-  protected readonly currentPage = signal(1);
-  protected readonly loading = signal(true);
-  protected readonly loadingLedger = signal(true);
-  protected readonly owner = signal<PetOwner | null>(null);
-  protected readonly spent = signal<OwnerPaymentSummary | null>(null);
-  protected readonly ledger = signal<PagedResult<WalletTransaction> | null>(null);
-
-  constructor() {
-    const ownerId = this.ownerId;
-    if (ownerId === null) {
-      // A PetOwner account always has a profile; this only guards a half-created one.
-      this.loading.set(false);
-      return;
-    }
-
-    forkJoin({
-      owner: this.owners.getById(ownerId).pipe(catchError(() => of(null))),
-      spent: this.owners.getPaymentSummary(ownerId).pipe(catchError(() => of(null))),
-    })
-      .pipe(takeUntilDestroyed())
-      .subscribe(({ owner, spent }) => {
-        this.owner.set(owner);
-        this.spent.set(spent);
-        this.loading.set(false);
-      });
-
-    toObservable(this.currentPage)
-      .pipe(
-        tap(() => this.loadingLedger.set(true)),
-        switchMap((page) =>
-          this.owners
-            .getWalletTransactions(ownerId, page, this.pageSize)
-            .pipe(catchError(() => of(null))),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((ledger) => {
-        this.ledger.set(ledger);
-        this.loadingLedger.set(false);
-      });
-  }
+  protected readonly filters = urlFilters({ page: 1 });
+  protected readonly owner = load(() =>
+    this.ownerId ? this.owners.getById(this.ownerId) : noProfile,
+  );
+  protected readonly lines = load(
+    () => this.filters.value().page,
+    (page) => (this.ownerId ? this.owners.getWalletTransactions(this.ownerId, page) : noProfile),
+  );
 }

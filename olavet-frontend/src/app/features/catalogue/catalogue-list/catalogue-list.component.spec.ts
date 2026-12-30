@@ -1,53 +1,57 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { TestPage, pageOf } from '../../../../testing';
 import { CatalogueListComponent } from './catalogue-list.component';
 
-const page = (items: unknown[]) => ({ items, totalCount: items.length, page: 1, totalPages: 1 });
+const MEDICINE = {
+  medicineId: 1,
+  medicineName: 'Amoxicillin',
+  mg: 250,
+  medicineType: 'Capsule',
+  manufacturer: 'Ravi Pharma',
+  price: 320,
+  requiresPrescription: true,
+  isActive: true,
+};
 
 describe('CatalogueListComponent', () => {
-  let http: HttpTestingController;
+  const open = (at: string) => TestPage.open(CatalogueListComponent, { role: 'Admin', at });
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [CatalogueListComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
-    });
-    http = TestBed.inject(HttpTestingController);
-  });
+  it('hides retired medicines until asked, then marks them', async () => {
+    const page = await open('/catalogue/medicines');
+    const query = await page.answer('/catalogue/medicines', pageOf([MEDICINE]));
+    expect(query).not.toHaveProperty('includeRetired');
+    expect(page.all('tbody tr')).toEqual(['Amoxicillin 250 mg Capsule Ravi Pharma Yes Rs 320']);
 
-  afterEach(() => http.verify());
-
-  it('hides retired items until asked, then marks them', async () => {
-    const fixture = TestBed.createComponent(CatalogueListComponent);
-    fixture.componentRef.setInput('kind', 'medicines');
-    await fixture.whenStable();
-    const first = http.expectOne((r) => r.url === '/api/catalogue/medicines');
-    expect(first.request.params.has('includeRetired')).toBe(false);
-    first.flush(page([]));
-    await fixture.whenStable();
-
-    const el = fixture.nativeElement as HTMLElement;
-    el.querySelector<HTMLInputElement>('.toolbar input[type=checkbox]')!.click();
-    await fixture.whenStable();
-    const second = http.expectOne((r) => r.params.get('includeRetired') === 'true');
-    second.flush(page([{ medicineId: 1, medicineName: 'Oldmed', price: 100, isActive: false }]));
-    await fixture.whenStable();
-
-    expect(el.textContent).toContain('Oldmed');
-    expect(el.textContent).toContain('Retired');
+    page.screen.querySelector<HTMLInputElement>('.toolbar input[type=checkbox]')!.click();
+    await page.settle();
+    const retired = { ...MEDICINE, isActive: false, requiresPrescription: false };
+    await page.answer('/catalogue/medicines', pageOf([retired]), { includeRetired: 'true' });
+    expect(page.url).toBe('/catalogue/medicines?retired=yes');
+    expect(page.all('tbody tr')[0]).toContain('Amoxicillin 250 mg Retired');
+    expect(page.all('tbody tr')[0]).not.toContain('Yes');
   });
 
   it('lists lab tests with their fee on the other tab', async () => {
-    const fixture = TestBed.createComponent(CatalogueListComponent);
-    fixture.componentRef.setInput('kind', 'lab-tests');
-    await fixture.whenStable();
-    http
-      .expectOne((r) => r.url === '/api/catalogue/lab-tests')
-      .flush(page([{ labTestId: 1, labTestName: 'CBC', testFee: 1500, isActive: true }]));
-    await fixture.whenStable();
+    const page = await open('/catalogue/lab-tests');
+    const test = { labTestId: 1, labTestName: 'Complete blood count', labTestType: 'Haematology' };
+    const more = { testFee: 1500, turnaroundTimeHours: 24, isActive: true };
+    await page.answer('/catalogue/lab-tests', pageOf([{ ...test, ...more }]));
+    expect(page.all('tbody tr')).toEqual(['Complete blood count Haematology 24 hours Rs 1,500']);
+  });
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1,500');
+  it('looks for the term in the address, and keeps it for the way back', async () => {
+    const page = await open('/catalogue/medicines?search=amox');
+    expect(await page.answer('/catalogue/medicines', pageOf([MEDICINE]))).toMatchObject({
+      search: 'amox',
+    });
+    expect(page.screen.querySelector('.row-title a')!.getAttribute('href')).toBe(
+      '/catalogue/medicines/1?search=amox',
+    );
+  });
+
+  it('says so when nothing is found', async () => {
+    const page = await open('/catalogue/medicines?search=zz');
+    await page.answer('/catalogue/medicines', pageOf([]));
+    expect(page.text).toContain('Nothing here has “zz” in its name or maker');
+    expect(page.text).toContain('Clear the search');
   });
 });

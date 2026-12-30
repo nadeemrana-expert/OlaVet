@@ -1,0 +1,87 @@
+<div class="page-header">
+  <div>
+    <h1>Overview</h1>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      @for (fact of facts(); track fact) {
+        <span>{{ fact }}</span>
+      }
+      @for (item of unfinished(); track item.what) {
+        <a [routerLink]="item.link" [queryParams]="item.query">{{ item.what }}</a>
+      }
+    </p>
+  </div>
+</div>
+
+<div class="with-side">
+  <section>
+    @if (requests.value(); as asked) {
+      @if (asked.soonest.length) {
+        <div class="section-head">
+          <h2>{{ asked.vet + asked.lab | plural: 'request' }} to answer</h2>
+          @if (asked.vet + asked.lab > asked.soonest.length) {
+            <p class="kinds">
+              @if (asked.vet) {
+                <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+                  >{{ asked.vet }} for vets</a
+                >
+              }
+              @if (asked.lab) {
+                <a routerLink="/appointments" [queryParams]="{ kind: 'lab', status: 'Pending' }"
+                  >{{ asked.lab }} for labs</a
+                >
+              }
+            </p>
+          }
+        </div>
+        <app-appointment-rows [items]="asked.soonest" [class.stale]="requests.loading()">
+          <ng-template #end let-item>
+            <app-visit-step [item]="item" (done)="requests.reload()" />
+          </ng-template>
+        </app-appointment-rows>
+      } @else {
+        <h2>Requests</h2>
+        <p class="empty-line">Every request is answered.</p>
+      }
+    } @else {
+      <app-load-state [of]="requests" what="Requests" />
+    }
+  </section>
+
+  <aside class="side">
+    @if (complaints.value()?.length) {
+      <section class="panel">
+        <div class="section-head">
+          <h2>What went wrong</h2>
+          <a routerLink="/reviews">All reviews</a>
+        </div>
+        <app-review-rows [reviews]="complaints.value()!" about />
+      </section>
+    }
+    <section class="panel">
+      <h2>Revenue, last 30 days</h2>
+      @if (revenue.value(); as month) {
+        <p class="total">
+          <strong>{{ month.totalRevenue | money }}</strong>
+          {{ month.change }}
+        </p>
+        <dl>
+          <div>
+            <dt>Vet visits</dt>
+            <dd>{{ month.vetRevenue | money }}</dd>
+          </div>
+          <div>
+            <dt>Lab tests</dt>
+            <dd>{{ month.labRevenue | money }}</dd>
+          </div>
+          <div>
+            <dt>Pharmacy</dt>
+            <dd>{{ month.storeRevenue | money }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <app-load-state [of]="revenue" what="Revenue" />
+      }
+    </section>
+  </aside>
+</div>

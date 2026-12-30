@@ -1,133 +1,111 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  numberAttribute,
-  signal,
-} from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Observable, catchError, of, switchMap, tap } from 'rxjs';
+import { map } from 'rxjs';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { LabAppointmentSummary, PagedResult, VetAppointment } from '../../../core/models';
-import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { AppointmentQuery, AppointmentStatus } from '../../../core/models';
+import { appointmentItem, asItems } from '../../../shared/appointment-item';
+import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
+import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { StatusBadgePipe } from '../../../shared/pipes/status-badge.pipe';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
+import { statusLabel } from '../../../shared/components/status/status.component';
+import { load } from '../../../shared/load';
+import { onOnePage } from '../../../shared/paged';
+import { urlFilters } from '../../../shared/url-filters';
 
-type AppointmentRow = VetAppointment | LabAppointmentSummary;
-
+/** Vet and lab visits: what is coming up, day by day, and what has been. */
 @Component({
   selector: 'app-appointment-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe,
     RouterLink,
-    PaginationComponent,
-    LoadingSpinnerComponent,
+    AppointmentRowsComponent,
     EmptyStateComponent,
-    StatusBadgePipe,
+    IconComponent,
+    LoadingSpinnerComponent,
+    PaginationComponent,
+    SearchBoxComponent,
+    VisitStepComponent,
   ],
   templateUrl: './appointment-list.component.html',
-  styleUrl: './appointment-list.component.scss',
 })
 export class AppointmentListComponent {
-  private readonly appointmentService = inject(AppointmentService);
+  private readonly appointments = inject(AppointmentService);
   private readonly auth = inject(AuthService);
 
-  protected readonly pageSize = 10;
-  /** ?vetId= (from Staff Accounts): that vet's upcoming visits only, e.g. to cancel them once the vet has left. */
-  readonly vetId = input(undefined, {
-    transform: (value: unknown) => numberAttribute(value, 0) || undefined,
+  protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
+  protected readonly isVet = this.auth.hasRole(RoleNames.Vet);
+  /** Lab technicians have only lab visits. Vets also see their patients' lab tests. */
+  protected readonly bothKinds = !this.auth.hasRole(RoleNames.LabTechnician);
+  /** What is coming up for an owner's pets is one short list, whoever sees them. */
+  protected readonly together = computed(() => this.isOwner && this.when() === 'upcoming');
+  protected readonly canBook = this.auth.hasPermission(Permissions.AppointmentsCreate);
+
+  /** `vetId`, from Staff accounts: one vet's visits, e.g. to cancel them once the vet has left. */
+  protected readonly filters = urlFilters({
+    kind: this.bothKinds ? 'vet' : 'lab',
+    when: 'upcoming',
+    status: '',
+    search: '',
+    vetId: 0,
+    page: 1,
   });
+  protected readonly kind = computed((): 'vet' | 'lab' =>
+    this.filters.value().kind === 'lab' ? 'lab' : 'vet',
+  );
+  protected readonly when = computed((): 'upcoming' | 'history' =>
+    this.filters.value().when === 'history' ? 'history' : 'upcoming',
+  );
+  protected readonly filtered = computed(
+    () => !!this.filters.value().status || !!this.filters.value().search,
+  );
+  /** For staff. An owner's list is short enough to read. */
+  protected readonly statuses = computed(() => {
+    const options = (...statuses: AppointmentStatus[]) =>
+      statuses.map((value) => ({ value, label: statusLabel(value) }));
+    return this.when() === 'upcoming'
+      ? options('Pending', 'Confirmed')
+      : [
+          ...options('Completed', 'Cancelled', 'Rejected', 'NoShow'),
+          { value: 'Confirmed', label: 'Not closed' },
+          { value: 'Pending', label: 'Never answered' },
+        ];
+  });
+
+  /** The names a search looks through, without the reader's own. */
+  protected readonly searchIn = computed(() => {
+    if (this.kind() === 'vet') return this.isVet ? 'Pet or owner' : 'Pet, owner or vet';
+    return this.bothKinds ? 'Pet, owner or lab' : 'Pet or owner';
+  });
+
+  protected readonly list = load(
+    () => ({ ...this.filters.value(), kind: this.kind(), when: this.when() }),
+    ({ kind, when, vetId, status, ...query }) => {
+      if (this.together()) {
+        return this.appointments
+          .getOwnUpcoming()
+          .pipe(map((visits) => onOnePage(visits.map(appointmentItem))));
+      }
+      const wanted: AppointmentQuery = {
+        ...query,
+        when: when === 'upcoming' ? 'fromToday' : when, // staff see the whole day, what is done included
+        status: (status || undefined) as AppointmentStatus,
+        pageSize: 20,
+      };
+      return kind === 'lab'
+        ? this.appointments.getLabAppointments(wanted).pipe(map(asItems))
+        : this.appointments
+            .getVetAppointments({ ...wanted, vetId: vetId || undefined })
+            .pipe(map(asItems));
+    },
+  );
   /** Their name, once a visit is loaded. */
-  protected readonly filteredVet = computed(() => {
-    const first = this.result()?.items[0];
-    return first && 'vetName' in first ? first.vetName : 'this vet';
-  });
-  // The API lists vet appointments to admins, owners and vets (a lab technician gets 403), and lab
-  // appointments to admins, owners, the lab's technicians and vets (their patients' tests).
-  protected readonly showVetTab = computed(() =>
-    [RoleNames.Admin, RoleNames.PetOwner, RoleNames.Vet].some((r) => this.auth.hasRole(r)),
+  protected readonly filteredVet = computed(
+    () => this.list.value()?.items[0]?.provider ?? 'this vet',
   );
-  protected readonly showLabTab = computed(() =>
-    [RoleNames.Admin, RoleNames.PetOwner, RoleNames.LabTechnician, RoleNames.Vet].some((r) =>
-      this.auth.hasRole(r),
-    ),
-  );
-  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
-  protected readonly isVet = computed(() => this.auth.hasRole(RoleNames.Vet));
-  protected readonly subtitle = computed(() => {
-    if (this.vetId()) return "One vet's upcoming visits";
-    if (this.isOwner()) return "Your pets' vet visits and lab tests";
-    if (this.isVet()) return "Your visits, and your patients' lab tests";
-    return this.auth.hasRole(RoleNames.LabTechnician)
-      ? 'Tests booked at your lab'
-      : 'Every vet and lab appointment';
-  });
-  /** Staff see their own appointments, where the vet or lab would be the same on every row. */
-  protected readonly showProvider = computed(
-    () =>
-      !this.auth.hasRole(RoleNames.LabTechnician) && !(this.isVet() && this.activeTab() === 'vet'),
-  );
-  protected readonly activeTab = signal<'vet' | 'lab'>(this.showVetTab() ? 'vet' : 'lab');
-  protected readonly currentPage = signal(1);
-
-  protected readonly loading = signal(true);
-  protected readonly result = signal<PagedResult<AppointmentRow> | null>(null);
-  protected readonly canBook = computed(() =>
-    this.auth.hasPermission(Permissions.AppointmentsCreate),
-  );
-
-  constructor() {
-    // Reloads when the tab or page changes; switchMap drops a response to an older query.
-    toObservable(
-      computed(() => ({ tab: this.activeTab(), page: this.currentPage(), vetId: this.vetId() })),
-    )
-      .pipe(
-        tap(() => this.loading.set(true)),
-        switchMap(({ tab, page, vetId }) => this.fetch(tab, page, vetId)),
-        takeUntilDestroyed(),
-      )
-      .subscribe((result) => {
-        this.result.set(result);
-        this.loading.set(false);
-      });
-  }
-
-  /** Detail route: vet appointments at /appointments/:id, lab ones at /appointments/lab/:id. */
-  protected link(appt: AppointmentRow): (string | number)[] {
-    return 'vetAppointmentId' in appt ? [appt.vetAppointmentId] : ['lab', appt.labAppointmentId];
-  }
-
-  protected provider(appt: AppointmentRow): string {
-    return 'vetName' in appt ? appt.vetName : appt.labName;
-  }
-
-  protected switchTab(tab: 'vet' | 'lab'): void {
-    this.activeTab.set(tab);
-    this.currentPage.set(1);
-  }
-
-  private fetch(
-    tab: 'vet' | 'lab',
-    page: number,
-    vetId: number | undefined,
-  ): Observable<PagedResult<AppointmentRow> | null> {
-    const request: Observable<PagedResult<AppointmentRow>> =
-      tab === 'vet'
-        ? this.appointmentService.getVetAppointments(
-            page,
-            this.pageSize,
-            vetId ? { vetId, upcoming: true } : {},
-          )
-        : this.appointmentService.getLabAppointments(page, this.pageSize);
-    // The error interceptor has shown a toast; fall back to the empty state.
-    return request.pipe(catchError(() => of(null)));
-  }
 }

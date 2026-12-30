@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+form {
+  max-width: 50rem;
+  margin-block: 0.5rem;
+}
+select {
+  background-color: var(--surface);
+}
+/* As tall as what is written in it, where the browser can. */
+textarea {
+  field-sizing: content;
+  min-height: 4.2rem;
+}
+#treatment {
+  min-height: 7.2rem;
+}
+.attached {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.form-actions {
+  margin-top: 0.5rem;
+}
+.danger {
+  min-height: 40px;
+
+  @media (min-width: 641px) {
+    margin-left: auto;
+  }
+}

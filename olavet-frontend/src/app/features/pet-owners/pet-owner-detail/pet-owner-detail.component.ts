@@ -1,223 +1,111 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PetOwnerService } from '../../../core/services/pet-owner.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { forkJoin, map } from 'rxjs';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { PetOwnerWithPets, WalletTransaction } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { pageTitle } from '../../../core/page-title.strategy';
+import { AppointmentService } from '../../../core/services/appointment.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { PetOwnerService } from '../../../core/services/pet-owner.service';
+import { PetService } from '../../../core/services/pet.service';
+import { AppointmentItem, appointmentItem, isOpen, isOver } from '../../../shared/appointment-item';
+import { Clock } from '../../../shared/clock';
+import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
+import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import { PetRowsComponent } from '../../../shared/components/pet-rows/pet-rows.component';
+import { WalletRowsComponent } from '../../../shared/components/wallet-rows/wallet-rows.component';
+import { load } from '../../../shared/load';
+import { ownersTitle } from '../owners-title';
+import { OwnerWalletComponent } from '../owner-wallet/owner-wallet.component';
 
+/** How many past visits stand on the page before someone asks for the rest. */
+const LATEST = 5;
+
+/** An owner on the phone or at the desk: how to reach them, their pets and visits, and for an admin their wallet. */
 @Component({
   selector: 'app-pet-owner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, DatePipe, RouterLink, LoadingSpinnerComponent],
-  template: `
-    @if (loading()) {
-      <app-loading-spinner message="Loading owner…" />
-    } @else if (owner(); as owner) {
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
-      <div class="detail-card">
-        <div class="header">
-          <h1>{{ owner.ownerName }}</h1>
-          @if (canEdit()) {
-            <a [routerLink]="['edit']" class="btn btn-outline">Edit</a>
-          }
-        </div>
-        <div class="info-grid">
-          <div class="info">
-            <span>Email</span><strong>{{ owner.email }}</strong>
-          </div>
-          <div class="info">
-            <span>Phone</span><strong>{{ owner.contactNumber }}</strong>
-          </div>
-          <div class="info">
-            <span>Address</span><strong>{{ owner.homeAddress || '—' }}</strong>
-          </div>
-          <!-- The balance is the owner's and admins' only: the API leaves it out for vets. -->
-          @if (owner.wallet !== null && owner.wallet !== undefined) {
-            <div class="info">
-              <span>Wallet Balance</span><strong>{{ owner.wallet | money }}</strong>
-            </div>
-          }
-        </div>
-      </div>
-      @if (owner.pets.length) {
-        <div class="section-card">
-          <h3>Pets ({{ owner.pets.length }})</h3>
-          <div class="pets-grid">
-            @for (pet of owner.pets; track pet.petId) {
-              <a [routerLink]="['/pets', pet.petId]" class="pet-chip"
-                >🐾 {{ pet.name }} <span class="sp">{{ pet.species }}</span></a
-              >
-            }
-          </div>
-        </div>
-      }
-      @if (wallet().length) {
-        <div class="section-card">
-          <h3>Wallet history</h3>
-          <table class="ledger">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>What</th>
-                <th class="num">Amount</th>
-                <th class="num">Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (t of wallet(); track t.walletTransactionId) {
-                <tr>
-                  <td>{{ t.createdAt | date: 'MMM d, y, h:mm a' }}</td>
-                  <td>{{ t.reference || t.type }}</td>
-                  <td class="num" [class.out]="t.amount < 0" [class.in]="t.amount > 0">
-                    {{ t.amount > 0 ? '+' : '' }}{{ t.amount | money }}
-                  </td>
-                  <td class="num">{{ t.balanceAfter | money }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    } @else {
-      <a routerLink="/pet-owners" class="back-link">← Back</a>
-      <p>This owner could not be found.</p>
-    }
-  `,
-  styles: [
-    `
-      .detail-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        margin-bottom: 1.5rem;
-      }
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.5rem;
-        h1 {
-          margin: 0;
-        }
-      }
-      .info-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 1rem;
-      }
-      .info {
-        display: flex;
-        flex-direction: column;
-        span {
-          font-size: 0.8rem;
-          color: #888;
-        }
-        strong {
-          font-size: 0.95rem;
-          color: #333;
-        }
-      }
-      .section-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        h3 {
-          margin: 0 0 1rem;
-        }
-      }
-      .pets-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-      .section-card + .section-card {
-        margin-top: 1.5rem;
-      }
-      .ledger {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9rem;
-        th,
-        td {
-          text-align: left;
-          padding: 0.5rem;
-          border-bottom: 1px solid #edf2f7;
-        }
-        th {
-          color: #888;
-          font-weight: 600;
-        }
-        .num {
-          text-align: right;
-        }
-        .out {
-          color: #c53030;
-        }
-        .in {
-          color: #2f855a;
-        }
-      }
-      .pet-chip {
-        padding: 0.4rem 0.9rem;
-        background: #f0f4ff;
-        border-radius: 20px;
-        color: #333;
-        text-decoration: none;
-        font-size: 0.85rem;
-        .sp {
-          color: #888;
-          font-size: 0.75rem;
-          margin-left: 0.3rem;
-        }
-        &:hover {
-          background: #667eea;
-          color: #fff;
-          .sp {
-            color: rgba(255, 255, 255, 0.7);
-          }
-        }
-      }
-    `,
+  imports: [
+    RouterLink,
+    AppointmentRowsComponent,
+    IconComponent,
+    LoadStateComponent,
+    OwnerWalletComponent,
+    PaginationComponent,
+    PetRowsComponent,
+    VisitStepComponent,
+    WalletRowsComponent,
   ],
+  templateUrl: './pet-owner-detail.component.html',
+  styleUrl: './pet-owner-detail.component.scss',
 })
-export class PetOwnerDetailComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly ownerService = inject(PetOwnerService);
+export class PetOwnerDetailComponent {
+  private readonly owners = inject(PetOwnerService);
+  private readonly petService = inject(PetService);
+  private readonly appointments = inject(AppointmentService);
   private readonly auth = inject(AuthService);
+  private readonly now = inject(Clock).now;
+  private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  protected readonly owner = signal<PetOwnerWithPets | null>(null);
-  protected readonly wallet = signal<WalletTransaction[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly canEdit = computed(() => this.auth.hasPermission(Permissions.PetOwnersUpdate));
+  protected readonly listTitle = ownersTitle();
+  /** Who reads only of the visits with them. */
+  protected readonly isVet = this.auth.hasRole(RoleNames.Vet);
+  protected readonly canEdit = this.auth.hasPermission(Permissions.PetOwnersUpdate);
+  protected readonly canAddPets = this.auth.hasPermission(Permissions.PetsCreate);
 
-  ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.ownerService.getWithPets(id).subscribe({
-      next: (owner) => {
-        this.owner.set(owner);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
-    // The ledger is the owner's and admins' only (owners don't reach this page). Asking as a vet would get a
-    // 404 and an error toast, so don't.
-    if (this.auth.hasRole(RoleNames.Admin)) {
-      this.ownerService.getWalletTransactions(id).subscribe({
-        next: (page) => this.wallet.set(page.items),
-        error: () => this.wallet.set([]),
-      });
-    }
+  protected readonly owner = load(() => this.owners.getById(this.id));
+
+  protected readonly pets = load(() => this.petService.getByOwner(this.id));
+
+  protected readonly visits = load(() =>
+    forkJoin([
+      this.appointments.getVetAppointmentsByOwner(this.id),
+      this.appointments.getLabAppointmentsByOwner(this.id),
+    ]).pipe(
+      map((kinds) =>
+        kinds
+          .flat()
+          .map(appointmentItem)
+          .sort((a, b) => b.at.localeCompare(a.at)),
+      ),
+    ),
+  );
+  protected readonly coming = computed(() =>
+    this.visits
+      .value()
+      ?.filter((visit) => this.isComing(visit))
+      .reverse(),
+  );
+  private readonly over = computed(
+    () => this.visits.value()?.filter((visit) => !this.isComing(visit)) ?? [],
+  );
+  protected readonly showAll = signal(false);
+  protected readonly past = computed(() =>
+    this.showAll() ? this.over() : this.over().slice(0, LATEST),
+  );
+  protected readonly hidden = computed(() => this.over().length - this.past().length);
+
+  protected readonly page = signal(1);
+  /** For the owner and admins only: a vet isn't told that there is a wallet at all. */
+  protected readonly movements = this.auth.hasRole(RoleNames.Admin)
+    ? load(
+        () => this.page(),
+        (page) => this.owners.getWalletTransactions(this.id, page, 10),
+      )
+    : undefined;
+
+  constructor() {
+    pageTitle(() => this.owner.value()?.ownerName);
+  }
+
+  protected toppedUp(): void {
+    this.page.set(1);
+    this.movements?.reload();
+  }
+
+  private isComing(visit: AppointmentItem): boolean {
+    return isOpen(visit) && !isOver(visit, this.now());
   }
 }

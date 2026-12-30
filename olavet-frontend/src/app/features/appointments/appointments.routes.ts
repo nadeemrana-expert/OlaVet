@@ -1,10 +1,12 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/auth.guard';
 import { Permissions } from '../../core/constants/permissions';
+import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 
 export const appointmentsRoutes: Routes = [
   {
     path: '',
+    title: 'Visits',
     loadComponent: () =>
       import('./appointment-list/appointment-list.component').then(
         (m) => m.AppointmentListComponent,
@@ -12,6 +14,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: 'new',
+    title: 'Book a visit',
     canActivate: [permissionGuard(Permissions.AppointmentsCreate)],
     loadComponent: () =>
       import('./appointment-form/appointment-form.component').then(
@@ -20,7 +23,8 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: 'lab/:id',
-    data: { kind: 'lab' },
+    title: 'Visit',
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
         (m) => m.AppointmentDetailComponent,
@@ -28,7 +32,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: ':id',
-    data: { kind: 'vet' },
+    title: 'Visit',
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
         (m) => m.AppointmentDetailComponent,

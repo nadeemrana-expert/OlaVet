@@ -1,0 +1,77 @@
+<div class="page-header">
+  <h1>{{ title }}</h1>
+  @if (canAdd) {
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add an owner</a>
+  }
+</div>
+<div class="toolbar">
+  <app-search-box
+    #box
+    placeholder="Name or email"
+    [value]="filters.value().search"
+    (searchChange)="filters.set({ search: $event.trim() })"
+  />
+</div>
+
+@if (list.value(); as found) {
+  @if (found.items.length) {
+    <div class="table linked stack" [class.stale]="list.loading()">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <!-- Vets aren't told what is in a wallet. -->
+            @if (isAdmin) {
+              <th class="since">Since</th>
+              <th class="num">Wallet</th>
+            }
+            <th><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (owner of found.items; track owner.petOwnerId) {
+            <tr>
+              <td class="row-title">
+                <a [routerLink]="[owner.petOwnerId]">{{ owner.ownerName }}</a>
+              </td>
+              <td class="contact phone">{{ owner.contactNumber }}</td>
+              <td class="contact">{{ owner.email }}</td>
+              @if (isAdmin) {
+                <td class="since">{{ owner.createdDate | when: 'date' }}</td>
+                <td class="num">{{ owner.wallet | money }}</td>
+              }
+              <td><app-icon class="go" name="right" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (found.page; as page) {
+      <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+    } @else if (found.items.length === searchLimit) {
+      <p class="empty-line">These are the first {{ searchLimit }}. Type more of the name.</p>
+    }
+  } @else if (filters.value().search; as search) {
+    <app-empty-state
+      icon="search"
+      title="Nobody found"
+      [message]="'No name or email has “' + search + '” in it.'"
+    >
+      <button type="button" class="btn btn-outline" (click)="box.clear()">Clear the search</button>
+    </app-empty-state>
+  } @else {
+    <app-empty-state
+      icon="users"
+      [title]="isAdmin ? 'No pet owners yet' : 'No clients yet'"
+      [message]="
+        isAdmin
+          ? 'They appear here once they register, or when you add one.'
+          : 'Owners appear here once they have booked a visit with you.'
+      "
+    />
+  }
+} @else {
+  <app-load-state [of]="list" [what]="title" />
+}

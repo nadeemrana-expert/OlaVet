@@ -32,15 +32,14 @@ public class AppointmentsController(
     // =============================================
 
     /// <summary>
-    /// Your appointments (pet owner or vet) or all of them (admin), newest first. <c>vetId</c> narrows to one vet;
-    /// <c>upcoming</c> to pending and confirmed ones from now on, soonest first.
+    /// Your appointments (pet owner or vet) or all of them (admin). <c>when</c> picks the upcoming ones or an agenda
+    /// from today on, soonest first, or the history, newest first; the other filters narrow the list further.
     /// </summary>
     [HttpGet("vet")]
     [HasPermission(Permissions.AppointmentsRead)]
     [ProducesResponseType<PagedResult<VetAppointmentDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetVetAppointments([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] int? vetId = null, [FromQuery] bool upcoming = false, CancellationToken ct = default) =>
-        this.ToActionResult(await vetAppointments.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), vetId, upcoming, ct));
+    public async Task<IActionResult> GetVetAppointments([FromQuery] VetAppointmentListQuery query, CancellationToken ct) =>
+        this.ToActionResult(await vetAppointments.GetPagedAsync(query, ct));
 
     [HttpGet("vet/{id:int}")]
     [HasPermission(Permissions.AppointmentsRead)]
@@ -136,12 +135,15 @@ public class AppointmentsController(
     // LAB APPOINTMENTS
     // =============================================
 
-    /// <summary>Your appointments (pet owner), your lab's (lab technician), your patients' (vet) or all (admin), newest first.</summary>
+    /// <summary>
+    /// Your appointments (pet owner), your lab's (lab technician), your patients' (vet) or all (admin), with the
+    /// same filters as vet appointments.
+    /// </summary>
     [HttpGet("lab")]
     [HasPermission(Permissions.AppointmentsRead)]
     [ProducesResponseType<PagedResult<LabAppointmentSummaryDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetLabAppointments([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default) =>
-        this.ToActionResult(await labAppointments.GetPagedAsync(page, Math.Clamp(pageSize, 1, 100), ct));
+    public async Task<IActionResult> GetLabAppointments([FromQuery] AppointmentListQuery query, CancellationToken ct) =>
+        this.ToActionResult(await labAppointments.GetPagedAsync(query, ct));
 
     [HttpGet("lab/{id:int}")]
     [HasPermission(Permissions.AppointmentsRead)]

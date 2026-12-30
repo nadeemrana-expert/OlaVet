@@ -37,9 +37,13 @@ export class NotificationService {
     this.state.update((toasts) => toasts.filter((t) => t.id !== id));
   }
 
+  /** Saying the same thing again replaces it: a page that loads five things offline says "No connection" once. */
   private show(toast: Omit<ToastMessage, 'id'>): void {
     const id = ++this.counter;
-    this.state.update((toasts) => [...toasts, { ...toast, id }]);
+    const others = this.state().filter(
+      (t) => t.title !== toast.title || t.message !== toast.message,
+    );
+    this.state.set([...others, { ...toast, id }]);
     setTimeout(() => this.dismiss(id), toast.duration ?? 5000);
   }
 }

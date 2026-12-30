@@ -11,9 +11,7 @@ namespace OlaVet.Application.Services.Interfaces;
 /// </summary>
 public interface IVetAppointmentService
 {
-    /// <summary>Newest first.</summary>
-    Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(int page, int pageSize, int? vetId = null, bool upcoming = false,
-        CancellationToken ct = default);
+    Task<Result<PagedResult<VetAppointmentDto>>> GetPagedAsync(VetAppointmentListQuery query, CancellationToken ct = default);
     Task<Result<VetAppointmentDto>> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<VetAppointmentDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
 
@@ -49,8 +47,7 @@ public interface IVetAppointmentService
 /// </summary>
 public interface ILabAppointmentService
 {
-    /// <summary>Newest first.</summary>
-    Task<Result<PagedResult<LabAppointmentSummaryDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<Result<PagedResult<LabAppointmentSummaryDto>>> GetPagedAsync(AppointmentListQuery query, CancellationToken ct = default);
     Task<Result<LabAppointmentDto>> GetByIdAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<LabAppointmentSummaryDto>>> GetByOwnerAsync(int ownerId, CancellationToken ct = default);
 

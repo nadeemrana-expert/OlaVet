@@ -12,6 +12,10 @@ pay providers, and leave reviews.
 It is a learning project that aims to follow standard practice end to end: a layered
 architecture, tests, CI, configuration kept out of source control, and cloud deployment.
 
+| A pet owner's home | A pharmacy's home |
+|---|---|
+| ![The next visit, the pets, the medicine ordered and the wallet](docs/images/owner-home.png) | ![Open orders grouped by what to do next, and what runs low](docs/images/pharmacy-home.png) |
+
 The original requirements and ERDs are in [docs/design](docs/design/README.md).
 
 ## Tech stack
@@ -19,7 +23,7 @@ The original requirements and ERDs are in [docs/design](docs/design/README.md).
 | Layer | Technology |
 |---|---|
 | API | ASP.NET Core (.NET 10), EF Core, JWT auth with refresh tokens, FluentValidation, RFC 9457 problem details, built-in OpenAPI with Scalar |
-| Frontend | Angular 21 (standalone components), Chart.js, Vitest |
+| Frontend | Angular 21 (standalone components, signals, no zone.js), Vitest; its own design, see [docs/ui.md](docs/ui.md) |
 | Database | PostgreSQL ([Neon](https://neon.tech)), EF Core migrations, snake_case naming |
 | CI | GitHub Actions |
 | Hosting | Frontend on [Vercel](https://vercel.com), API as a Docker container on [Render](https://render.com), database on [Neon](https://neon.tech); see [docs/deployment.md](docs/deployment.md) |
@@ -36,6 +40,9 @@ OlaVet.DataSeeder/      Console tool: creates the first admin and optional demo 
 olavet-frontend/        Angular single-page app.
 docs/data-model.md      Schema overview and data-model decisions.
 docs/auth.md            How sign-in, tokens and sessions work, and why.
+docs/ui.md              How the interface is put together: colour, type, words, the shared pieces.
+docs/testing.md         What the tests cover, and how to run them.
+docs/deployment.md      Where it runs, and how a merge gets there.
 docs/design/            Original requirements, ER sketches and diagrams.
 ```
 
@@ -114,6 +121,10 @@ dotnet user-secrets set "Seed:DemoUserPassword" "<password for all demo accounts
 dotnet run --project OlaVet.DataSeeder -- all     # or: admin | demo
 ```
 
+The demo data is a small clinic network written by hand (`OlaVet.DataSeeder/DemoPeople.cs` and
+`DemoCare.cs`): people and their pets, what was wrong with them and what was done about it, with
+visits up to a month ahead and ten months back, counted from the day you run it.
+
 Demo accounts are `owner1@demo.olavet.local` … `owner40@`, `vet1@` … `vet12@`, `lab1@` … `lab4@`
 and `store1@` … `store4@`. All of them use `Seed:DemoUserPassword`. Both seeders are safe to
 re-run, because they skip work that has already been done.
@@ -158,7 +169,10 @@ start the API first. Same-origin calls are what let the refresh-token cookie be 
   generic 500 and never include exception details.
 - **Validation:** every request body that has a FluentValidation validator in
   `OlaVet.Application/Validators` is validated before the controller runs.
-- **Rate limits:** 100 requests a minute per client. Login and registration are limited to 10
+- **Lists** take `page` and `pageSize` (1 to 100) and answer with `items` and `totalCount`. A filter narrows
+  what the caller may see and never widens it. Every appointment is either `when=upcoming` or
+  `when=history`; `when=fromToday` is an agenda, which also keeps what is already done today.
+- **Rate limits:** 300 requests a minute per client. Login and registration are limited to 10
   every 5 minutes per IP address. When you exceed a limit you get a `429` with a `Retry-After` header.
 - **Enums** are sent and accepted as names, for example `"Pending"`. **Timestamps** are UTC
   ISO-8601 values ending in `Z`.
@@ -193,7 +207,7 @@ for a section separator:
 | JWT signing key (32 characters or more) | `JwtSettings__SecretKey` |
 | Access token lifetime, minutes (default 15) | `JwtSettings__AccessTokenExpiryMinutes` |
 | Refresh token lifetime, days (default 7) | `JwtSettings__RefreshTokenExpiryDays` |
-| Rate limits (defaults 100 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
+| Rate limits (defaults 300 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
 | Clinic time zone: an IANA id, used for opening hours and vet availability (default `Asia/Karachi`) | `Clinic__TimeZone` |
 | Seeder: admin account | `Seed__AdminEmail`, `Seed__AdminPassword` |
 | Seeder: demo account password | `Seed__DemoUserPassword` |
@@ -229,3 +243,4 @@ run `dotnet restore` and commit the updated lock files. Otherwise CI fails.
 | 5 | Frontend: (a) foundations: signals and OnPush for the zoneless app, typed forms, ESLint and Prettier, accessibility, tests; (b) the missing screens: booking with slot and test pickers, vet hours editor, orders | done |
 | 6 | (a) PostgreSQL integration tests and the API's Docker image; (b) deployment to Vercel, Render and Neon, continuous deployment | done |
 | 7 | Roles: (a) each role sees only the data connected to it; (b) menus, pages and dashboards per role; (c) stock and prices for pharmacies, tests and fees for labs, staff accounts and the medicine and lab test catalogue for admins | done |
+| 8 | Interface: a design of its own ([docs/ui.md](docs/ui.md)), a home for each role, and every page rebuilt around what someone opens it for; a demo clinic written by hand | done |

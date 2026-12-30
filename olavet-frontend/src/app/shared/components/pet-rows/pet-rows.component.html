@@ -1,0 +1,33 @@
+<ul class="rows linked pets" [class.patients]="!ofOne()">
+  @for (pet of pets(); track pet.petId) {
+    <li>
+      <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
+      <p class="row-title">
+        <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
+      </p>
+      <p class="row-meta about">{{ facts(pet) }}</p>
+      @if (!ofOne()) {
+        <p class="row-meta owner">{{ pet.ownerName }}</p>
+      }
+      <dl>
+        @for (visit of visits(pet); track visit.label) {
+          <div>
+            <dt>{{ visit.label }}</dt>
+            <dd [class.none]="!visit.at" [class.due]="visit.due">
+              {{ visit.at ? (visit.at | when: 'day') : visit.none }}
+            </dd>
+          </div>
+        }
+      </dl>
+      @if (canBook && ofOne() && !pet.nextVisitAt) {
+        <a routerLink="/appointments/new" [queryParams]="{ petId: pet.petId }" class="btn-sm"
+          >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
+        >
+      }
+      <app-icon class="go" name="right" />
+      @if (note(); as note) {
+        <ng-container [ngTemplateOutlet]="note" [ngTemplateOutletContext]="{ $implicit: pet }" />
+      }
+    </li>
+  }
+</ul>

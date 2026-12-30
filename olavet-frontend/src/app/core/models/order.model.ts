@@ -56,7 +56,18 @@ export interface MedicineOption {
   requiresPrescription: boolean;
 }
 
-/** An order as listed (no lines). */
+/** GET /orders: which ones to list. */
+export interface OrderQuery {
+  page?: number;
+  pageSize?: number;
+  /** True: still to be delivered, the longest waiting first. False: delivered or cancelled, newest first. */
+  open?: boolean;
+  status?: OrderStatus;
+  /** An order number ("#12"), or part of the owner's, pharmacy's or a medicine's name. */
+  search?: string;
+}
+
+/** An order as listed. */
 export interface MedicineOrderSummary {
   medicineOrderId: number;
   orderDateTime: string;
@@ -66,11 +77,11 @@ export interface MedicineOrderSummary {
   deliveredDate?: string;
   store?: { storeId: number; storeName: string };
   owner?: { petOwnerId: number; ownerName: string };
+  items: OrderItem[];
 }
 
-/** An order with its lines. */
+/** An order with what was paid and the owner's review. */
 export interface MedicineOrder extends MedicineOrderSummary {
-  items: OrderItem[];
   /** Paid from the wallet when ordered; absent for orders from before payments existed. */
   payment?: PaymentInfo | null;
   /** The owner's review, once delivered and reviewed. */
@@ -89,6 +100,7 @@ export interface OrderItem {
   orderDetailId: number;
   medicineId: number;
   medicineName: string;
+  mg?: number | null;
   quantity: number;
   /** The price when the order was placed. */
   unitPrice: number;

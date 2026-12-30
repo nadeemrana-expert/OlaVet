@@ -11,8 +11,8 @@ export class PetService {
   private readonly apiUrl = `${environment.apiUrl}/pets`;
 
   /**
-   * The pets the user is connected to, by name. `search` matches part of the name or breed; both filters
-   * cover every page, not just the one returned.
+   * The pets the user is connected to, by name. `search` matches part of the name or breed and, for staff, of the
+   * owner's name; both filters cover every page, not just the one returned.
    */
   getAll(
     page = 1,
@@ -35,11 +35,6 @@ export class PetService {
 
   getByOwner(ownerId: number): Observable<Pet[]> {
     return this.http.get<Pet[]>(`${this.apiUrl}/owner/${ownerId}`);
-  }
-
-  getDueForCheckup(daysThreshold = 180): Observable<Pet[]> {
-    const params = new HttpParams().set('daysThreshold', daysThreshold);
-    return this.http.get<Pet[]>(`${this.apiUrl}/due-for-checkup`, { params });
   }
 
   create(pet: CreatePetRequest): Observable<Pet> {

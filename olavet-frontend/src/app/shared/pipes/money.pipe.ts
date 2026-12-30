@@ -1,6 +1,6 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-/** Amounts are Pakistani rupees: "PKR 2,500", with decimals only when there are any ("PKR 1,234.50"). */
+/** Amounts are Pakistani rupees, as price tags write them: "Rs 2,500", and "Rs 1,234.50" only when there are paisa. */
 export function formatMoney(amount: number): string {
   const digits = Number.isInteger(amount) ? 0 : 2;
   const text = Math.abs(amount).toLocaleString('en', {
@@ -8,7 +8,7 @@ export function formatMoney(amount: number): string {
     maximumFractionDigits: digits,
   });
   // Non-breaking space, so an amount never splits over two lines.
-  return `${amount < 0 ? '−' : ''}PKR\u00a0${text}`;
+  return `${amount < 0 ? '−' : ''}Rs\u00a0${text}`;
 }
 
 /** The one way the app shows money. Empty for null, e.g. a balance the API withholds. */

@@ -1,13 +1,8 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
 import { OrderDetailComponent } from './order-detail.component';
 import { AuthResponse, MedicineOrder, OrderStatus } from '../../../core/models';
-import { AuthService } from '../../../core/services/auth.service';
+import { TestPage } from '../../../../testing';
 
-const order = (status: OrderStatus): MedicineOrder => ({
+const order = (status: OrderStatus, more: Partial<MedicineOrder> = {}): MedicineOrder => ({
   medicineOrderId: 5,
   orderDateTime: '2026-12-20T10:00:00Z',
   totalAmount: 1200,
@@ -20,95 +15,99 @@ const order = (status: OrderStatus): MedicineOrder => ({
       orderDetailId: 1,
       medicineId: 4,
       medicineName: 'Amoxicillin',
+      mg: 250,
       quantity: 2,
       unitPrice: 600,
       subtotal: 1200,
     },
   ],
   payment: { amount: 1200, paidAt: '2026-12-20T10:00:00Z', paymentMethod: 'Wallet' },
+  ...more,
 });
 
-describe('OrderDetailComponent', () => {
-  let http: HttpTestingController;
+const manager = { storeId: 3 };
+const owner = { petOwnerId: 8 };
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([{ path: 'orders/:id', component: OrderDetailComponent }]),
-      ],
-    });
-    http = TestBed.inject(HttpTestingController);
+async function open(role: string, session: Partial<AuthResponse>, shown: MedicineOrder) {
+  const page = await TestPage.open(OrderDetailComponent, {
+    role,
+    session,
+    at: '/orders/5',
+    path: 'orders/:id',
+  });
+  await page.answer('/orders/5', shown);
+  if (role === 'PetOwner') {
+    await page.answer('/stores/3', { storeId: 3, contactNumber: '+92 42 111' });
+  }
+  return page;
+}
+const buttons = (page: TestPage) => page.all('.actions button');
+
+describe('OrderDetailComponent', () => {
+  it('shows what was ordered, what it cost and how far it is', async () => {
+    const page = await open('PetOwner', owner, order('Dispatched'));
+    expect(page.all('h1')).toEqual(['Order #5']);
+    expect(page.all('tbody tr')).toEqual(['Amoxicillin 250 mg 2 Rs 600 Rs 1,200']);
+    expect(page.all('[aria-current=step]')[0]).toContain('On its way');
+    for (const text of ['Care Pharmacy', '+92 42 111', '12 Mall Road']) {
+      expect(page.text).toContain(text);
+    }
   });
 
-  afterEach(() => http.verify());
-
-  const signIn = (session: Partial<AuthResponse>) => {
-    TestBed.inject(AuthService).login({ email: 'a@b.test', password: 'x' }).subscribe();
-    http.expectOne('/api/auth/login').flush({ accessToken: 't', permissions: [], ...session });
-  };
-
-  const open = async (status: OrderStatus) => {
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/orders/5', OrderDetailComponent);
-    http.expectOne('/api/orders/5').flush(order(status));
-    await harness.fixture.whenStable();
-    const el = harness.routeNativeElement as HTMLElement;
-    const buttons = () =>
-      [...el.querySelectorAll<HTMLButtonElement>('.actions button')].map((b) =>
-        b.textContent?.trim(),
-      );
-    return { harness, el, buttons };
-  };
-
   it("lets the store's manager confirm a pending order", async () => {
-    signIn({ roles: ['StoreManager'], storeId: 3 });
-    const { harness, el, buttons } = await open('Pending');
+    const page = await open('StoreManager', manager, order('Pending'));
+    expect(buttons(page)).toEqual(['Cancel the order', 'Confirm']);
+    await page.press('Confirm');
 
-    expect(buttons()).toEqual(['Confirm order', 'Cancel order']);
-    el.querySelector<HTMLButtonElement>('.actions .btn-primary')!.click();
-
-    const patch = http.expectOne('/api/orders/5/status');
+    const patch = page.request('/orders/5/status');
     expect(patch.request.method).toBe('PATCH');
     expect(patch.request.body).toEqual({ status: 'Confirmed' });
     patch.flush(order('Confirmed'));
-    await harness.fixture.whenStable();
-    expect(buttons()).toEqual(['Mark dispatched', 'Cancel order']);
+    await page.settle();
+    expect(buttons(page)).toEqual(['Cancel the order', 'Dispatch']);
+  });
+
+  it('can no longer be cancelled once it is on its way', async () => {
+    const page = await open('Admin', {}, order('Dispatched'));
+    expect(buttons(page)).toEqual(['Mark delivered']);
   });
 
   it("offers nothing to another store's manager", async () => {
-    signIn({ roles: ['StoreManager'], storeId: 99 });
-    const { buttons } = await open('Pending');
-    expect(buttons()).toEqual([]);
+    const page = await open('StoreManager', { storeId: 99 }, order('Pending'));
+    expect(buttons(page)).toEqual([]);
   });
 
   it('lets the owner cancel a pending order, after confirming', async () => {
-    signIn({ roles: ['PetOwner'], petOwnerId: 8 });
-    const { harness, el, buttons } = await open('Pending');
-    expect(buttons()).toEqual(['Cancel order']);
+    const page = await open('PetOwner', owner, order('Pending'));
+    expect(buttons(page)).toEqual(['Cancel the order']);
+    await page.press('Cancel the order');
+    const dialog = page.screen.querySelector('[role=alertdialog]')!;
+    expect(dialog.textContent).toContain('goes back to your wallet');
+    await page.press('Cancel the order', dialog);
 
-    el.querySelector<HTMLButtonElement>('.actions .btn-danger')!.click();
-    await harness.fixture.whenStable();
-    expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
-      'goes back to the wallet',
-    );
-    el.querySelector<HTMLButtonElement>('.btn-confirm')!.click();
-
-    const patch = http.expectOne('/api/orders/5/status');
+    const patch = page.request('/orders/5/status');
     expect(patch.request.body).toEqual({ status: 'Cancelled' });
-    patch.flush(order('Cancelled'));
+    const payment = { ...order('Pending').payment!, refundedAt: '2026-12-21T10:00:00Z' };
+    patch.flush(order('Cancelled', { payment }));
+    await page.settle();
+    expect(page.text).toContain(
+      'This order was cancelled, and the money went back to your wallet.',
+    );
+    expect(page.all('app-order-progress')).toEqual([]);
   });
 
   it('offers the owner nothing once the store has confirmed the order', async () => {
-    signIn({ roles: ['PetOwner'], petOwnerId: 8 });
-    const { buttons } = await open('Confirmed');
-    expect(buttons()).toEqual([]);
+    const page = await open('PetOwner', owner, order('Confirmed'));
+    expect(buttons(page)).toEqual([]);
   });
 
-  it('offers nothing to an owner looking at someone else’s order', async () => {
-    signIn({ roles: ['PetOwner'], petOwnerId: 9 });
-    const { buttons } = await open('Pending');
-    expect(buttons()).toEqual([]);
+  it("offers nothing to an owner looking at someone else's order", async () => {
+    const page = await open('PetOwner', { petOwnerId: 9 }, order('Pending'));
+    expect(buttons(page)).toEqual([]);
+  });
+
+  it('asks the owner how it was, once it has arrived', async () => {
+    const page = await open('PetOwner', owner, order('Delivered'));
+    expect(page.text).toContain('How was it?');
   });
 });

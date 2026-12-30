@@ -22,10 +22,15 @@ public record VetAppointmentDto
 
     public int PetId { get; init; }
     public string PetName { get; init; } = string.Empty;
+    public string PetSpecies { get; init; } = string.Empty;
+    public string? PetColor { get; init; }
     public int PetOwnerId { get; init; }
     public string OwnerName { get; init; } = string.Empty;
     public int VetId { get; init; }
     public string VetName { get; init; } = string.Empty;
+
+    /// <summary>Where it takes place: the clinic's address.</summary>
+    public string? Location { get; init; }
 
     /// <summary>The vet's consultation fee.</summary>
     public decimal Fee { get; init; }
@@ -40,7 +45,7 @@ public record VetAppointmentDto
     public ReviewDto? Review { get; init; }
 }
 
-/// <summary>A lab appointment as listed (without its tests).</summary>
+/// <summary>A lab appointment as listed.</summary>
 public record LabAppointmentSummaryDto
 {
     public int LabAppointmentId { get; init; }
@@ -50,17 +55,23 @@ public record LabAppointmentSummaryDto
 
     public int PetId { get; init; }
     public string PetName { get; init; } = string.Empty;
+    public string PetSpecies { get; init; } = string.Empty;
+    public string? PetColor { get; init; }
     public int PetOwnerId { get; init; }
     public string OwnerName { get; init; } = string.Empty;
     public int LabId { get; init; }
     public string LabName { get; init; } = string.Empty;
-}
 
-/// <summary>A lab appointment with its tests.</summary>
-public record LabAppointmentDto : LabAppointmentSummaryDto
-{
+    /// <summary>Where it takes place: the lab's address.</summary>
+    public string? Location { get; init; }
+
     public IReadOnlyList<LabAppointmentTestDto> Tests { get; init; } = [];
     public decimal TotalFee { get; init; }
+}
+
+/// <summary>A lab appointment with what was paid and the owner's review.</summary>
+public record LabAppointmentDto : LabAppointmentSummaryDto
+{
     public DateTime CreatedDate { get; init; }
     public DateTime? CompletedDate { get; init; }
 

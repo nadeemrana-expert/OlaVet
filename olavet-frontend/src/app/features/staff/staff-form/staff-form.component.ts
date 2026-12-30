@@ -1,113 +1,160 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
-  FormControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, map } from 'rxjs';
+import { StaffRole, Vet } from '../../../core/models';
 import { LabService } from '../../../core/services/lab.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { StaffService } from '../../../core/services/staff.service';
 import { StoreService } from '../../../core/services/store.service';
 import { VetService } from '../../../core/services/vet.service';
-import { StaffRole } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { PASSWORD_HINT, passwordRules } from '../../../shared/password-rules';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { load } from '../../../shared/load';
+import { PASSWORD_PARTS, passwordRules } from '../../../shared/password-rules';
+import { STAFF_ROLES, staffName } from '../staff-roles';
 
-interface Workplace {
+/** The vet, lab or pharmacy an account is for. */
+interface Place {
   id: number;
   name: string;
+  /** Who already has an account there. */
+  people?: string;
+  vet?: Vet;
 }
 
-const ROLES: { value: StaffRole; label: string; workplace: string }[] = [
-  { value: 'Vet', label: 'Veterinarian', workplace: 'Vet profile' },
-  { value: 'LabTechnician', label: 'Lab technician', workplace: 'Lab' },
-  { value: 'StoreManager', label: 'Pharmacy manager', workplace: 'Pharmacy' },
+const NAME = [
+  Validators.required,
+  Validators.maxLength(100),
+  Validators.pattern(/^[\p{L}\p{M}\s'.-]+$/u),
 ];
 
-/** Creates an account for an existing vet, lab or pharmacy (admins only). */
+/** Makes an account for a vet, a lab or a pharmacy that OlaVet knows already (admins only). */
 @Component({
   selector: 'app-staff-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, LoadingSpinnerComponent],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, LoadStateComponent],
   templateUrl: './staff-form.component.html',
   styleUrl: './staff-form.component.scss',
 })
 export class StaffFormComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
   private readonly staff = inject(StaffService);
+  private readonly vets = inject(VetService);
+  private readonly labs = inject(LabService);
+  private readonly stores = inject(StoreService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
 
-  protected readonly roles = ROLES;
-  protected readonly passwordHint = PASSWORD_HINT;
-  protected readonly loading = signal(true);
+  protected readonly roles = STAFF_ROLES;
   protected readonly saving = signal(false);
-  private readonly workplaces = signal<Record<StaffRole, Workplace[]>>({
-    Vet: [],
-    LabTechnician: [],
-    StoreManager: [],
-  });
-
-  protected readonly form = this.fb.group({
-    role: this.fb.control<StaffRole>('Vet'),
-    entityId: new FormControl<number | null>(null, Validators.required),
-    firstName: ['', [Validators.required, Validators.minLength(2)]],
-    lastName: ['', [Validators.required, Validators.minLength(2)]],
-    email: ['', [Validators.required, Validators.email]],
-    phoneNumber: [''],
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    role: ['' as StaffRole | '', Validators.required],
+    entityId: [null as number | null, Validators.required],
+    firstName: ['', NAME],
+    lastName: ['', NAME],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
+    phoneNumber: ['', Validators.pattern(/^\+?[\d\s()-]{7,20}$/)],
     password: ['', passwordRules],
   });
   protected readonly f = this.form.controls;
-  private readonly role = toSignal(this.f.role.valueChanges, { initialValue: this.f.role.value });
-  protected readonly workplaceLabel = computed(
-    () => ROLES.find((r) => r.value === this.role())?.workplace ?? '',
-  );
-  protected readonly choices = computed(() => this.workplaces()[this.role()]);
 
-  constructor() {
+  protected readonly places = load(() =>
     forkJoin({
       staff: this.staff.getAll(),
-      vets: inject(VetService).getAll(1, 100),
-      labs: inject(LabService).getAll(1, 100),
-      stores: inject(StoreService).getAll(1, 100),
-    })
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: ({ staff, vets, labs, stores }) => {
-          // A vet profile has one account at most (active or not); labs and pharmacies can have several.
-          const taken = new Set(staff.filter((a) => a.role === 'Vet').map((a) => a.entityId));
-          this.workplaces.set({
-            Vet: vets.items
-              .filter((v) => !taken.has(v.vetId))
-              .map((v) => ({ id: v.vetId, name: v.vetName })),
-            LabTechnician: labs.items.map((l) => ({ id: l.labId, name: l.labName })),
-            StoreManager: stores.items.map((s) => ({ id: s.storeId, name: s.storeName })),
-          });
-          this.loading.set(false);
-        },
-        error: () => this.loading.set(false),
-      });
+      vets: this.vets.getAll({ pageSize: 100 }),
+      labs: this.labs.getAll(1, 100),
+      stores: this.stores.getAll(1, 100),
+    }).pipe(
+      map(({ staff, vets, labs, stores }): Record<StaffRole, Place[]> => {
+        const people = (role: StaffRole, id: number) =>
+          staff
+            .filter((account) => account.role === role && account.entityId === id)
+            .map(staffName)
+            .join(', ');
+        return {
+          // A vet has one account, open or closed. At a lab or a pharmacy each person can have their own.
+          Vet: vets.items
+            .filter((vet) => !people('Vet', vet.vetId))
+            .map((vet) => ({ id: vet.vetId, name: vet.vetName, vet })),
+          LabTechnician: labs.items.map((lab) => ({
+            id: lab.labId,
+            name: lab.labName,
+            people: people('LabTechnician', lab.labId),
+          })),
+          StoreManager: stores.items.map((store) => ({
+            id: store.storeId,
+            name: store.storeName,
+            people: people('StoreManager', store.storeId),
+          })),
+        };
+      }),
+    ),
+  );
+  private readonly role = toSignal(this.f.role.valueChanges, { initialValue: '' });
+  protected readonly which = computed(
+    () => this.roles.find((role) => role.value === this.role())?.which,
+  );
+  protected readonly choices = computed(() => {
+    const role = this.role();
+    return role ? (this.places.value()?.[role] ?? []) : [];
+  });
 
-    // The old choice belongs to another role's list.
-    this.f.role.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.f.entityId.reset());
+  private readonly password = toSignal(this.f.password.valueChanges, { initialValue: '' });
+  protected readonly passwordParts = computed(() =>
+    PASSWORD_PARTS.map(({ text, isIn }) => ({ text, met: isIn(this.password()) })),
+  );
+
+  /** The vet an admin has just added, from the address. */
+  private readonly vetId = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('vetId'));
+
+  constructor() {
+    const { role, entityId, firstName, lastName, email } = this.f;
+    // What was answered for another role doesn't fit this one.
+    role.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      for (const control of [entityId, firstName, lastName, email]) control.reset();
+      const choices = this.choices();
+      if (choices.length === 1) entityId.setValue(choices[0].id);
+    });
+    // Of a vet we know the rest: "Dr. Ayesha Khan".
+    entityId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      const vet = this.choices().find((place) => place.id === id)?.vet;
+      if (!vet) return;
+      const [first, ...rest] = vet.vetName.replace(/^Dr\.?\s+/i, '').split(' ');
+      firstName.setValue(first);
+      lastName.setValue(rest.join(' '));
+      email.setValue(vet.email ?? '');
+    });
+    effect(() => {
+      if (!this.places.value()?.Vet.some((vet) => vet.id === this.vetId)) return;
+      untracked(() => {
+        role.setValue('Vet');
+        entityId.setValue(this.vetId);
+      });
+    });
   }
 
-  protected submit(): void {
-    const v = this.form.getRawValue();
-    if (this.form.invalid || v.entityId === null || this.saving()) {
+  protected add(): void {
+    const { role, entityId, ...v } = this.form.getRawValue();
+    if (this.form.invalid || !role || entityId === null || this.saving()) {
       this.form.markAllAsTouched();
       return;
     }
+    const firstName = v.firstName.trim();
     this.saving.set(true);
     this.staff
       .create({
-        role: v.role,
-        entityId: v.entityId,
-        firstName: v.firstName.trim(),
+        role,
+        entityId,
+        firstName,
         lastName: v.lastName.trim(),
         email: v.email.trim(),
         phoneNumber: v.phoneNumber.trim() || undefined,
@@ -116,12 +163,12 @@ export class StaffFormComponent {
       .subscribe({
         next: () => {
           this.notify.success(
-            'Account created',
-            'Give them the email and password; they can change it after signing in.',
+            'Account added',
+            `Give ${firstName} the email and the password. They can change it once signed in.`,
           );
-          this.router.navigate(['/staff']);
+          void this.router.navigate(['/staff']);
         },
-        error: () => this.saving.set(false),
+        error: () => this.saving.set(false), // the error interceptor has said why
       });
   }
 }

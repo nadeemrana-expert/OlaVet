@@ -14,19 +14,29 @@ describe('navItemsFor', () => {
   });
 
   it('leaves out the own page of an account that is not linked to one', () => {
-    expect(labels(['Vet'], { vetId: null })).not.toContain('My Profile & Hours');
+    expect(labels(['Vet'], { vetId: null })).not.toContain('Profile and hours');
   });
 
   it('keeps the shopping and wallet pages to pet owners', () => {
     expect(labels(['PetOwner'])).toEqual(
-      expect.arrayContaining(['Find a Vet', 'Pharmacies', 'My Wallet']),
+      expect.arrayContaining(['Find a vet', 'Pharmacies', 'Wallet']),
     );
     for (const role of ['Vet', 'LabTechnician', 'StoreManager', 'Admin']) {
-      expect(labels([role])).not.toContain('My Wallet');
+      expect(labels([role])).not.toContain('Wallet');
     }
   });
 
-  it('shows only the dashboard when signed out', () => {
+  it("fits a phone's tab bar: four short names at most, the home page first", () => {
+    const ids = { vetId: 4, labId: 2, storeId: 3 };
+    for (const role of ['Admin', 'Vet', 'LabTechnician', 'StoreManager', 'PetOwner']) {
+      const tabs = navItemsFor({ roles: [role], ...ids }).filter((i) => i.tab);
+      expect(tabs.length).toBeGreaterThan(2);
+      expect(tabs.length).toBeLessThanOrEqual(4);
+      expect(tabs[0].route).toBe('/dashboard');
+    }
+  });
+
+  it('shows only the home page when signed out', () => {
     expect(navItemsFor(null).map((i) => i.route)).toEqual(['/dashboard']);
   });
 });

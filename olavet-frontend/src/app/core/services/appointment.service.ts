@@ -1,9 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { Observable, forkJoin, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { HANDLED_ERRORS } from '../interceptors/error.interceptor';
 import { fileForm, saveDownload } from './file-download';
+import { queryParams } from './query-params';
 import {
+  AppointmentQuery,
   VetAppointment,
   LabAppointment,
   LabAppointmentSummary,
@@ -25,16 +28,10 @@ export class AppointmentService {
 
   // ── Vet Appointments ─────────────────────────
 
-  /** `upcoming`: only pending and confirmed visits from now on, soonest first. */
-  getVetAppointments(
-    page = 1,
-    pageSize = 10,
-    filter: { vetId?: number; upcoming?: boolean } = {},
-  ): Observable<PagedResult<VetAppointment>> {
-    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    if (filter.vetId) params = params.set('vetId', filter.vetId);
-    if (filter.upcoming) params = params.set('upcoming', true);
-    return this.http.get<PagedResult<VetAppointment>>(`${this.apiUrl}/vet`, { params });
+  getVetAppointments(query: AppointmentQuery = {}): Observable<PagedResult<VetAppointment>> {
+    return this.http.get<PagedResult<VetAppointment>>(`${this.apiUrl}/vet`, {
+      params: queryParams(query),
+    });
   }
 
   getVetAppointment(id: number): Observable<VetAppointment> {
@@ -45,19 +42,22 @@ export class AppointmentService {
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/owner/${ownerId}`);
   }
 
+  /** An owner's visits still to come, to a vet and to a lab alike, the soonest first. */
+  getOwnUpcoming(): Observable<(VetAppointment | LabAppointmentSummary)[]> {
+    const query: AppointmentQuery = { when: 'upcoming', pageSize: 100 };
+    return forkJoin([this.getVetAppointments(query), this.getLabAppointments(query)]).pipe(
+      map(([vet, lab]) =>
+        [...vet.items, ...lab.items].sort((a, b) =>
+          a.appointmentDateTime.localeCompare(b.appointmentDateTime),
+        ),
+      ),
+    );
+  }
+
   /** @param date the clinic's local date, yyyy-MM-dd */
   getVetSchedule(vetId: number, date: string): Observable<VetAppointment[]> {
     const params = new HttpParams().set('vetId', vetId).set('date', date);
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/schedule`, { params });
-  }
-
-  getUpcomingVetAppointments(days = 7): Observable<VetAppointment[]> {
-    const params = new HttpParams().set('days', days);
-    return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/upcoming`, { params });
-  }
-
-  getPetHistory(petId: number): Observable<VetAppointment[]> {
-    return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/pet/${petId}/history`);
   }
 
   /** @param date the clinic's local date, yyyy-MM-dd */
@@ -66,8 +66,10 @@ export class AppointmentService {
     return this.http.get<TimeSlot[]>(`${this.apiUrl}/vet/available-slots`, { params });
   }
 
+  /** 409 when someone else has just taken the time: the booking page says so beside the times. */
   createVetAppointment(request: CreateVetAppointmentRequest): Observable<VetAppointment> {
-    return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request);
+    const context = new HttpContext().set(HANDLED_ERRORS, [409]);
+    return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request, { context });
   }
 
   changeVetAppointmentStatus(
@@ -79,9 +81,12 @@ export class AppointmentService {
 
   // ── Lab Appointments ─────────────────────────
 
-  getLabAppointments(page = 1, pageSize = 10): Observable<PagedResult<LabAppointmentSummary>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<LabAppointmentSummary>>(`${this.apiUrl}/lab`, { params });
+  getLabAppointments(
+    query: Omit<AppointmentQuery, 'vetId'> = {},
+  ): Observable<PagedResult<LabAppointmentSummary>> {
+    return this.http.get<PagedResult<LabAppointmentSummary>>(`${this.apiUrl}/lab`, {
+      params: queryParams(query),
+    });
   }
 
   getLabAppointment(id: number): Observable<LabAppointment> {
@@ -90,11 +95,6 @@ export class AppointmentService {
 
   getLabAppointmentsByOwner(ownerId: number): Observable<LabAppointmentSummary[]> {
     return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/owner/${ownerId}`);
-  }
-
-  getUpcomingLabAppointments(days = 7): Observable<LabAppointmentSummary[]> {
-    const params = new HttpParams().set('days', days);
-    return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/upcoming`, { params });
   }
 
   createLabAppointment(request: CreateLabAppointmentRequest): Observable<LabAppointment> {

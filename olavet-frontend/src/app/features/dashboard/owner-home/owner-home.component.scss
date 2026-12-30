@@ -1,0 +1,51 @@
+.later {
+  margin-top: 1.75rem;
+}
+/* The main column starts with a block of its own here, not with a heading: their tops stand level. */
+.with-side > .side {
+  margin-top: 0;
+}
+
+.none {
+  color: var(--ink-soft);
+}
+.results {
+  grid-column: 2 / -1;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+
+  /* On top of the row's own link. */
+  a {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.orders {
+  li + li {
+    margin-top: 0.9rem;
+  }
+  li:not(.none) > a {
+    display: block;
+    padding-block: 0.15rem;
+    font-weight: 600;
+  }
+  span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.9rem;
+  }
+}
+.balance {
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.panel small {
+  display: block;
+  margin: 0.1rem 0 0.5rem;
+}
+.orders small {
+  margin: 0;
+}

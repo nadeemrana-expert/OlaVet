@@ -24,7 +24,7 @@ public class CreateVetAppointmentValidator : AbstractValidator<CreateVetAppointm
             .GreaterThan(0).WithMessage("Vet is required");
 
         RuleFor(x => x.AppointmentDateTime)
-            .NotEqual(default(DateTimeOffset)).WithMessage("Appointment time is required");
+            .NotEqual(default(DateTimeOffset)).WithMessage("A time is required");
 
         RuleFor(x => x.AppointmentType)
             .IsInEnum().WithMessage("Appointment type must be Clinic or Video");
@@ -51,11 +51,11 @@ public class CreateLabAppointmentValidator : AbstractValidator<CreateLabAppointm
             .GreaterThan(0).WithMessage("Lab is required");
 
         RuleFor(x => x.AppointmentDateTime)
-            .NotEqual(default(DateTimeOffset)).WithMessage("Appointment time is required");
+            .NotEqual(default(DateTimeOffset)).WithMessage("A time is required");
 
         RuleFor(x => x.TestIds)
             .NotEmpty().WithMessage("At least one test is required")
-            .Must(ids => ids.Count <= 20).WithMessage("No more than 20 tests per appointment")
+            .Must(ids => ids.Count <= 20).WithMessage("No more than 20 tests at once")
             .Must(ids => ids.All(id => id > 0)).WithMessage("Invalid test ID")
             .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("A test is listed twice");
 

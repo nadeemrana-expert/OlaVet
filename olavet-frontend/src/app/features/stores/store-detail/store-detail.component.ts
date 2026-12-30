@@ -1,169 +1,111 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { StoreService } from '../../../core/services/store.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { Permissions, RoleNames } from '../../../core/constants/permissions';
+import { RoleNames } from '../../../core/constants/permissions';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { StoreWithInventory } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { AuthService } from '../../../core/services/auth.service';
+import { StoreService } from '../../../core/services/store.service';
+import { formatOpening } from '../../../shared/clinic-time';
+import { Clock } from '../../../shared/clock';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { load } from '../../../shared/load';
+import { ClockPipe } from '../../../shared/pipes/clock.pipe';
+import { address } from '../../../shared/text';
 import { StockEditorComponent } from '../stock-editor/stock-editor.component';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { ShopComponent } from './shop.component';
 
+/** A pharmacy: to owners a shop, to its manager (from the menu, "Stock and prices") and to admins its stock. */
 @Component({
   selector: 'app-store-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, StockEditorComponent],
+  imports: [
+    RouterLink,
+    IconComponent,
+    LoadStateComponent,
+    ShopComponent,
+    StarsComponent,
+    StockEditorComponent,
+    ClockPipe,
+  ],
   template: `
-    @if (loading()) {
-      <app-loading-spinner />
-    } @else if (store(); as store) {
-      @if (!isOwnStore()) {
-        <a routerLink="/stores" class="back-link">← Back</a>
-      }
-      <div class="store-header">
+    @if (!isManager) {
+      <a routerLink="/stores" class="back-link"><app-icon name="back" [size]="16" /> Pharmacies</a>
+    }
+    @if (pharmacy(); as pharmacy) {
+      <div class="page-header">
         <div>
-          <h1>{{ store.storeName }}</h1>
-          <p>📍 {{ store.storeAddress }} | 📞 {{ store.contactNumber }}</p>
+          <h1>{{ title() }}</h1>
+          <p class="meta">
+            @if (isManager) {
+              <span>{{ pharmacy.storeName }}</span>
+              @if (pharmacy.openingTime && pharmacy.closingTime) {
+                <span>
+                  {{ pharmacy.openingTime | clock }} to {{ pharmacy.closingTime | clock }}
+                </span>
+              }
+            } @else {
+              @if (pharmacy.storeAddress) {
+                <span>{{ address(pharmacy.storeAddress) }}</span>
+              }
+              @if (opening()) {
+                <span>{{ opening() }}</span>
+              }
+              <a [href]="'tel:' + pharmacy.contactNumber.replaceAll(' ', '')">{{
+                pharmacy.contactNumber
+              }}</a>
+              <app-stars [rating]="pharmacy.averageRating" [count]="pharmacy.reviewCount" />
+            }
+          </p>
         </div>
-        @if (canOrder() && store.inventory.length) {
-          <a [routerLink]="['/stores', store.storeId, 'order']" class="order-btn">
-            Order from this pharmacy
-          </a>
-        }
       </div>
-      <h2>{{ canManage() ? 'Stock and prices' : 'Medicines' }}</h2>
-      @if (canManage()) {
-        <app-stock-editor
-          [storeId]="store.storeId"
-          [inventory]="store.inventory"
-          (stale)="load(store.storeId)"
-        />
+      @if (isOwner) {
+        <app-shop [store]="pharmacy" [loading]="store.loading()" (stale)="store.reload()" />
       } @else {
-        <div class="inventory-grid">
-          @for (item of store.inventory; track item.inventoryId) {
-            <div class="med-card">
-              <h4>{{ item.medicineName }}</h4>
-              <p class="price">{{ item.price | money }}</p>
-              <span class="stock" [class.low]="item.quantity < 10">{{
-                item.quantity ? 'Stock: ' + item.quantity : 'Out of stock'
-              }}</span>
-            </div>
-          } @empty {
-            <p class="no-data">No medicines listed.</p>
-          }
-        </div>
+        <app-stock-editor
+          [storeId]="pharmacy.storeId"
+          [inventory]="pharmacy.inventory"
+          (stale)="store.reload()"
+        />
       }
+    } @else {
+      <h1 class="sr-only">Pharmacy</h1>
+      <app-load-state [of]="store" what="This pharmacy" />
     }
   `,
-  styles: [
-    `
-      .store-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.5rem 2rem;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        h1 {
-          margin: 0;
-        }
-        p {
-          color: #888;
-          margin: 0.25rem 0 0;
-        }
-      }
-      h2 {
-        font-size: 1.15rem;
-        margin: 0 0 1rem;
-      }
-      .order-btn {
-        padding: 0.55rem 1.25rem;
-        border-radius: 8px;
-        background: #667eea;
-        color: #fff;
-        font-weight: 600;
-        text-decoration: none;
-        white-space: nowrap;
-      }
-      .inventory-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 1rem;
-      }
-      .med-card {
-        background: #fff;
-        border-radius: 10px;
-        padding: 1.25rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-        h4 {
-          margin: 0 0 0.5rem;
-        }
-      }
-      .price {
-        color: #667eea;
-        font-weight: 700;
-        font-size: 1.1rem;
-        margin: 0 0 0.25rem;
-      }
-      .stock {
-        font-size: 0.8rem;
-        color: #48bb78;
-        &.low {
-          color: #e53e3e;
-        }
-      }
-      .no-data {
-        color: #aaa;
-        text-align: center;
-        padding: 2rem;
-      }
-    `,
-  ],
+  styles: `
+    .page-header {
+      margin-bottom: 2.25rem;
+    }
+  `,
 })
-export class StoreDetailComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly storeService = inject(StoreService);
+export class StoreDetailComponent {
   private readonly auth = inject(AuthService);
+  private readonly stores = inject(StoreService);
+  private readonly now = inject(Clock).now;
 
-  protected readonly store = signal<StoreWithInventory | null>(null);
-  protected readonly loading = signal(true);
-  /** Its manager, and admins; the API checks the same. */
-  protected readonly canManage = computed(
-    () =>
-      this.auth.hasPermission(Permissions.StoresUpdate) &&
-      (this.auth.hasRole(RoleNames.Admin) || this.isOwnStore()),
-  );
-  protected readonly canOrder = computed(
-    () =>
-      this.auth.hasRole(RoleNames.PetOwner) && this.auth.hasPermission(Permissions.OrdersCreate),
-  );
-  /** The manager's own pharmacy: their menu opens it directly, so there is no list to go back to. */
-  protected readonly isOwnStore = computed(() => {
-    const ownStoreId = this.auth.currentUser()?.storeId;
-    return ownStoreId != null && ownStoreId === this.store()?.storeId;
+  protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
+  /** Its own manager: the route lets no other in. */
+  protected readonly isManager = this.auth.hasRole(RoleNames.StoreManager);
+
+  private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+  protected readonly store = load(() => this.stores.getWithInventory(this.id));
+  /** The last good answer: an order or changes in the making outlive a failure to load the stock again. */
+  protected readonly pharmacy = linkedSignal<
+    StoreWithInventory | undefined,
+    StoreWithInventory | undefined
+  >({
+    source: this.store.value,
+    computation: (now, before) => now ?? before?.value,
   });
+  protected readonly title = computed(() =>
+    this.isManager ? 'Stock and prices' : this.pharmacy()?.storeName,
+  );
+  protected readonly opening = computed(() => formatOpening(this.pharmacy() ?? {}, this.now()));
+  protected readonly address = address;
 
-  ngOnInit(): void {
-    this.load(Number(this.route.snapshot.paramMap.get('id')));
-  }
-
-  protected load(id: number): void {
-    this.storeService.getWithInventory(id).subscribe({
-      next: (s) => {
-        this.store.set(s);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+  constructor() {
+    pageTitle(this.title);
   }
 }

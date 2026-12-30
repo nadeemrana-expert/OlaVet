@@ -18,6 +18,13 @@ every unit test and still fails on the real database. Two examples:
 
 The integration layer exists to catch problems like these.
 
+## The frontend tests
+
+They open a page as its reader has it, play the API, press what it says on the button, and read the screen.
+[`src/testing`](../olavet-frontend/src/testing/index.ts) has what most of them need: `TestPage.open`,
+`signIn`, `pageOf`, `textOf`. They don't look at signals, CSS classes or the component's own methods, so
+a page can be rebuilt without rewriting its tests.
+
 ## The integration tests
 
 - **Migrations:** builds a fresh database with the real migrations and compares the result with the

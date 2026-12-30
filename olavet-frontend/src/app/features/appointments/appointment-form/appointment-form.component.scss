@@ -1,173 +1,171 @@
-.form-page {
-  max-width: 640px;
-  margin: 0 auto;
-}
-h1 {
-  margin: 0 0 1.5rem;
-  font-size: 1.5rem;
-}
-.form-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 2rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-.form-group {
-  margin-bottom: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  label {
-    font-weight: 500;
-    margin-bottom: 0.35rem;
-    font-size: 0.9rem;
-    color: #333;
-  }
-  input[type='date'],
-  select,
-  textarea {
-    width: 100%;
-    min-width: 0;
-  }
-  input,
-  select,
-  textarea {
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    font-family: inherit;
-    resize: vertical;
-    &:focus {
-      outline: none;
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
+@media (min-width: 1101px) {
+  .page-header {
+    padding-right: 22rem; // the switch belongs to the questions, not to the bill
   }
 }
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+h2 small {
+  margin-left: 0.4rem;
+  font-weight: 400;
 }
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-.spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+.section-head {
+  select {
+    width: 12.5rem;
+    margin-top: -0.6rem; // the heading stays where it is when the list folds
   }
-}
-.kind-switch {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  /* Room for a thumb, without moving the line. */
   button {
-    padding: 0.5rem 1.1rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    background: #fff;
+    margin-block: -0.6rem;
+    padding-block: 0.6rem;
+  }
+}
+
+/* ── What to choose from in rows: the label is the row ── */
+.compare {
+  container-type: inline-size;
+}
+li.pick {
+  display: block;
+  padding: 0;
+
+  &:hover {
+    background: var(--wash);
+  }
+  &:has(:checked) {
+    background: var(--petrol-wash);
+  }
+  label {
+    display: grid;
+    grid: 'input title price' 'input meta aside' / auto minmax(0, 1fr) auto;
+    gap: 0 1rem;
+    padding: 0.8rem 0.75rem;
+    line-height: 1.45rem;
     cursor: pointer;
-    &.active {
-      background: #667eea;
-      border-color: #667eea;
-      color: #fff;
+  }
+  input {
+    grid-area: input;
+    margin-top: 0.15rem;
+  }
+  .row-title {
+    grid-area: title;
+    line-height: inherit;
+  }
+  .row-meta {
+    grid-area: meta;
+  }
+  .price,
+  .aside {
+    grid-area: price;
+    text-align: right;
+  }
+  .aside,
+  app-stars {
+    grid-area: aside;
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+  }
+  .free {
+    grid-area: free;
+    font-size: var(--text-m);
+    font-weight: 550;
+  }
+  s {
+    margin-right: 0.4rem;
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+}
+.heads {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+@container (min-width: 521px) {
+  .vets li.pick label,
+  .heads {
+    display: grid;
+    grid:
+      'input title free aside price' auto
+      'input meta  free aside price' auto / auto minmax(0, 1fr) 9.25rem 7.25rem 4.25rem;
+    column-gap: 1rem;
+  }
+  .heads span {
+    grid-column: 3;
+
+    & + span {
+      grid-column: 5;
+      text-align: right;
+    }
+  }
+  .free small {
+    display: none;
+  }
+  .labs li.pick label {
+    grid:
+      'input title aside price' auto
+      'input meta  aside price' auto / auto minmax(0, 1fr) 7.25rem 4.25rem;
+  }
+}
+@container (max-width: 520px) {
+  .heads {
+    display: none;
+  }
+  .vets li.pick label {
+    grid:
+      'input title price' auto
+      'input meta  aside' auto
+      'input free  free' auto / auto minmax(0, 1fr) auto;
+  }
+  .labs li.pick label {
+    grid:
+      'input title price' auto
+      'input meta  meta' auto
+      'input aside aside' auto / auto minmax(0, 1fr) auto;
+  }
+  .tests li.pick {
+    label {
+      grid:
+        'input title price' auto
+        'input meta  price' auto
+        'input aside aside' auto / auto minmax(0, 1fr) auto;
+    }
+    .aside {
+      text-align: left;
+    }
+    .price {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+    }
+    s {
+      margin: 0;
     }
   }
 }
-fieldset.form-group {
-  border: 0;
-  padding: 0;
-  margin-inline: 0;
-  legend {
-    font-weight: 500;
-    font-size: 0.9rem;
-    margin-bottom: 0.35rem;
-    color: #333;
+
+/* ── The rest of the questions ── */
+.places {
+  small {
+    display: block;
+  }
+  @media (max-width: 640px) {
+    flex-direction: column;
   }
 }
-.hint {
-  font-size: 0.8rem;
-  color: #718096;
+app-day-time > * {
+  margin-top: 0.9rem;
 }
-.error-text {
-  font-size: 0.8rem;
-  color: #e53e3e;
-  margin-top: 0.25rem;
+textarea {
+  max-width: 100%;
 }
-.slot-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.35rem;
+
+/* ── In the bill ── */
+.at {
+  margin-bottom: 0.2rem;
+  font-size: var(--text-figure);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
-.slot {
-  padding: 0.4rem 0.7rem;
-  font-size: 0.85rem;
-  color: #4a5568;
-  border: 1px solid #c3dafe;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  &.selected {
-    background: #667eea;
-    border-color: #667eea;
-    color: #fff;
-  }
-  &:disabled {
-    color: #a0aec0;
-    border-color: #edf2f7;
-    text-decoration: line-through;
-    cursor: not-allowed;
-  }
-}
-.radio-row {
-  display: flex;
-  gap: 1.5rem;
-  label {
-    font-weight: 400;
-  }
-}
-.test-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0;
-    border-bottom: 1px solid #edf2f7;
-    font-weight: 400;
-  }
-  .test-name {
-    flex: 1;
-  }
-  .test-price s {
-    color: #a0aec0;
-    margin-right: 0.25rem;
-  }
-}
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: #ebf4ff;
-  font-size: 0.9rem;
-  &.warn {
-    background: #fffaf0;
-    color: #975a16;
-  }
+.cost {
+  display: block;
+  font-weight: 400;
 }

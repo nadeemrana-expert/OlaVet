@@ -1,124 +1,135 @@
 <div class="page-header">
-  <div>
-    <h1>{{ canManage() ? 'Veterinarians' : 'Find a Vet' }}</h1>
-    <p class="subtitle">
-      {{ canManage() ? 'Manage veterinary staff' : 'Compare specializations, fees and reviews' }}
-    </p>
-  </div>
-  <div class="header-actions">
-    <div class="view-toggle">
-      <button
-        type="button"
-        [class.active]="viewMode() === 'grid'"
-        [attr.aria-pressed]="viewMode() === 'grid'"
-        (click)="viewMode.set('grid')"
-        aria-label="Grid view"
-      >
-        ▦
-      </button>
-      <button
-        type="button"
-        [class.active]="viewMode() === 'table'"
-        [attr.aria-pressed]="viewMode() === 'table'"
-        (click)="viewMode.set('table')"
-        aria-label="Table view"
-      >
-        ☰
-      </button>
-    </div>
-    @if (canManage()) {
-      <a routerLink="new" class="btn btn-primary">+ Add Vet</a>
-    }
-  </div>
+  <h1>{{ isAdmin ? 'Vets' : 'Find a vet' }}</h1>
+  @if (canAdd) {
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a vet</a>
+  }
 </div>
 
-<div class="toolbar">
-  <app-search-box
-    placeholder="Search by name or specialization…"
-    (searchChange)="onSearch($event)"
-  />
-</div>
-
-@if (loading()) {
-  <app-loading-spinner message="Loading veterinarians…" />
-} @else if (vets().length === 0) {
-  <app-empty-state icon="👨‍⚕️" title="No veterinarians found" message="Try adjusting your search." />
-} @else {
-  @if (viewMode() === 'grid') {
-    <div class="vet-grid">
-      @for (vet of vets(); track vet.vetId) {
-        <div class="vet-card">
-          <div class="vet-avatar">👨‍⚕️</div>
-          <h3>
-            <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
-          </h3>
-          @if (!vet.takesBookings) {
-            <span class="badge badge-default">Not taking bookings</span>
-          }
-          <p class="specialization">{{ vet.specialization }}</p>
-          <div class="rating">
-            @if (vet.reviewCount) {
-              <span class="stars" aria-hidden="true">{{ renderStars(vet.averageRating) }}</span>
-              <span class="rating-num">{{ vet.averageRating | number: '1.1-1' }}</span>
-              <span class="review-count">({{ vet.reviewCount }})</span>
-            } @else {
-              <span class="review-count">No reviews yet</span>
-            }
-          </div>
-          <div class="vet-meta">
-            <span>💰 {{ vet.fee | money }}</span>
-            <span>📞 {{ vet.contactNumber }}</span>
-          </div>
-          <a [routerLink]="[vet.vetId]" class="view-btn">View Profile →</a>
-        </div>
+@if (isLong()) {
+  <div class="toolbar">
+    <select
+      #specialization
+      aria-label="Specialization"
+      [value]="filters.value().specialization"
+      (change)="filters.set({ specialization: specialization.value })"
+    >
+      <option value="">Any specialization</option>
+      @for (option of specializations.value(); track option) {
+        <option [value]="option" [selected]="option === filters.value().specialization">
+          {{ option }}
+        </option>
       }
-    </div>
-  } @else {
-    <div class="table-card">
+    </select>
+    <select
+      #sort
+      aria-label="Order"
+      [value]="filters.value().sort"
+      (change)="filters.set({ sort: sort.value })"
+    >
+      @for (order of orders; track order.value) {
+        <option [value]="order.value" [selected]="order.value === filters.value().sort">
+          {{ order.label }}
+        </option>
+      }
+    </select>
+    <app-search-box
+      placeholder="Name or area"
+      [value]="filters.value().search"
+      (searchChange)="filters.set({ search: $event.trim() })"
+    />
+  </div>
+}
+
+@if (list.value(); as page) {
+  @if (!page.items.length) {
+    <app-empty-state
+      icon="search"
+      title="Nothing matches"
+      message="No vet fits this search and specialization."
+    >
+      <button
+        type="button"
+        class="btn btn-outline"
+        (click)="filters.set({ specialization: '', search: '' })"
+      >
+        Clear the filters
+      </button>
+    </app-empty-state>
+  } @else if (isAdmin) {
+    <div class="table linked stack" [class.stale]="list.loading()">
       <table>
         <thead>
           <tr>
             <th>Name</th>
             <th>Specialization</th>
+            <th>Next free time</th>
             <th>Rating</th>
-            <th>Fee</th>
-            <th>Contact</th>
-            <th><span class="sr-only">Actions</span></th>
+            <th class="num">Fee per visit</th>
+            <th><span class="sr-only">Open</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (vet of vets(); track vet.vetId) {
+          @for (vet of page.items; track vet.vetId) {
             <tr>
-              <td>
+              <td class="row-title">
                 <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+                <small>{{ vet.contactNumber }}</small>
+              </td>
+              <td data-label="Specialization">{{ vet.specialization }}</td>
+              <td data-label="Next free time">
                 @if (!vet.takesBookings) {
-                  <span class="badge badge-default">Not taking bookings</span>
-                }
-              </td>
-              <td>{{ vet.specialization }}</td>
-              <td>
-                @if (vet.reviewCount) {
-                  ⭐ {{ vet.averageRating | number: '1.1-1' }} ({{ vet.reviewCount }})
+                  <span class="badge">Account closed</span>
+                } @else if (vet.nextAvailableAt) {
+                  {{ vet.nextAvailableAt | when }}
                 } @else {
-                  No reviews yet
+                  <span class="none">Nothing in two weeks</span>
                 }
               </td>
-              <td>{{ vet.fee | money }}</td>
-              <td>{{ vet.contactNumber }}</td>
-              <td><a [routerLink]="[vet.vetId]" class="btn-sm">View</a></td>
+              <td data-label="Rating">
+                <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+              </td>
+
+              <td data-label="Fee per visit" class="num">{{ vet.fee | money }}</td>
+              <td><app-icon class="go" name="right" /></td>
             </tr>
           }
         </tbody>
       </table>
     </div>
+  } @else {
+    <div [class.stale]="list.loading()">
+      <p class="heads" aria-hidden="true"><span>Fee per visit</span> <span>Next free time</span></p>
+      <ul class="rows linked">
+        @for (vet of page.items; track vet.vetId) {
+          <li>
+            <p class="row-title">
+              <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+            </p>
+            <p class="what">{{ facts(vet) }}</p>
+            <p class="place">{{ address(vet.clinicLocation) }}</p>
+            <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+            <p class="price"><span class="sr-only">Fee per visit: </span>{{ vet.fee | money }}</p>
+            <div class="next">
+              @if (vet.nextAvailableAt; as at) {
+                <span class="label" aria-hidden="true">Next free time</span>
+                <a
+                  class="btn-sm"
+                  routerLink="/appointments/new"
+                  [queryParams]="{ vetId: vet.vetId, at }"
+                  ><span class="sr-only">Book {{ vet.vetName }}, next free time: </span
+                  >{{ at | when }}</a
+                >
+              } @else {
+                <p class="none">Nothing free in the next two weeks</p>
+              }
+            </div>
+            <app-icon class="go" name="right" />
+          </li>
+        }
+      </ul>
+    </div>
   }
-
-  @if (result(); as page) {
-    <app-pagination
-      [currentPage]="page.page"
-      [totalPages]="page.totalPages"
-      [totalCount]="page.totalCount"
-      (pageChange)="currentPage.set($event)"
-    />
-  }
+  <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+} @else {
+  <app-load-state [of]="list" what="Vets" />
 }

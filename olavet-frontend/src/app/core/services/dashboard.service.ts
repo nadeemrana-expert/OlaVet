@@ -2,14 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import {
-  DashboardStats,
-  AppointmentStats,
-  TopPerformers,
-  SpeciesDistribution,
-  RevenueDay,
-  PaymentStats,
-} from '../models';
+import { DashboardStats, AppointmentStats, PaymentStats } from '../models';
 import { Review } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -36,19 +29,5 @@ export class DashboardService {
 
   getAppointmentStats(): Observable<AppointmentStats> {
     return this.http.get<AppointmentStats>(`${this.apiUrl}/appointments`);
-  }
-
-  getTopPerformers(count = 5): Observable<TopPerformers> {
-    const params = new HttpParams().set('count', count);
-    return this.http.get<TopPerformers>(`${this.apiUrl}/top-performers`, { params });
-  }
-
-  getSpeciesDistribution(): Observable<SpeciesDistribution[]> {
-    return this.http.get<SpeciesDistribution[]>(`${this.apiUrl}/species-distribution`);
-  }
-
-  getRevenueTrend(days = 30): Observable<RevenueDay[]> {
-    const params = new HttpParams().set('days', days);
-    return this.http.get<RevenueDay[]>(`${this.apiUrl}/revenue-trend`, { params });
   }
 }

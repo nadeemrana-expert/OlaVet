@@ -1,52 +1,64 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map, timer } from 'rxjs';
 
+/** Placeholder lines while a page loads, so it doesn't jump from a spinner to a full screen. */
 @Component({
   selector: 'app-loading-spinner',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="spinner-overlay" [class.inline]="inline()" role="status">
-      <div class="spinner" [style.width.px]="size()" [style.height.px]="size()"></div>
-      @if (message()) {
-        <p class="spinner-message">{{ message() }}</p>
+    <div role="status">
+      <span class="sr-only">{{ message() || 'Loading…' }}</span>
+      @for (width of [38, 92, 78, 86, 64]; track width) {
+        <span class="line" [style.width.%]="width" aria-hidden="true"></span>
+      }
+      @if (late()) {
+        <p>
+          This takes longer than usual: after a quiet while, OlaVet needs up to a minute to wake up.
+        </p>
       }
     </div>
   `,
   styles: [
     `
-      .spinner-overlay {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 2rem;
-        &:not(.inline) {
-          min-height: 200px;
+      div {
+        padding: 0.5rem 0 2rem;
+      }
+      .line {
+        display: block;
+        height: 1rem;
+        margin-bottom: 1.1rem;
+        border-radius: 4px;
+        background: var(--quiet-wash);
+        /* Nothing flashes when the answer is quick. */
+        animation:
+          appear 0.2s 0.15s backwards,
+          breathe 1.4s ease-in-out infinite alternate;
+
+        &:nth-of-type(2) {
+          height: 1.6rem;
         }
-        &.inline {
-          padding: 0.5rem;
+      }
+      p {
+        color: var(--ink-soft);
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
         }
       }
-      .spinner {
-        border: 3px solid #e2e8f0;
-        border-top-color: #667eea;
-        border-radius: 50%;
-        animation: spin 0.7s linear infinite;
-      }
-      .spinner-message {
-        color: #666;
-        margin-top: 0.75rem;
-        font-size: 0.9rem;
-      }
-      @keyframes spin {
+      @keyframes breathe {
         to {
-          transform: rotate(360deg);
+          background: var(--wash);
         }
       }
     `,
   ],
 })
 export class LoadingSpinnerComponent {
-  readonly size = input(40);
+  /** Read out to screen readers. */
   readonly message = input('');
-  readonly inline = input(false);
+
+  /** So late that it is the sleeping API, not the network (docs/deployment.md, "Cold starts"). */
+  protected readonly late = toSignal(timer(6000).pipe(map(() => true)), { initialValue: false });
 }

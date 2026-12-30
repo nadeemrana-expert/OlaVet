@@ -1,77 +1,119 @@
-.hours-page {
-  max-width: 820px;
-  margin: 0 auto;
-}
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.5rem;
-}
-h1 + .hint {
-  margin-bottom: 1.25rem;
-}
-.hint,
-.empty,
-.limit {
-  color: #718096;
-  font-size: 0.85rem;
-}
 .notice {
-  background: #fff;
-  border-radius: 12px;
-  padding: 1.5rem;
+  margin-bottom: 2rem;
 }
-.hours-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+.week {
+  container-type: inline-size;
+}
+.rows > li {
+  grid-template-columns: 6rem 6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6rem 1.25rem;
+}
+.day {
+  font-size: var(--text-l);
+  line-height: 1.35;
+
+  strong {
+    display: block;
+    font-weight: 600;
+  }
+  span {
+    color: var(--ink-soft);
+    font-size: var(--text-m);
+  }
+}
+.switch {
+  .link-button {
+    color: var(--ink-soft);
+    text-decoration-color: var(--line-strong);
+  }
+}
+.hours .error {
+  margin-top: 0.4rem;
+}
+.everywhere {
+  grid-column: 3;
+  justify-self: start;
 }
 .window {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
-  align-items: end;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #edf2f7;
-  &.invalid input,
-  &.invalid select {
-    border-color: #e53e3e;
-  }
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8rem;
-  color: #4a5568;
-  input,
-  select {
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    font-size: 0.9rem;
-  }
-}
-.btn-remove {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  border-radius: 8px;
-  padding: 0.5rem 0.7rem;
-  cursor: pointer;
-  color: #e53e3e;
-}
-.problem {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: #e53e3e;
-  font-size: 0.8rem;
-}
-.actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-  .spacer {
-    flex: 1;
+  gap: 0.5rem;
+
+  & + & {
+    margin-top: 0.5rem;
+  }
+  input {
+    width: 8.25rem;
+
+    &::-webkit-calendar-picker-indicator {
+      opacity: 0.55;
+    }
+  }
+}
+/* The day and its switch on one line, then its hours, then what can be done with them. */
+@container (max-width: 560px) {
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    row-gap: 0.25rem;
+  }
+  .day {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .switch {
+    display: contents;
+  }
+  .check {
+    align-items: center;
+    min-height: 40px;
+
+    input {
+      margin: 0;
+    }
+  }
+  .hours,
+  .link-button {
+    grid-column: 1 / -1;
+  }
+  .link-button {
+    order: 1;
+    min-height: 40px;
+    margin-bottom: -0.5rem;
+  }
+  .everywhere {
+    order: 2;
+  }
+  .btn-icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+.side {
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .choice {
+    justify-content: center;
+
+    &:not(:has(:checked), :hover) {
+      background: var(--surface);
+    }
+  }
+  .form-group {
+    margin: 1rem 0 0;
+  }
+  .several {
+    margin-bottom: 0.9rem;
+  }
+  .total,
+  .hint {
+    margin-top: 1rem;
+  }
+  .total + .hint {
+    margin-top: 0.4rem;
   }
 }

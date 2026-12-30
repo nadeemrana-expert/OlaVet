@@ -1,88 +1,72 @@
-import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
 
 /**
- * Error body returned by the API: RFC 9457 problem details (application/problem+json).
- * Validation failures add `errors`, keyed by field name.
+ * What we read of the API's error body: RFC 9457 problem details (application/problem+json).
+ * Validation failures have `errors`, keyed by field name.
  */
 interface ProblemDetails {
-  title?: string;
   detail?: string;
-  status?: number;
   errors?: Record<string, string[]>;
-  traceId?: string;
 }
 
-/** Turns an error body into one readable sentence, preferring the most specific text available. */
-function describe(body: unknown): string {
-  if (typeof body !== 'object' || body === null) {
-    return 'An unexpected error occurred';
-  }
-  const problem = body as ProblemDetails & { error?: string; message?: string };
-  const fieldErrors = problem.errors ? Object.values(problem.errors).flat() : [];
-  if (fieldErrors.length > 0) {
-    return fieldErrors.join(' ');
-  }
-  // `message` / `error`: older endpoints that don't return problem details yet.
-  return (
-    problem.detail ||
-    problem.message ||
-    problem.error ||
-    problem.title ||
-    'An unexpected error occurred'
-  );
+const FAILED = "That didn't work";
+
+/** What the API says went wrong, in its own sentence; undefined when it gave no reason. */
+export function reasonOf(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const { errors, detail } = body as ProblemDetails;
+  return (errors && Object.values(errors).flat().join(' ')) || detail;
 }
 
 /**
- * Statuses the caller handles itself, so no toast is shown for them. For example, a vet who hasn't treated a
- * pet gets 404 for its records, and the page explains that instead:
- * `http.get(url, { context: new HttpContext().set(HANDLED_ERRORS, [404]) })`.
+ * Statuses the caller explains itself, so no toast is shown for them. For example, booking a time someone else has
+ * just taken answers 409, and the form says so beside the times:
+ * `http.post(url, body, { context: new HttpContext().set(HANDLED_ERRORS, [409]) })`.
  */
 export const HANDLED_ERRORS = new HttpContextToken<readonly number[]>(() => []);
 
-/** Global HTTP error handler — shows toast notifications */
+/** For a page that has a place for every reason, such as the row that wasn't saved. */
+export const ALL_ERRORS = [0, 400, 403, 404, 409, 422, 429, 500, 502, 503, 504];
+
+/** Says in a toast why a request failed, unless the page does it: `HANDLED_ERRORS`, or a page whose subject is gone. */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notify = inject(NotificationService);
 
   return next(req).pipe(
-    catchError((error) => {
-      const status = error.status;
-      if (req.context.get(HANDLED_ERRORS).includes(status)) {
-        return throwError(() => error);
+    catchError((error: HttpErrorResponse) => {
+      const { status } = error;
+      const reason = reasonOf(error.error);
+      const loadsPage = req.method === 'GET' && req.responseType === 'json';
+
+      if (req.context.get(HANDLED_ERRORS).includes(status) || (status === 404 && loadsPage)) {
+        return throwError(() => error); // `load()` knows, and `<app-load-state>` shows it
       }
-      const message = describe(error.error);
 
       switch (status) {
+        case 401:
+          break; // the auth interceptor refreshes the session or ends it
         case 0:
-          notify.error('Network Error', 'Unable to connect to the server.');
+          notify.error('No connection', "OlaVet can't be reached. Check your internet connection.");
           break;
         case 400:
-          notify.warning('Bad Request', message);
+        case 409:
+        case 422:
+          notify.warning(FAILED, reason ?? 'Check what you entered and try again.');
           break;
         case 403:
-          notify.error('Forbidden', 'You do not have permission to perform this action.');
+          notify.warning(FAILED, reason ?? "Your account isn't allowed to do this.");
           break;
         case 404:
-          notify.warning('Not Found', message);
-          break;
-        case 409:
-          notify.warning('Conflict', message);
-          break;
-        case 422:
-          notify.warning('Not Allowed', message);
+          notify.warning(FAILED, reason ?? "It isn't there any more.");
           break;
         case 429:
-          notify.warning('Rate Limited', 'Too many requests. Please wait and try again.');
-          break;
-        case 500:
-          notify.error('Server Error', 'Something went wrong on the server.');
+          notify.warning('Too many tries', 'Wait a few minutes, then try again.');
           break;
         default:
-          if (status !== 401) {
-            notify.error('Error', message);
-          }
+          notify.error('Something went wrong on our side', 'Try again in a minute.');
       }
 
       return throwError(() => error);

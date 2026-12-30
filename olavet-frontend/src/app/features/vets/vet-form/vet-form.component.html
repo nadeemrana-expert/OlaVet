@@ -1,0 +1,137 @@
+<div class="form-page">
+  <a [routerLink]="back" class="back-link">
+    <app-icon name="back" [size]="16" /> {{ vet ? (vet.value()?.vetName ?? 'Vet') : 'Vets' }}
+  </a>
+  <h1>{{ vet ? 'Edit details' : 'Add a vet' }}</h1>
+
+  @if (!vet || vet.value()) {
+    <form [formGroup]="form" (ngSubmit)="save()" autocomplete="off">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vetName">Name</label>
+          <input id="vetName" formControlName="vetName" aria-describedby="vetName-error" />
+          @if (f.vetName.touched && f.vetName.invalid) {
+            <span id="vetName-error" class="error">Enter a name, up to 100 characters</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="specialization">Specialization</label>
+          <input
+            id="specialization"
+            formControlName="specialization"
+            list="specializations"
+            aria-describedby="specialization-error"
+          />
+          <datalist id="specializations">
+            @for (name of specializations.value(); track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+          @if (f.specialization.touched && f.specialization.invalid) {
+            <span id="specialization-error" class="error">
+              Enter a specialization, like Surgery
+            </span>
+          }
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="yearsOfExperience">Years of experience <small>(optional)</small></label>
+          <input
+            id="yearsOfExperience"
+            type="number"
+            inputmode="numeric"
+            formControlName="yearsOfExperience"
+            aria-describedby="yearsOfExperience-error"
+          />
+          @if (f.yearsOfExperience.touched && f.yearsOfExperience.invalid) {
+            <span id="yearsOfExperience-error" class="error">Enter 0 to 60, or nothing</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="licenseNumber">Licence number <small>(optional)</small></label>
+          <input
+            id="licenseNumber"
+            formControlName="licenseNumber"
+            aria-describedby="licenseNumber-error"
+          />
+          @if (f.licenseNumber.touched && f.licenseNumber.invalid) {
+            <span id="licenseNumber-error" class="error">Use at most 50 characters</span>
+          }
+        </div>
+      </div>
+
+      <h2>Visits</h2>
+      <div class="form-group">
+        <label for="clinicLocation">Address of the clinic</label>
+        <input
+          id="clinicLocation"
+          formControlName="clinicLocation"
+          aria-describedby="clinicLocation-error"
+        />
+        @if (f.clinicLocation.touched && f.clinicLocation.invalid) {
+          <span id="clinicLocation-error" class="error"
+            >Enter an address, up to 300 characters</span
+          >
+        }
+      </div>
+      <div class="form-row half">
+        <div class="form-group">
+          <label for="fee">Fee per visit (Rs)</label>
+          <input
+            id="fee"
+            type="number"
+            inputmode="decimal"
+            formControlName="fee"
+            aria-describedby="fee-hint"
+          />
+          @if (f.fee.touched && f.fee.invalid) {
+            <span id="fee-hint" class="error">Enter a fee above 0, up to 100,000</span>
+          } @else if (vet) {
+            <span id="fee-hint" class="hint">Visits already booked keep the fee they had.</span>
+          }
+        </div>
+      </div>
+
+      <h2>Contact</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="contactNumber">Phone</label>
+          <input
+            id="contactNumber"
+            type="tel"
+            formControlName="contactNumber"
+            aria-describedby="contactNumber-hint"
+          />
+          @if (f.contactNumber.hasError('taken')) {
+            <span id="contactNumber-hint" class="error">Another vet has this number already</span>
+          } @else if (f.contactNumber.touched && f.contactNumber.invalid) {
+            <span id="contactNumber-hint" class="error">
+              Enter a phone number, like +92 300 1234567
+            </span>
+          } @else {
+            <span id="contactNumber-hint" class="hint">Owners see this number.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="email">Email <small>(optional)</small></label>
+          <input id="email" type="email" formControlName="email" aria-describedby="email-error" />
+          @if (f.email.touched && f.email.invalid) {
+            <span id="email-error" class="error">
+              Enter an email address, like name&#64;example.com
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ vet ? 'Save' : 'Add the vet' }}
+        </button>
+        <a [routerLink]="back" class="btn btn-cancel">Cancel</a>
+      </div>
+    </form>
+  } @else {
+    <app-load-state [of]="vet" what="This vet" />
+  }
+</div>

@@ -1,0 +1,98 @@
+@if (loaded.value()) {
+  <p class="hint">
+    Leave a fee empty to charge what the catalogue does. Visits already booked keep their fee.
+  </p>
+  <form (submit)="save($event)">
+    @for (group of groups(); track group.title) {
+      <div class="table" [class.discounted]="discount()">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ group.title }}</th>
+              <th scope="col">Fee (Rs)</th>
+              @if (discount()) {
+                <th scope="col" class="num">Owners pay, {{ discount() }}% off</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of group.rows; track row.id) {
+              <tr
+                [class.changed]="row.changed"
+                [class.wrong]="row.complaint"
+                (focusin)="drafts.startTyping(row.id, row.complaint)"
+                (focusout)="drafts.stopTyping($event)"
+              >
+                <td>
+                  <label class="check">
+                    <input
+                      #offered
+                      type="checkbox"
+                      [checked]="row.draft.isOffered"
+                      (change)="edit(row.id, row.draft, { isOffered: offered.checked })"
+                    />
+                    <span>
+                      <span class="sr-only">Offer </span>{{ row.test.labTestName }}
+                      <small>{{ row.test.labTestType }}</small>
+                    </span>
+                  </label>
+                  @if (row.complaint) {
+                    <p class="error" role="alert" [id]="'fee-problem-' + row.id">
+                      {{ row.complaint }}
+                    </p>
+                  }
+                </td>
+                <td class="fee">
+                  @if (row.draft.isOffered) {
+                    <span class="phone" aria-hidden="true">Rs</span>
+                    <input
+                      #fee
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [value]="row.draft.fee"
+                      [placeholder]="amountText(row.test.listPrice)"
+                      [attr.aria-label]="'Fee for ' + row.test.labTestName + ' (Rs)'"
+                      [class.invalid]="row.wrongFee"
+                      [attr.aria-invalid]="row.wrongFee"
+                      [attr.aria-describedby]="row.complaint ? 'fee-problem-' + row.id : null"
+                      (input)="edit(row.id, row.draft, { fee: fee.value })"
+                    />
+                    <small>{{ row.note }}</small>
+                  } @else {
+                    <span class="unused">{{ amountText(row.test.fee ?? row.test.listPrice) }}</span>
+                  }
+                </td>
+                @if (discount()) {
+                  <td class="num">
+                    @if (row.ownersPay !== null) {
+                      <span class="phone">Owners pay </span>{{ row.ownersPay | money }}
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @empty {
+      <p class="empty-line">The catalogue has no tests yet.</p>
+    }
+    @if (summary()) {
+      <div class="save-bar">
+        <span role="status">{{ summary() }}</span>
+        <button
+          type="button"
+          class="btn btn-outline"
+          [disabled]="drafts.saving()"
+          (click)="drafts.clear()"
+        >
+          Discard
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="drafts.saving()">Save</button>
+      </div>
+    }
+  </form>
+} @else {
+  <app-load-state [of]="loaded" what="The tests" />
+}

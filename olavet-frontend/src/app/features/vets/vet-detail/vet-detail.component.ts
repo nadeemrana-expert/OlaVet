@@ -1,81 +1,75 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { VetService } from '../../../core/services/vet.service';
-import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { RatingDistribution, Review, VetDetails } from '../../../core/models';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { TimeAgoPipe } from '../../../shared/pipes/time-ago.pipe';
-
-type VetTab = 'info' | 'reviews' | 'schedule';
+import { pageTitle } from '../../../core/page-title.strategy';
+import { AuthService } from '../../../core/services/auth.service';
+import { VetService } from '../../../core/services/vet.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import {
+  PriceLine,
+  PriceRowsComponent,
+} from '../../../shared/components/price-rows/price-rows.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { WhatOwnersSayComponent } from '../../../shared/components/what-owners-say/what-owners-say.component';
+import { load } from '../../../shared/load';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import { address } from '../../../shared/text';
+import { FreeTimesComponent } from '../free-times/free-times.component';
+import { vetFacts } from '../vet-facts';
+import { VetWeekComponent } from '../vet-week/vet-week.component';
 
+/**
+ * A vet. Owners decide here whether and when to come, an admin looks something up or changes it, and the vets
+ * themselves see their hours and what owners read about them.
+ */
 @Component({
   selector: 'app-vet-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyPipe, RouterLink, LoadingSpinnerComponent, TimeAgoPipe],
+  imports: [
+    RouterLink,
+    FreeTimesComponent,
+    IconComponent,
+    LoadStateComponent,
+    MoneyPipe,
+    PriceRowsComponent,
+    StarsComponent,
+    VetWeekComponent,
+    WhatOwnersSayComponent,
+  ],
   templateUrl: './vet-detail.component.html',
   styleUrl: './vet-detail.component.scss',
 })
-export class VetDetailComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly vetService = inject(VetService);
+export class VetDetailComponent {
+  private readonly vets = inject(VetService);
   private readonly auth = inject(AuthService);
+  private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  protected readonly vet = signal<VetDetails | null>(null);
-  protected readonly reviews = signal<Review[]>([]);
-  protected readonly ratingDistribution = signal<RatingDistribution | null>(null);
-  protected readonly loading = signal(true);
-  protected readonly activeTab = signal<VetTab>('info');
-  // The profile form is admin-only (its route lets only admins in), even though vets hold vets.update.
-  protected readonly canEdit = computed(
-    () => this.auth.hasRole(RoleNames.Admin) && this.auth.hasPermission(Permissions.VetsUpdate),
-  );
-  /** The signed-in vet's own page: their menu opens it directly, so there is no list to go back to. */
-  protected readonly isOwnProfile = computed(() => {
-    const ownVetId = this.auth.currentUser()?.vetId;
-    return ownVetId != null && ownVetId === this.vet()?.vetId;
+  protected readonly isAdmin = this.auth.hasRole(RoleNames.Admin);
+  /** The signed-in vet's own page: their menu opens it, so there is no list to go back to. */
+  protected readonly isOwn = this.auth.currentUser()?.vetId === this.id;
+  private readonly mayBook = this.auth.hasPermission(Permissions.AppointmentsCreate);
+
+  protected readonly vet = load(() => this.vets.getDetails(this.id));
+  protected readonly reviews = load(() => this.vets.getReviews(this.id));
+
+  /** Someone may book, and there is a day on which this vet works. */
+  protected readonly bookable = computed(() => {
+    const vet = this.vet.value();
+    return this.mayBook && !!vet?.takesBookings && vet.availability.length > 0;
   });
-  /** Admins change anyone's hours; a vet only their own. */
-  protected readonly canEditHours = computed(
+  protected readonly services = computed(
     () =>
-      this.auth.hasPermission(Permissions.VetsUpdate) &&
-      (this.auth.hasRole(RoleNames.Admin) || this.isOwnProfile()),
+      this.vet.value()?.services.map((service): PriceLine => ({
+        name: service.serviceType,
+        about: service.serviceDescription,
+        price: service.serviceFee,
+      })) ?? [],
   );
-  protected readonly canBook = computed(() =>
-    this.auth.hasPermission(Permissions.AppointmentsCreate),
-  );
-  protected readonly stars = [5, 4, 3, 2, 1];
+  protected readonly facts = vetFacts;
+  protected readonly address = address;
 
-  ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    this.vetService.getDetails(id).subscribe({
-      next: (vet) => {
-        this.vet.set(vet);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
-    this.vetService.getReviews(id).subscribe((r) => this.reviews.set(r));
-    this.vetService.getRatingDistribution(id).subscribe((r) => this.ratingDistribution.set(r));
-  }
-
-  protected renderStars(n: number): string {
-    return '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
-  }
-
-  /** How many reviews gave this many stars (1-5). */
-  protected starCount(stars: number): number {
-    const d = this.ratingDistribution();
-    if (!d) return 0;
-    return [0, d.oneStar, d.twoStars, d.threeStars, d.fourStars, d.fiveStars][stars] ?? 0;
+  constructor() {
+    pageTitle(() => (this.isOwn ? 'Profile and hours' : this.vet.value()?.vetName));
   }
 }

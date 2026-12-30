@@ -19,10 +19,20 @@ export interface Vet {
   /** 0 when the vet has no reviews yet. */
   averageRating: number;
   reviewCount: number;
+  /** Their first free slot in the next two weeks; null when they have none. */
+  nextAvailableAt?: string | null;
 }
 
-/** @deprecated Every Vet now carries its rating; kept as an alias for existing code. */
-export type VetWithRating = Vet;
+/** GET /vets: which ones to list, and in what order. */
+export interface VetQuery {
+  page?: number;
+  pageSize?: number;
+  /** Part of the name, specialization or clinic's address. */
+  search?: string;
+  /** One of GET /vets/specializations. */
+  specialization?: string;
+  sort?: 'name' | 'rating' | 'fee' | 'experience';
+}
 
 /** GET /vets/{id}/details */
 export interface VetDetails extends Vet {

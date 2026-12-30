@@ -1,0 +1,68 @@
+<div class="page-header">
+  <div>
+    <h1>Today</h1>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      @for (fact of facts(); track fact) {
+        <span>{{ fact }}</span>
+      }
+    </p>
+  </div>
+</div>
+
+<div class="with-side">
+  <div>
+    @if (orders.value(); as page) {
+      @for (group of groups(); track group.title) {
+        <section class="section">
+          <h2>{{ group.title }}</h2>
+          <app-order-rows [orders]="group.orders" inFull [class.stale]="orders.loading()">
+            <ng-template #end let-order>
+              <app-order-step [order]="order" (done)="orders.reload()" />
+            </ng-template>
+          </app-order-rows>
+        </section>
+      } @empty {
+        <p class="empty-line">Every order is delivered. New ones appear here.</p>
+      }
+      @if (page.totalCount > page.items.length) {
+        <p class="rest">
+          These are the {{ page.items.length }} that have waited longest.
+          <a routerLink="/orders">All {{ page.totalCount }} open orders</a>
+        </p>
+      }
+    } @else {
+      <app-load-state [of]="orders" what="Your orders" />
+    }
+  </div>
+
+  <aside class="side">
+    <section class="panel">
+      <div class="section-head">
+        <h2>Running low</h2>
+        @if (storeId) {
+          <a [routerLink]="['/stores', storeId]" [queryParams]="{ low: 'yes' }">Stock and prices</a>
+        }
+      </div>
+      @if (low.value(); as medicines) {
+        <ul class="low">
+          @for (medicine of medicines.slice(0, 8); track medicine.medicineId) {
+            <li>
+              <span>{{ medicine.name }}</span>
+              <strong [class.none]="!medicine.quantity">{{
+                medicine.quantity ? medicine.quantity + ' left' : 'Sold out'
+              }}</strong>
+            </li>
+          } @empty {
+            <li class="empty-line">Everything is well stocked.</li>
+          }
+          @if (medicines.length > 8) {
+            <li>and {{ medicines.length - 8 }} more</li>
+          }
+        </ul>
+      } @else {
+        <app-load-state [of]="low" what="Your stock" />
+      }
+    </section>
+  </aside>
+</div>

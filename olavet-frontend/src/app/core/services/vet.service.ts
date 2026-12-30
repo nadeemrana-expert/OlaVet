@@ -2,9 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { queryParams } from './query-params';
 import {
   Vet,
-  VetWithRating,
+  VetQuery,
   VetDetails,
   CreateVetRequest,
   UpdateVetRequest,
@@ -20,9 +21,13 @@ export class VetService {
 
   private readonly apiUrl = `${environment.apiUrl}/vets`;
 
-  getAll(page = 1, pageSize = 10): Observable<PagedResult<Vet>> {
-    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
-    return this.http.get<PagedResult<Vet>>(this.apiUrl, { params });
+  getAll(query: VetQuery = {}): Observable<PagedResult<Vet>> {
+    return this.http.get<PagedResult<Vet>>(this.apiUrl, { params: queryParams(query) });
+  }
+
+  /** What the bookable vets specialize in, to filter by. */
+  getSpecializations(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.apiUrl}/specializations`);
   }
 
   getById(id: number): Observable<Vet> {
@@ -33,13 +38,13 @@ export class VetService {
     return this.http.get<VetDetails>(`${this.apiUrl}/${id}/details`);
   }
 
-  getWithRatings(): Observable<VetWithRating[]> {
-    return this.http.get<VetWithRating[]>(`${this.apiUrl}/with-ratings`);
+  getWithRatings(): Observable<Vet[]> {
+    return this.http.get<Vet[]>(`${this.apiUrl}/with-ratings`);
   }
 
-  getTopRated(count = 10): Observable<VetWithRating[]> {
+  getTopRated(count = 10): Observable<Vet[]> {
     const params = new HttpParams().set('count', count);
-    return this.http.get<VetWithRating[]>(`${this.apiUrl}/top-rated`, { params });
+    return this.http.get<Vet[]>(`${this.apiUrl}/top-rated`, { params });
   }
 
   search(term: string): Observable<Vet[]> {
@@ -49,11 +54,6 @@ export class VetService {
 
   getBySpecialization(specialization: string): Observable<Vet[]> {
     return this.http.get<Vet[]>(`${this.apiUrl}/specialization/${specialization}`);
-  }
-
-  getAvailable(dateTime: string): Observable<Vet[]> {
-    const params = new HttpParams().set('dateTime', dateTime);
-    return this.http.get<Vet[]>(`${this.apiUrl}/available`, { params });
   }
 
   getReviews(id: number): Observable<Review[]> {

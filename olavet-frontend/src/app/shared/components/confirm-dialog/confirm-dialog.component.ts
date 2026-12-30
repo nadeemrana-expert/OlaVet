@@ -1,97 +1,96 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
-/** A modal yes/no question. Escape or a click on the backdrop cancels. */
+/**
+ * A question over the page, answered with yes or no; Escape and a press outside mean no. The browser's own modal
+ * keeps the keyboard inside, and gives the focus back afterwards. Project a field to ask for more:
+ *
+ *   <app-confirm-dialog title="Reject this request?" …><label>Why (optional) <textarea …></label></app-confirm-dialog>
+ */
 @Component({
   selector: 'app-confirm-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'isOpen() && cancelled.emit()' },
   template: `
-    @if (isOpen()) {
-      <!-- A click outside cancels; keyboard users have Escape and the Cancel button, so it isn't a tab stop. -->
-      <button
-        type="button"
-        class="backdrop"
-        tabindex="-1"
-        aria-label="Cancel"
-        (click)="cancelled.emit()"
-      ></button>
-      <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="title()">
-        <h3>{{ title() }}</h3>
-        <p>{{ message() }}</p>
-        <div class="dialog-actions">
-          <button type="button" class="btn-cancel" (click)="cancelled.emit()">Cancel</button>
-          <button
-            type="button"
-            class="btn-confirm"
-            [class]="'btn-' + type()"
-            (click)="confirmed.emit()"
-          >
-            {{ confirmText() }}
-          </button>
+    <dialog
+      #dialog
+      role="alertdialog"
+      [attr.aria-label]="title()"
+      (cancel)="$event.preventDefault(); cancelled.emit()"
+      (mousedown)="$event.target === dialog && cancelled.emit()"
+    >
+      @if (isOpen()) {
+        <div class="content">
+          <h2>{{ title() }}</h2>
+          <p>{{ message() }}</p>
+          <ng-content />
+          <div class="buttons">
+            <button type="button" class="btn btn-cancel" (click)="cancelled.emit()">
+              {{ cancelText() }}
+            </button>
+            <button
+              type="button"
+              class="btn confirm"
+              [class.plain]="type() === 'primary'"
+              (click)="confirmed.emit()"
+            >
+              {{ confirmText() }}
+            </button>
+          </div>
         </div>
-      </div>
-    }
+      }
+    </dialog>
   `,
   styles: [
     `
-      .backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        z-index: 10000;
+      /* It takes no room, nor a gap, among the buttons it stands with. */
+      :host {
+        display: contents;
+      }
+      dialog {
+        width: min(460px, calc(100vw - 2rem));
+        max-height: calc(100dvh - 2rem);
+        margin: auto;
         border: 0;
-        padding: 0;
-        cursor: default;
-      }
-      .dialog {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        z-index: 10001;
-        background: #fff;
-        border-radius: 12px;
-        padding: 1.75rem;
-        max-width: 440px;
-        width: 90%;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-        h3 {
-          margin: 0 0 0.5rem;
-        }
-        p {
-          color: #444;
-          white-space: pre-line; /* a message may have paragraphs */
-          margin: 0 0 1.5rem;
-          font-size: 0.9rem;
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--float);
+
+        &::backdrop {
+          background: rgb(8 30 32 / 55%);
         }
       }
-      .dialog-actions {
+      .content {
+        padding: 1.6rem;
+      }
+      p {
+        margin: 0.6rem 0 0;
+        white-space: pre-line; /* a message may have paragraphs */
+      }
+      .buttons {
         display: flex;
-        gap: 0.75rem;
+        flex-wrap: wrap;
         justify-content: flex-end;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
       }
-      .btn-cancel {
-        padding: 0.5rem 1.25rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        background: #fff;
-        cursor: pointer;
-      }
-      .btn-confirm {
-        padding: 0.5rem 1.25rem;
-        border: none;
-        border-radius: 8px;
+      .confirm {
+        background: var(--bad);
         color: #fff;
-        cursor: pointer;
-      }
-      .btn-danger {
-        background: #e53e3e;
-      }
-      .btn-warning {
-        background: #dd6b20;
-      }
-      .btn-primary {
-        background: #667eea;
+
+        &:hover {
+          background: #8f1812;
+        }
+        &.plain {
+          background: var(--petrol);
+        }
       }
     `,
   ],
@@ -101,7 +100,19 @@ export class ConfirmDialogComponent {
   readonly title = input('Confirm');
   readonly message = input('Are you sure?');
   readonly confirmText = input('Confirm');
+  /** Where "Cancel" would be read as the answer yes, as in "Cancel this appointment?": "Keep it". */
+  readonly cancelText = input('Cancel');
   readonly type = input<'danger' | 'warning' | 'primary'>('danger');
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
+
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  constructor() {
+    afterRenderEffect(() => {
+      const dialog = this.dialog().nativeElement;
+      if (this.isOpen()) dialog.showModal();
+      else dialog.close();
+    });
+  }
 }
