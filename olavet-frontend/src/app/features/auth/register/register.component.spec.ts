@@ -1,44 +1,139 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { TestPage } from '../../../../testing';
 import { RegisterComponent } from './register.component';
 
 describe('RegisterComponent', () => {
-  const render = async () => {
-    TestBed.configureTestingModule({
-      imports: [RegisterComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
-    });
-    const fixture = TestBed.createComponent(RegisterComponent);
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    const type = async (id: string, value: string) => {
-      const input = el.querySelector(`#${id}`) as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-      input.dispatchEvent(new Event('blur'));
-      await fixture.whenStable();
-    };
-    return { el, type };
+  const open = (at = '/auth/register') =>
+    TestPage.open(RegisterComponent, { role: 'PetOwner', at });
+  const field = (page: TestPage, id: string) =>
+    page.screen.querySelector<HTMLInputElement>(`#${id}`)!;
+  const fill = async (page: TestPage, id: string, value: string) => {
+    field(page, id).value = value;
+    field(page, id).dispatchEvent(new Event('input', { bubbles: true }));
+    field(page, id).dispatchEvent(new Event('blur'));
+    await page.settle();
+  };
+  const ann = {
+    firstName: 'Ann',
+    lastName: 'Zoë-Khan',
+    email: 'ann@example.test',
+    phoneNumber: '+92 300 1234567',
+    password: 'Secret123!',
+    confirmPassword: 'Secret123!',
+  };
+  const fillIn = async (page: TestPage) => {
+    for (const [id, value] of Object.entries(ann)) await fill(page, id, value);
+    page.screen.querySelector<HTMLInputElement>('[type=checkbox]')!.click();
+    await page.settle();
+  };
+  const refuse = async (page: TestPage, status: number) => {
+    page.request('/auth/register').flush(null, { status, statusText: 'Refused' });
+    await page.settle();
   };
 
-  it('asks to confirm the password before it compares them', async () => {
-    const { el, type } = await render();
-    await type('password', 'Secret123!');
-    await type('confirmPassword', '');
+  it('creates the account and opens the page someone wanted to see', async () => {
+    const page = await open('/auth/register?returnUrl=%2Fvets%2F2');
+    await fillIn(page);
 
-    expect(el.textContent).toContain('Please confirm your password');
-    expect(el.textContent).not.toContain('Passwords do not match');
+    await page.press('Create account');
+
+    const request = page.request('/auth/register');
+    expect(request.request.body).toEqual({ ...ann, gdprConsent: true });
+    request.flush({ accessToken: 't', roles: ['PetOwner'] });
+    await page.settle();
+    expect(page.url).toBe('/vets/2');
   });
 
-  it('flags different passwords, and clears it once they match', async () => {
-    const { el, type } = await render();
-    await type('password', 'Secret123!');
-    await type('confirmPassword', 'Secret124!');
-    expect(el.textContent).toContain('Passwords do not match');
+  it('says everything that is missing, and goes to the first of it', async () => {
+    const page = await open();
 
-    await type('confirmPassword', 'Secret123!');
-    expect(el.textContent).not.toContain('Passwords do not match');
+    await page.press('Create account');
+
+    page.http.expectNone('/api/auth/register');
+    expect(page.all('.error')).toEqual([
+      'Enter your first name',
+      'Enter your last name',
+      'Enter your email',
+      'Choose a password',
+      'Enter the password again',
+      'Without this there can be no account',
+    ]);
+    expect(document.activeElement).toBe(field(page, 'firstName'));
+  });
+
+  it.each([
+    ['firstName', 'R2D2', 'Use letters'],
+    ['email', 'ann', 'Enter an email like'],
+    ['phoneNumber', '123', 'Enter a number like'],
+  ])('checks %s as the API does', async (id, value, error) => {
+    const page = await open();
+    await fill(page, id, value);
+    expect(page.text).toContain(error);
+  });
+
+  it('ticks off the rules for the password while someone types', async () => {
+    const page = await open();
+    expect(page.text).toContain('At least 8 characters');
+
+    await fill(page, 'password', 'secret12');
+
+    expect(page.all('li.met')).toEqual([
+      '8 characters is in it',
+      'lower case is in it',
+      'a number is in it',
+    ]);
+    expect(page.all('li:not(.met)')).toEqual(['upper case is missing', 'a symbol is missing']);
+    expect(page.all('.error')).toEqual(['Still missing: upper case, a symbol']);
+  });
+
+  it('compares the two passwords once both are there', async () => {
+    const page = await open();
+    await fill(page, 'password', 'Secret123!');
+    await fill(page, 'confirmPassword', '');
+    expect(page.all('.error')).toEqual(['Enter the password again']);
+
+    await fill(page, 'confirmPassword', 'Secret124!');
+    expect(page.all('.error')).toEqual(['The two passwords differ']);
+
+    await fill(page, 'confirmPassword', 'Secret123!');
+    expect(page.all('.error')).toEqual([]);
+  });
+
+  it('shows both passwords at once', async () => {
+    const page = await open();
+    await page.press('Show password');
+    expect([field(page, 'password').type, field(page, 'confirmPassword').type]).toEqual([
+      'text',
+      'text',
+    ]);
+  });
+
+  it('says at the email that it has an account, until it changes', async () => {
+    const page = await open();
+    await fillIn(page);
+    await page.press('Create account');
+    await refuse(page, 409);
+
+    expect(page.all('.error')).toEqual(['This email has an account already. Sign in']);
+    expect(document.activeElement).toBe(field(page, 'email'));
+
+    await fill(page, 'email', 'ann2@example.test');
+    expect(page.all('.error')).toEqual([]);
+  });
+
+  it('says at the form that there were too many tries', async () => {
+    const page = await open();
+    await fillIn(page);
+    await page.press('Create account');
+    await refuse(page, 429);
+
+    expect(page.all('form [role=alert]')).toEqual([
+      'Too many tries. Wait a few minutes, then try again.',
+    ]);
+  });
+
+  it('says what comes next, and nothing about staff', async () => {
+    const page = await open();
+    expect(page.text).toContain('Next, add your pet.');
+    expect(page.text).not.toContain('Work here?');
   });
 });

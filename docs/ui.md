@@ -223,6 +223,22 @@ One of many (an owner, a patient) is chosen by typing a few letters, never by an
 
 A file is chosen with `<app-file-field label="Attach a file" [(file)]="draftFile" />`, which knows what the API accepts.
 
+## The name, and the pages before signing in
+
+- The name is `<app-brand>`: its O is a sleeping cat. It takes size and colour from the text around it, at least 1.4rem.
+  No O and no "OlaVet" beside it, no tint, never the cat alone: that is the tab icon (`public/favicon.svg`), which is
+  drawn anew for 16 pixels.
+- Signing in and creating an account stand beside a page of the appointment book
+  ([`auth-layout`](../olavet-frontend/src/app/features/auth/auth-layout)), where the last nought of 10:00 is Billu. The
+  page is a picture: drawn, not read from anywhere, hidden from screen readers, nothing to press.
+- What stands in it is a receptionist's note, "Name, what is up": first names of pets in the demo data, never an owner, 28
+  characters at most, nothing sad.
+- One size, `--big`, rules the picture: rows, gaps and names follow. A new screen size changes `--big`, `--pad` or `--em`,
+  never a single row.
+- The titles of the two forms (3rem, 2.25rem, and 2rem on small screens) are the only text outside the seven sizes.
+- What goes wrong is said at the form, not in a toast, and a button that waits for more than four seconds says that OlaVet
+  is waking up. A password is typed into `<app-password-field>`; with `fresh` it ticks off its rules.
+
 ## Phones
 
 The same pages at 390px, without sideways scrolling: the tab bar has what the role uses most, the menu has the rest.

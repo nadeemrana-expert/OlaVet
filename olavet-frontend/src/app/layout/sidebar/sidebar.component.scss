@@ -10,7 +10,8 @@
   color: #d5e4e2;
 }
 .brand {
-  padding: 1.4rem 1.4rem 1.1rem;
+  display: flex;
+  padding: 1.25rem 1.4rem 1.1rem; /* the ears need less air above them */
   color: #fff;
   font-size: 1.45rem;
   text-decoration: none;

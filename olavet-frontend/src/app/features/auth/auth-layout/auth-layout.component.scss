@@ -1,0 +1,84 @@
+/* One size rules the picture: --big, that of the figures, which fill the page from margin to margin. The height that is
+   left is counted in rows: whole ones, and half a one at the top and at the foot, so the crop is always meant. */
+:host {
+  --desk: clamp(430px, 36vw, 760px); /* the column of the form */
+  --w: calc(100vw - var(--desk)); /* the page of the book */
+  --h: 100svh;
+  --pad: calc(0.05 * var(--w));
+  /* "10:00" is 2.129em wide. */
+  --big: min((var(--w) - 2 * var(--pad)) / 2.129, 0.57 * var(--h));
+  --col: calc(0.373 * var(--big)); /* from the 1 to the first nought: there the names begin */
+  --em: calc(var(--big) / 11); /* the type of a row */
+  --next: calc(1.146 * var(--big)); /* the next one: line, figures, name */
+  --rest: calc(var(--h) - var(--next));
+  --row: max(1.75 * var(--em), var(--rest) / 8);
+  --up: calc(round(down, (var(--rest) - var(--row)) / 2, var(--row)) + var(--row) / 2);
+  --low: max(
+    0px,
+    round(down, var(--rest) - var(--up) - var(--row) / 2, var(--row)) + var(--row) / 2
+  );
+  /* The top of the figures. The title hangs from the same line, as long as all of the form fits below it (29rem). */
+  --hang: clamp(
+    7.5rem,
+    var(--up) + (var(--h) - var(--up) - var(--low) - var(--next)) / 2 + 0.088 * var(--big),
+    var(--h) - 29rem
+  );
+  display: grid;
+  grid-template-columns: var(--desk) minmax(0, 1fr);
+  min-height: 100svh;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 400px);
+  /* 0.59rem: the air above the title's capitals. */
+  grid-template-rows: calc(var(--hang) - 0.59rem) auto minmax(3.5rem, 1fr);
+  padding: 0 min(5.4vw, 7.5rem) 2.5rem;
+}
+app-brand {
+  place-self: start;
+  margin-top: 2rem;
+  color: var(--petrol);
+  font-size: 2.5rem;
+}
+
+/* A longer form (Create your account): it starts right under the name and scrolls; the book stands still beside it. */
+:host(.longer) {
+  --hang: 8.5rem;
+}
+
+/* Phones, and any window taller than wide: the form first, the book under it. */
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
+  :host {
+    --w: 100vw;
+    --big: calc((var(--w) - 2 * var(--pad)) / 2.129);
+    grid-template: auto minmax(min-content, 1fr) / minmax(0, 1fr);
+  }
+  main {
+    display: block;
+    padding: clamp(1rem, 2.8svh, 3rem) 1.25rem clamp(1.1rem, 2.8svh, 3rem);
+  }
+  app-brand {
+    margin: 0 0 clamp(1.1rem, 2.8svh, 2.25rem);
+    font-size: var(--text-figure);
+  }
+}
+/* The form stands on the figures: as wide as from the first nought to the second. */
+@media (min-width: 600px) and (max-width: 860px), (min-width: 600px) and (max-aspect-ratio: 1/1) {
+  main {
+    width: calc(var(--pad) + var(--col) + max(380px, 1.229 * var(--big)));
+    padding-inline: calc(var(--pad) + var(--col)) 0;
+  }
+}
+@media (max-width: 599px) {
+  :host {
+    --pad: 1.25rem;
+    --em: calc(var(--big) / 8.6);
+  }
+}
+/* A browser without round() cannot count rows: it shows the next one alone, in the middle. */
+@supports not (height: round(down, 1px, 1px)) {
+  :host {
+    --up: 0px;
+    --low: 0px;
+  }
+}

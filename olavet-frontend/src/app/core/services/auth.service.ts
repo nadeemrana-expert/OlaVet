@@ -9,6 +9,10 @@ import { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } fr
 /** A note that this browser has a session, so that only then the start waits for it. Not a credential. */
 const HAS_SESSION = 'olavet_has_session';
 
+/** Signing in, creating an account and changing the password say at the form what went wrong, so no toast does. */
+const atTheForm = () =>
+  new HttpContext().set(HANDLED_ERRORS, [0, 400, 401, 409, 429, 500, 502, 503, 504]);
+
 /**
  * Session handling (see docs/auth.md):
  * - The access token lives only in memory, never in localStorage, so a script injected through an XSS bug
@@ -59,13 +63,13 @@ export class AuthService {
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/login`, credentials)
+      .post<AuthResponse>(`${this.apiUrl}/login`, credentials, { context: atTheForm() })
       .pipe(tap((res) => this.startSession(res)));
   }
 
   register(data: RegisterRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.apiUrl}/register`, data)
+      .post<AuthResponse>(`${this.apiUrl}/register`, data, { context: atTheForm() })
       .pipe(tap((res) => this.startSession(res)));
   }
 
@@ -112,7 +116,7 @@ export class AuthService {
   changePassword(data: ChangePasswordRequest): Observable<void> {
     // The server revokes every session on a password change, this one included.
     return this.http
-      .post<void>(`${this.apiUrl}/change-password`, data)
+      .post<void>(`${this.apiUrl}/change-password`, data, { context: atTheForm() })
       .pipe(tap(() => this.endSession()));
   }
 
