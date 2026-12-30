@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map, timer } from 'rxjs';
 
 /** Placeholder lines while a page loads, so it doesn't jump from a spinner to a full screen. */
 @Component({
@@ -9,6 +11,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       <span class="sr-only">{{ message() || 'Loading…' }}</span>
       @for (width of [38, 92, 78, 86, 64]; track width) {
         <span class="line" [style.width.%]="width" aria-hidden="true"></span>
+      }
+      @if (late()) {
+        <p>
+          This takes longer than usual: after a quiet while, OlaVet needs up to a minute to wake up.
+        </p>
       }
     </div>
   `,
@@ -32,6 +39,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
           height: 1.6rem;
         }
       }
+      p {
+        color: var(--ink-soft);
+      }
       @keyframes appear {
         from {
           opacity: 0;
@@ -48,4 +58,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class LoadingSpinnerComponent {
   /** Read out to screen readers. */
   readonly message = input('');
+
+  /** So late that it is the sleeping API, not the network (docs/deployment.md, "Cold starts"). */
+  protected readonly late = toSignal(timer(6000).pipe(map(() => true)), { initialValue: false });
 }

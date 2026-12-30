@@ -1,4 +1,9 @@
 {
+  "/api/health": {
+    "target": "http://localhost:5027",
+    "pathRewrite": { "^/api/health": "/health/live" },
+    "secure": false
+  },
   "/api": {
     "target": "http://localhost:5027",
     "secure": false,

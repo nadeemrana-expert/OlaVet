@@ -927,6 +927,48 @@ input:is([type='checkbox'], [type='radio']) {
   color: var(--ink-soft);
 }
 
+/* In index.html, until the app has started. The sentence appears only when that takes long. */
+.splash {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.9rem;
+  min-height: 100dvh;
+  padding: 1rem;
+  color: var(--ink-soft);
+  text-align: center;
+  animation: appear 0.3s 0.4s backwards;
+
+  strong {
+    color: var(--petrol);
+    font-size: var(--text-2xl);
+    letter-spacing: -0.02em;
+  }
+  &::after {
+    content: '';
+    width: 9rem;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(var(--petrol), var(--petrol)) no-repeat var(--line);
+    background-size: 35% 100%;
+    animation: to-and-fro 1.3s ease-in-out infinite alternate;
+  }
+  p {
+    order: 1;
+    animation: appear 0.3s 3s backwards;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes to-and-fro {
+  to {
+    background-position: 100% 0;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -941,6 +983,7 @@ input:is([type='checkbox'], [type='radio']) {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

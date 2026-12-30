@@ -113,6 +113,11 @@ The repository variable `DEPLOY_ENABLED` = `true` turns on automatic deploys aft
 - **Cold starts:** a free Render service sleeps after 15 minutes without traffic, and the first
   request after that takes about a minute. Neon's free plan also scales to zero; the API retries
   transient database errors, so a cold database delays a request rather than failing it.
+  - **A visitor** gets the sign-in page at once. It asks for `/api/health` (Vercel rewrites that to the
+    API's `/health/live`), so the API wakes up while they type.
+  - **Someone with a session** has to wait for the API, because only it can read the cookie. Until then
+    [`index.html`](../olavet-frontend/src/index.html) shows the name and, after three seconds, why it takes long.
+  - **Any page** that loads for more than six seconds says the same under its placeholder lines.
 - **Two proxies:** Vercel's edge and Render's proxy each add an `X-Forwarded-For` entry, so
   production sets `ForwardedHeaders__ForwardLimit=2`. With the default of 1, every request would seem
   to come from a Vercel server, and all visitors would share one rate-limit bucket.

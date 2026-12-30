@@ -55,6 +55,9 @@ through an XSS bug, and it survives until it is explicitly removed. Keeping the 
 means it disappears when the tab closes. A page reload calls `POST /api/auth/refresh-token` to get a new
 one (`AuthService.restoreSession`, run by `provideAppInitializer`).
 
+The one thing kept there is a note that this browser has a session (`olavet_has_session`). It opens nothing;
+it only tells the start whether to wait for that answer or to show the sign-in page at once.
+
 ### Refresh tokens are stored hashed
 
 The database stores the SHA-256 of each refresh token (`refresh_tokens.token_hash`), never the token

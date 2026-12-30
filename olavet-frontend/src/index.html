@@ -14,6 +14,13 @@
     <meta name="theme-color" content="#08363a" />
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <!-- Shown until the app has started: at once as a rule, later when the API was asleep (docs/deployment.md). -->
+      <div class="splash">
+        <strong>OlaVet</strong>
+        <p>Waking up after a quiet while. This can take up to a minute.</p>
+      </div>
+    </app-root>
+    <noscript>OlaVet needs JavaScript to run.</noscript>
   </body>
 </html>

@@ -9,6 +9,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "https://olavet-api.onrender.com/health/live"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://olavet-api.onrender.com/api/:path*"
     },
