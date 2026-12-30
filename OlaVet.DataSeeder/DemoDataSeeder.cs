@@ -53,7 +53,9 @@ public sealed class DemoDataSeeder(
     private List<Patient> _patients = [];
     private Dictionary<string, LabTest> _tests = [];
     private Dictionary<string, Medicine> _medicines = [];
-    private Queue<(int Stars, string Text)> _vetReviews = new(), _labReviews = new(), _storeReviews = new();
+    private readonly List<(PetOwner By, Pet Pet, VetReview Review)> _vetReviews = [];
+    private readonly List<(PetOwner By, Pet Pet, LabReview Review)> _labReviews = [];
+    private readonly List<(PetOwner By, Pet Pet, StoreReview Review)> _storeReviews = [];
 
     private DateOnly Today => ClinicTime.LocalDate(_now, _zone);
 
@@ -89,7 +91,6 @@ public sealed class DemoDataSeeder(
         _labs = DemoPeople.Labs.Take(_seed.Labs).Select((l, i) => new OpenLab(l, CreateLab(l, i + 1))).ToList();
         _stores = DemoPeople.Stores.Take(_seed.Stores).Select((s, i) => CreateStore(s, i + 1)).ToList();
         var owners = DemoPeople.Households.Take(_seed.Owners).Select((h, i) => CreateHousehold(h, i + 1)).ToList();
-        (_vetReviews, _labReviews, _storeReviews) = (new(DemoCare.VetReviews), new(DemoCare.LabReviews), new(DemoCare.StoreReviews));
 
         db.AddRange(_vets.Select(v => v.Vet));
         db.AddRange(_stores);
@@ -101,6 +102,7 @@ public sealed class DemoDataSeeder(
         }
 
         KeepStaffBusy();
+        LetOwnersTalk();
         SettleWallets(owners);
         await CreateAccountsAsync(owners);
 
@@ -312,12 +314,13 @@ public sealed class DemoDataSeeder(
         Settle(patient.Owner, appointment.VetPayment, refunded => LedgerText.VetVisit(patient.Pet.Name, vet.Vet.VetName, Local(at), refunded),
             booked, refundedAt: status.IsRefunded() ? closed : null);
 
-        if (status == AppointmentStatus.Completed && Chance(0.6) && Review(_vetReviews, patient.Pet, closed) is { } review)
+        if (status == AppointmentStatus.Completed && Chance(0.6) && ReviewedAfter(closed) is { } reviewed)
         {
-            appointment.VetReview = new VetReview
+            appointment.VetReview = new VetReview { PetOwner = patient.Owner, Vet = vet.Vet, Rating = Stars(), ReviewDateTime = reviewed };
+            if (!byVideo) // what people say is about the clinic, too
             {
-                PetOwner = patient.Owner, Vet = vet.Vet, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
-            };
+                _vetReviews.Add((patient.Owner, patient.Pet, appointment.VetReview));
+            }
         }
 
         return appointment;
@@ -375,12 +378,10 @@ public sealed class DemoDataSeeder(
         Settle(patient.Owner, appointment.LabPayment, refunded => LedgerText.LabTests(patient.Pet.Name, lab.Lab.LabName, refunded), booked,
             refundedAt: status.IsRefunded() ? closed : null);
 
-        if (status == AppointmentStatus.Completed && Chance(0.5) && Review(_labReviews, patient.Pet, closed) is { } review)
+        if (status == AppointmentStatus.Completed && Chance(0.5) && ReviewedAfter(closed) is { } reviewed)
         {
-            appointment.LabReview = new LabReview
-            {
-                PetOwner = patient.Owner, Lab = lab.Lab, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
-            };
+            appointment.LabReview = new LabReview { PetOwner = patient.Owner, Lab = lab.Lab, Rating = Stars(), ReviewDateTime = reviewed };
+            _labReviews.Add((patient.Owner, patient.Pet, appointment.LabReview));
         }
     }
 
@@ -429,12 +430,10 @@ public sealed class DemoDataSeeder(
         Settle(owner, order.StorePayment, refunded => LedgerText.Medicine(store.StoreName, refunded), placed,
             refundedAt: status == OrderStatus.Cancelled ? placed.AddHours(3) : null);
 
-        if (delivered is { } received && Chance(0.4) && Review(_storeReviews, owner.Pets.First(), received) is { } review)
+        if (delivered is { } received && Chance(0.4) && ReviewedAfter(received) is { } reviewed)
         {
-            order.StoreReview = new StoreReview
-            {
-                PetOwner = owner, Store = store, Rating = review.Stars, Comments = review.Text, ReviewDateTime = review.At,
-            };
+            order.StoreReview = new StoreReview { PetOwner = owner, Store = store, Rating = Stars(), ReviewDateTime = reviewed };
+            _storeReviews.Add((owner, owner.Pets.First(), order.StoreReview));
         }
     }
 
@@ -649,18 +648,39 @@ public sealed class DemoDataSeeder(
         return (booked, status, status.IsRefunded() ? booked + ((at - booked) / 2) : over);
     }
 
-    /// <summary>The next thing someone has to say, or just stars once everything has been said.</summary>
-    private (int Stars, string? Text, DateTime At)? Review(Queue<(int Stars, string Text)> comments, Pet pet, DateTime after)
+    /// <summary>When someone gets round to a review: within two days, awake. Null while that is still to come.</summary>
+    private DateTime? ReviewedAfter(DateTime over)
     {
-        var at = after.AddHours(_random.Next(2, 40));
-        if (at > _now)
+        var at = Awake(over.AddHours(_random.Next(2, 40)).AddMinutes(_random.Next(60)));
+        return at < _now ? at : null;
+    }
+
+    private int Stars() => Pick([5, 5, 5, 4, 4, 3]);
+
+    /// <summary>
+    /// Most people leave stars. What was said in words goes to the latest reviews, which the pages show first, and each
+    /// time to whoever said the least so far, or one busy household would do all the talking.
+    /// </summary>
+    private void LetOwnersTalk()
+    {
+        var said = new Dictionary<PetOwner, int>();
+        void Hand<T>(IReadOnlyList<(PetOwner By, Pet Pet, T Review)> reviews, IReadOnlyList<(int Stars, string Text)> texts,
+            Func<T, DateTime> at, Action<T, int, string> say)
         {
-            return null;
+            var latest = reviews.OrderByDescending(r => at(r.Review)).Take(texts.Count * 2)
+                .Select((r, i) => (r.By, r.Pet, r.Review, Place: i)).ToList();
+            foreach (var (stars, text) in texts.Take(latest.Count))
+            {
+                var next = latest.OrderBy(r => said.GetValueOrDefault(r.By)).ThenBy(r => r.Place).First();
+                latest.Remove(next);
+                said[next.By] = said.GetValueOrDefault(next.By) + 1;
+                say(next.Review, stars, text.Replace("{pet}", next.Pet.Name));
+            }
         }
 
-        return comments.TryDequeue(out var comment)
-            ? (comment.Stars, comment.Text.Replace("{pet}", pet.Name), at)
-            : (Pick([5, 5, 5, 4, 4, 3]), null, at);
+        Hand(_vetReviews, DemoCare.VetReviews, r => r.ReviewDateTime, (r, stars, text) => (r.Rating, r.Comments) = (stars, text));
+        Hand(_labReviews, DemoCare.LabReviews, r => r.ReviewDateTime, (r, stars, text) => (r.Rating, r.Comments) = (stars, text));
+        Hand(_storeReviews, DemoCare.StoreReviews, r => r.ReviewDateTime, (r, stars, text) => (r.Rating, r.Comments) = (stars, text));
     }
 
     /// <summary>The same moment, or the next morning when most people are asleep.</summary>
