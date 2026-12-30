@@ -11,18 +11,27 @@ import { VisitStepComponent } from '../../../shared/components/appointment-rows/
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { load } from '../../../shared/load';
 import { patientFacts } from '../../../shared/pet';
-import { plural } from '../../../shared/pipes/plural.pipe';
+import { PluralPipe, plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 
 /** A lab's day: the results owners are waiting for, requests to answer, and who comes in next. */
 @Component({
   selector: 'app-lab-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AppointmentRowsComponent, LoadStateComponent, VisitStepComponent, WhenPipe],
+  imports: [
+    RouterLink,
+    AppointmentRowsComponent,
+    LoadStateComponent,
+    PluralPipe,
+    VisitStepComponent,
+    WhenPipe,
+  ],
   templateUrl: './lab-home.component.html',
   styles: [
     `
       dl {
+        display: grid;
+        gap: 0.6rem;
         margin-top: 0.9rem;
       }
       dt {
@@ -32,9 +41,6 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
       dd {
         font-weight: 600;
 
-        & + dt {
-          margin-top: 0.6rem;
-        }
         &.notes {
           font-weight: 400;
           overflow-wrap: anywhere;
@@ -87,18 +93,18 @@ export class LabHomeComponent {
     () => this.upNext()?.petId,
     (id) => (id ? this.pets.getById(id) : of(undefined)),
   );
-  protected readonly facts = patientFacts;
+  protected readonly about = patientFacts;
 
   /** The results first: an owner is waiting for each of them. */
-  protected readonly summary = computed(() => {
+  protected readonly facts = computed((): string[] => {
     const visits = this.ahead()?.filter((v) => daysUntil(v.at) === 0);
-    if (!visits || !this.unfinished.value()) return '';
+    if (!visits || !this.unfinished.value()) return [];
     const missing = this.results().reduce((sum, v) => sum + v.resultsMissing, 0);
-    const results = missing ? `, ${plural(missing, 'result')} to enter` : '';
-    if (!visits.length) return results || ', no more visits today';
-    const toCome = `, ${plural(visits.length, 'visit')} to come`;
-    if (results) return results + toCome;
-    return `${toCome}, ${visits.length > 1 ? 'the next ' : ''}at ${formatTime(visits[0].at)}`;
+    const results = missing ? [`${plural(missing, 'result')} to enter`] : [];
+    if (!visits.length) return missing ? results : ['No more visits today'];
+    const toCome = `${plural(visits.length, 'visit')} to come`;
+    if (missing) return [...results, toCome];
+    return [`${toCome}, ${visits.length > 1 ? 'the next ' : ''}at ${formatTime(visits[0].at)}`];
   });
 
   /** After a visit moved on: it may stand in another list now. */

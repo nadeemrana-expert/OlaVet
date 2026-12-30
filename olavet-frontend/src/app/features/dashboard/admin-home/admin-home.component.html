@@ -1,16 +1,15 @@
 <div class="page-header">
   <div>
     <h1>Overview</h1>
-    <p class="subtitle">{{ now() | when: 'weekday' }}{{ summary() }}</p>
-    @if (unfinished().length) {
-      <p class="unfinished">
-        @for (item of unfinished(); track item.what) {
-          <a [routerLink]="item.link" [queryParams]="item.query">{{ item.what }}</a>{{
-            $last ? '' : ', '
-          }}
-        }
-      </p>
-    }
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      @for (fact of facts(); track fact) {
+        <span>{{ fact }}</span>
+      }
+      @for (item of unfinished(); track item.what) {
+        <a [routerLink]="item.link" [queryParams]="item.query">{{ item.what }}</a>
+      }
+    </p>
   </div>
 </div>
 

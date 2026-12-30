@@ -1,7 +1,12 @@
 <div class="page-header">
   <div>
     <h1>Today</h1>
-    <p class="subtitle">{{ now() | when: 'weekday' }}{{ summary() }}</p>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      @for (fact of facts(); track fact) {
+        <span>{{ fact }}</span>
+      }
+    </p>
   </div>
 </div>
 

@@ -73,6 +73,13 @@ app-pet-avatar {
 .who {
   grid-area: who;
 
+  // Two names don't fit beside the pet's: under the reason, as on a phone.
+  @container (min-width: 521px) and (max-width: 720px) {
+    &:has(span + span) {
+      grid-area: 3 / 3 / auto / 5;
+    }
+  }
+
   span + span::before {
     content: ', ';
   }
@@ -113,9 +120,6 @@ app-pet-avatar {
   --ink: var(--ink-soft);
   color: var(--ink);
 
-  .row-title {
-    font-weight: 500;
-  }
   app-pet-avatar {
     opacity: 0.6;
   }
@@ -142,8 +146,6 @@ li.now {
   color: var(--warn);
   font-size: var(--text-s);
   font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
 
   &::after {
     content: '';
@@ -267,8 +269,11 @@ li:has(+ .now)::after {
     grid-area: edge;
     display: grid;
     align-content: start;
-    gap: 10px;
     text-align: right;
+
+    &:has(.btn-sm) {
+      gap: 10px;
+    }
   }
   .at,
   .end {

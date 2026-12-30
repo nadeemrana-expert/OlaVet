@@ -57,7 +57,7 @@ describe('StoreHomeComponent', () => {
       order(6, 'Confirmed'),
       order(7, 'Dispatched'),
     ]);
-    expect(page.text).toContain('3 orders to deliver, 1 late');
+    expect(page.text).toContain('3 orders to deliver 1 late');
     expect(page.all('.item')).toEqual(['2 × Doxycycline 100 mg', '2 × Doxycycline 100 mg']);
   });
 

@@ -77,7 +77,7 @@ export class VetHomeComponent {
   protected readonly summary = computed(() => {
     const visits = this.today.value();
     if (!visits) return '';
-    return visits.length ? plural(visits.length, 'visit') : 'no visits';
+    return visits.length ? plural(visits.length, 'visit') : 'No visits';
   });
 
   /** After a visit moved on: it may stand in another list now. */

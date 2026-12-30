@@ -51,11 +51,14 @@ export class AdminHomeComponent {
   private readonly today = computed(() => clinicDay(this.now()));
 
   private readonly counts = load(() => this.dashboard.getAppointmentStats());
-  protected readonly summary = computed(() => {
+  /** Of today. */
+  protected readonly facts = computed((): string[] => {
     const counts = this.counts.value();
-    if (!counts) return '';
-    const visits = plural(counts.vetAppointments.today, 'vet visit');
-    return `, ${visits} and ${plural(counts.labAppointments.today, 'lab visit')} today`;
+    if (!counts) return [];
+    return [
+      plural(counts.vetAppointments.today, 'vet visit'),
+      plural(counts.labAppointments.today, 'lab visit'),
+    ];
   });
 
   /** Nobody answered these yet: how many of each kind, and whichever comes soonest. */
@@ -94,7 +97,7 @@ export class AdminHomeComponent {
     });
     return [
       { count: open.vet, of: 'vet visit', how: 'not closed', ...visits('vet') },
-      { count: open.lab, of: 'lab visit', how: 'unfinished', ...visits('lab') },
+      { count: open.lab, of: 'lab visit', how: 'not closed', ...visits('lab') },
       { count: late, of: 'order', how: 'late', link: '/orders', query: {} },
     ]
       .filter((item) => item.count)

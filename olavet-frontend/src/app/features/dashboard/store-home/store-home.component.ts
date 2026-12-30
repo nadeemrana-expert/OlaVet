@@ -47,12 +47,12 @@ export class StoreHomeComponent {
       : of([]),
   );
 
-  protected readonly summary = computed(() => {
+  protected readonly facts = computed((): string[] => {
     const open = this.orders.value();
-    if (!open) return '';
-    if (!open.totalCount) return ', every order delivered';
+    if (!open) return [];
+    if (!open.totalCount) return ['Every order delivered'];
     const late = open.items.filter((order) => isLate(order, this.now())).length;
-    return `, ${plural(open.totalCount, 'order')} to deliver${late ? `, ${late} late` : ''}`;
+    return [`${plural(open.totalCount, 'order')} to deliver`, ...(late ? [`${late} late`] : [])];
   });
 }
 

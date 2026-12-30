@@ -73,6 +73,7 @@ body {
   color: var(--ink);
   background: var(--surface);
   -webkit-font-smoothing: antialiased;
+  text-wrap: pretty; /* no single word on a last line */
 }
 h1,
 h2,

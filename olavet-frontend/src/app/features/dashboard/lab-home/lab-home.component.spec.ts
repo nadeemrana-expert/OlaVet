@@ -59,7 +59,7 @@ describe('LabHomeComponent', () => {
       ],
     });
 
-    expect(page.all('.subtitle')).toEqual(['Wed 30 Dec, 3 results to enter, 1 visit to come']);
+    expect(page.all('.meta > *')).toEqual(['Wed 30 Dec', '3 results to enter', '1 visit to come']);
     const [results, comingIn] = [...page.screen.querySelectorAll('app-appointment-rows')];
     const names = (of: Element) =>
       [...of.querySelectorAll('.row-title')].map((e) => e.textContent?.trim());
@@ -72,7 +72,7 @@ describe('LabHomeComponent', () => {
     expect(names(comingIn)).toEqual(['Misty', 'Simba']);
     expect(page.all('.next .row-title')).toEqual(['Misty']);
     expect(page.all('.panel')).toEqual([
-      'Up next: Misty Cat, Persian, 4 kg Today, 1:00 PM Urinalysis Ann Owner says Nervous around dogs',
+      'Up next: Misty Cat, Persian, 4 kg Ann Owner says Nervous around dogs',
     ]);
   });
 
@@ -80,23 +80,25 @@ describe('LabHomeComponent', () => {
     const [first, second] = ['2026-12-30T08:00:00Z', '2026-12-30T09:00:00Z'].map((at) =>
       labVisit(at, 'Confirmed', 'Misty'),
     );
-    const subtitle = async (lists: Parameters<typeof open>[0]) => {
-      const text = (await open(lists)).all('.subtitle')[0];
+    const facts = async (lists: Parameters<typeof open>[0]) => {
+      const text = (await open(lists)).all('.meta > *').slice(1);
       TestBed.resetTestingModule();
       return text;
     };
-    expect(await subtitle({ confirmed: [first, second] })).toBe(
-      'Wed 30 Dec, 2 visits to come, the next at 1:00 PM',
-    );
-    expect(await subtitle({ confirmed: [first] })).toBe('Wed 30 Dec, 1 visit to come, at 1:00 PM');
-    expect(await subtitle({})).toBe('Wed 30 Dec, no more visits today');
+    expect(await facts({ confirmed: [first, second] })).toEqual([
+      '2 visits to come, the next at 1:00 PM',
+    ]);
+    expect(await facts({ confirmed: [first] })).toEqual(['1 visit to come, at 1:00 PM']);
+    expect(await facts({})).toEqual(['No more visits today']);
     const past = labVisit('2026-12-28T04:00:00Z', 'Confirmed', 'Max');
-    expect(await subtitle({ unfinished: [past] })).toBe('Wed 30 Dec, 1 result to enter');
+    expect(await facts({ unfinished: [past] })).toEqual(['1 result to enter']);
   });
 
   it("doesn't say that nobody is booked while requests wait for an answer", async () => {
     const page = await open({ requests: [labVisit('2026-12-31T04:00:00Z', 'Pending', 'Max')] });
     expect(page.all('.empty-line')).toEqual(['No visit is confirmed yet.']);
+    expect(page.all('.meta a')).toEqual(['1 request to answer']);
+    expect(page.all('h2')).toEqual(['Coming in', 'A request to answer']);
     expect(page.all('.side')).toEqual([]);
   });
 });

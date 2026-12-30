@@ -1,11 +1,8 @@
 <div class="page-header">
   <h1>Next visit</h1>
-  <div class="actions">
-    <a routerLink="/stores" class="btn btn-outline">Order medicine</a>
-    <a routerLink="/appointments/new" class="btn btn-primary">
-      <app-icon name="plus" /> Book a visit
-    </a>
-  </div>
+  <a routerLink="/appointments/new" class="btn btn-primary">
+    <app-icon name="plus" /> Book a visit
+  </a>
 </div>
 
 <div class="with-side">
@@ -95,7 +92,10 @@
 
   <aside class="side">
     <section class="panel">
-      <h2>Medicine ordered</h2>
+      <div class="section-head">
+        <h2>Medicine ordered</h2>
+        <a routerLink="/stores">Pharmacies</a>
+      </div>
       @if (orders.value(); as orders) {
         <ul class="orders">
           @for (order of orders; track order.medicineOrderId) {

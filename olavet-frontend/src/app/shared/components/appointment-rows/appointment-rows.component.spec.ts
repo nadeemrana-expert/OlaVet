@@ -172,12 +172,12 @@ describe('AppointmentRowsComponent', () => {
       host.items.set([...morning, at('2026-12-30T06:00:00Z')]);
     });
     expect(texts('.fold, .now, .at')).toEqual([
-      'Show 4 done today',
+      'Show 4 done',
       '7:00 AM',
       'Now: 10:00 AM',
       '11:00 AM',
     ]);
-    press(element, 'Show 4 done today');
+    press(element, 'Show 4 done');
     await fixture.whenStable();
     expect(texts('.row-title')).toHaveLength(6);
     expect(texts('.fold')).toEqual([]);

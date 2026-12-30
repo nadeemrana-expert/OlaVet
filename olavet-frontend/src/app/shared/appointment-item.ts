@@ -4,7 +4,7 @@ import {
   PagedResult,
   VetAppointment,
 } from '../core/models';
-import { unbroken } from './text';
+import { address, unbroken } from './text';
 
 /** A vet visit or a lab visit, as every list shows it. */
 export interface AppointmentItem {
@@ -39,7 +39,7 @@ export function appointmentItem(a: VetAppointment | LabAppointmentSummary): Appo
     petSpecies: a.petSpecies,
     petColor: a.petColor,
     ownerName: a.ownerName,
-    location: a.location && unbroken(a.location),
+    location: a.location && address(a.location),
     notes: a.notes,
   };
   return 'vetAppointmentId' in a
@@ -59,7 +59,7 @@ export function appointmentItem(a: VetAppointment | LabAppointmentSummary): Appo
         id: a.labAppointmentId,
         link: ['/appointments', 'lab', a.labAppointmentId],
         provider: a.labName,
-        what: a.tests.map((t) => t.testName).join(', ') || 'Lab tests',
+        what: a.tests.map((t) => unbroken(t.testName)).join(', ') || 'Lab tests',
         byVideo: false,
         resultsMissing: a.tests.filter((t) => !t.testResult && !t.resultFile).length,
       };

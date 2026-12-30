@@ -83,11 +83,13 @@ describe('AdminHomeComponent', () => {
       vetOpen: 3,
       labOpen: 1,
     });
-    expect(page.all('.subtitle')).toEqual(['Wed 30 Dec, 14 vet visits and 1 lab visit today']);
-    expect(page.all('.unfinished')).toEqual([
-      '3 vet visits not closed, 1 lab visit unfinished, 1 order late',
+    expect(page.all('.meta span')).toEqual(['Wed 30 Dec', '14 vet visits', '1 lab visit']);
+    expect(page.all('.meta a')).toEqual([
+      '3 vet visits not closed',
+      '1 lab visit not closed',
+      '1 order late',
     ]);
-    const links = [...page.screen.querySelectorAll('.unfinished a')];
+    const links = [...page.screen.querySelectorAll('.meta a')];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/appointments?kind=vet&when=history&status=Confirmed',
       '/appointments?kind=lab&when=history&status=Confirmed',

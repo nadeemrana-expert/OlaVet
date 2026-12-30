@@ -1,7 +1,17 @@
 <div class="page-header">
   <div>
     <h1>Today</h1>
-    <p class="subtitle">{{ now() | when: 'weekday' }}{{ summary() }}</p>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      @for (fact of facts(); track fact) {
+        <span>{{ fact }}</span>
+      }
+      @if (requests.value()?.totalCount; as count) {
+        <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+          >{{ count | plural: 'request' }} to answer</a
+        >
+      }
+    </p>
   </div>
 </div>
 
@@ -17,6 +27,24 @@
         </app-appointment-rows>
       </section>
     }
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Coming in</h2>
+        <a routerLink="/appointments">All visits</a>
+      </div>
+      @if (ahead(); as visits) {
+        @if (visits.length) {
+          <app-appointment-rows [items]="visits.slice(0, 8)" [next]="next()" />
+        } @else {
+          <p class="empty-line">
+            {{ requests.value()?.totalCount ? 'No visit is confirmed yet.' : 'Nobody is booked.' }}
+          </p>
+        }
+      } @else {
+        <app-load-state [of]="confirmed" what="Your visits" />
+      }
+    </section>
 
     @if (requests.value(); as page) {
       @if (page.totalCount) {
@@ -37,24 +65,6 @@
         </section>
       }
     }
-
-    <section class="section">
-      <div class="section-head">
-        <h2>Coming in</h2>
-        <a routerLink="/appointments">All visits</a>
-      </div>
-      @if (ahead(); as visits) {
-        @if (visits.length) {
-          <app-appointment-rows [items]="visits.slice(0, 8)" [next]="next()" />
-        } @else {
-          <p class="empty-line">
-            {{ requests.value()?.totalCount ? 'No visit is confirmed yet.' : 'Nobody is booked.' }}
-          </p>
-        }
-      } @else {
-        <app-load-state [of]="confirmed" what="Your visits" />
-      }
-    </section>
   </div>
 
   @if (upNext(); as visit) {
@@ -62,13 +72,15 @@
       <section class="panel">
         <h2>Up next: {{ visit.petName }}</h2>
         @if (pet.value(); as pet) {
-          <p>{{ facts(pet) }}</p>
+          <p>{{ about(pet) }}</p>
         }
         <dl>
-          <div class="booked">
-            <dt>{{ visit.at | when }}</dt>
-            <dd>{{ visit.what }}</dd>
-          </div>
+          @if (!next()) {
+            <div class="booked">
+              <dt>{{ visit.at | when }}</dt>
+              <dd>{{ visit.what }}</dd>
+            </div>
+          }
           @if (visit.notes) {
             <div>
               <dt>{{ visit.ownerName }} says</dt>

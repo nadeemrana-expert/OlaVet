@@ -4,6 +4,13 @@
  */
 export const unbroken = (text: string): string => text.replace(/-(?=\w)/g, '-\u2060');
 
+/** For showing an address: short parts such as "Valencia Town" stay whole, a long one may still wrap. */
+export const address = (text: string): string =>
+  unbroken(text)
+    .split(', ')
+    .map((part) => (part.length > 22 ? part : part.replaceAll(' ', '\u00a0')))
+    .join(', ');
+
 /** "340 kB", "1.2 MB", with a space that keeps them together. */
 export function fileSize(bytes: number): string {
   const mb = bytes / 1024 / 1024;

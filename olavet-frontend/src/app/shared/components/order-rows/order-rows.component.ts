@@ -18,7 +18,7 @@ import { isLate, medicineLabel, orderSummary } from '../../medicine';
 import { MoneyPipe } from '../../pipes/money.pipe';
 import { plural } from '../../pipes/plural.pipe';
 import { WhenPipe } from '../../pipes/when.pipe';
-import { unbroken } from '../../text';
+import { address } from '../../text';
 import { IconComponent } from '../icon/icon.component';
 import { StatusComponent } from '../status/status.component';
 
@@ -103,7 +103,7 @@ export class OrderRowsComponent {
 
   /** Where it goes, for the pharmacy that sends it; which pharmacy that is, for an admin. */
   protected place(order: MedicineOrderSummary): string | undefined {
-    if (this.auth.hasRole(RoleNames.StoreManager)) return unbroken(order.deliveryAddress ?? '');
+    if (this.auth.hasRole(RoleNames.StoreManager)) return address(order.deliveryAddress ?? '');
     return this.auth.hasRole(RoleNames.Admin) ? order.store?.storeName : undefined;
   }
 

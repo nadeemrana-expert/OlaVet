@@ -58,7 +58,7 @@ describe('VetHomeComponent', () => {
     const request = visit('2026-12-30T09:00:00Z', 'Pending', 'Zoya');
     const page = await open({ requests: [request] });
     expect(page.all('.meta a')).toEqual(['1 request to answer']);
-    expect(page.all('h2')).toEqual(["Today's visits", 'A request to answer']);
+    expect(page.all('h2')).toEqual(['Visits', 'A request to answer']);
     await page.press('Confirm');
     await page.answer(`/appointments/vet/${request.vetAppointmentId}/status`, {});
     await page.answer('/appointments/vet', pageOf([]), { status: 'Pending' });
@@ -91,7 +91,7 @@ describe('VetHomeComponent', () => {
 
   it('says so when the day is free', async () => {
     const page = await open({});
-    expect(page.all('.meta span')).toEqual(['Wed 30 Dec', 'no visits']);
+    expect(page.all('.meta span')).toEqual(['Wed 30 Dec', 'No visits']);
     expect(page.text).toContain('Nobody is booked for today');
   });
 });
