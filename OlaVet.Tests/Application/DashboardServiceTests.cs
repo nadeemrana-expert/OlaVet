@@ -72,6 +72,25 @@ public sealed class DashboardServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CountsPerPeriod_LeaveOutWhatWasCalledOff()
+    {
+        Vet(_rex, Now.UtcDateTime.AddHours(1), AppointmentStatus.Confirmed);
+        Vet(_rex, Now.UtcDateTime.AddHours(-1), AppointmentStatus.NoShow);
+        Vet(_tom, Now.UtcDateTime.AddHours(2), AppointmentStatus.Cancelled);
+        Vet(_tom, Now.UtcDateTime.AddHours(3), AppointmentStatus.Rejected);
+        _db.LabAppointments.AddRange(
+            new LabAppointment { Pet = _rex, PetOwner = _ann, Lab = _lab, AppointmentDateTime = Now.UtcDateTime, Status = AppointmentStatus.Confirmed },
+            new LabAppointment { Pet = _rex, PetOwner = _ann, Lab = _lab, AppointmentDateTime = Now.UtcDateTime, Status = AppointmentStatus.Cancelled });
+        await _db.SaveChangesAsync();
+
+        var stats = (await As(FakeCurrentUser.Admin()).GetAppointmentStatsAsync()).Data!;
+        stats.VetAppointments.Should().BeEquivalentTo(new { Today = 2, ThisWeek = 2, ThisMonth = 2, Cancelled = 1, Rejected = 1 });
+        stats.LabAppointments.Should().BeEquivalentTo(new { Today = 1, ThisWeek = 1, ThisMonth = 1 });
+        ((VetStatsDto)(await As(FakeCurrentUser.Vet(_ali.VetId)).GetStatsAsync()).Data!).Should()
+            .BeEquivalentTo(new { TodayAppointments = 2, WeekAppointments = 2, VetAppointments = 4 });
+    }
+
+    [Fact]
     public async Task Stats_ForLabTechniciansAndStoreManagers_CoverOnlyTheirLabOrStore()
     {
         var mine = new LabAppointment { Pet = _rex, PetOwner = _ann, Lab = _lab, Status = AppointmentStatus.Confirmed };

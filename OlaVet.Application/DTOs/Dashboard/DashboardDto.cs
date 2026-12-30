@@ -27,7 +27,8 @@ public record PetOwnerStatsDto(
     int Pets, int VetAppointments, int LabAppointments, int MedicineOrders,
     int UpcomingAppointments, decimal WalletBalance) : DashboardStatsDto("PetOwner");
 
-/// <param name="WeekAppointments">The last 7 local days, today included.</param>
+/// <param name="TodayAppointments">Those that take place: not cancelled or rejected.</param>
+/// <param name="WeekAppointments">The last 7 local days, today included; again without what was called off.</param>
 /// <param name="TotalPatients">Distinct pets the vet has had appointments with.</param>
 public record VetStatsDto(
     int TodayAppointments, int WeekAppointments, int VetAppointments, int TotalPatients) : DashboardStatsDto("Vet");
@@ -40,8 +41,9 @@ public record LabTechnicianStatsDto(int LabAppointments, int PendingTests, int C
 public record StoreManagerStatsDto(int MedicineOrders, int PendingOrders, int Medicines) : DashboardStatsDto("StoreManager");
 
 /// <summary>
-/// Appointment counts. ThisWeek / ThisMonth are the last 7 / 30 local days, today included. Scheduled is Pending or
-/// Confirmed; together with the other four statuses it adds up to every appointment.
+/// Appointment counts. Today, ThisWeek and ThisMonth (the last 7 / 30 local days, today included) leave out what was
+/// cancelled or rejected: nobody comes to those. Scheduled is Pending or Confirmed; together with the other four
+/// statuses it adds up to every appointment.
 /// </summary>
 public record AppointmentCountsDto(
     int Today, int ThisWeek, int ThisMonth, int Completed, int Scheduled, int Cancelled, int Rejected, int NoShow);
