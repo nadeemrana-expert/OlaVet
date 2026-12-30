@@ -141,8 +141,12 @@ img {
   min-height: 42px;
   margin-bottom: 1.5rem;
 
+  /* A title is as tall as a button too: it stands at the same height with a button, a line under it, or neither. */
+  h1 {
+    padding-block: calc((42px - 1.2em) / 2);
+  }
   .subtitle {
-    margin-top: 0.3rem;
+    margin-top: 0.1rem;
     color: var(--ink-soft);
   }
   /* More than one thing to do here: the main one last, where the eye ends. */
@@ -584,6 +588,17 @@ img {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  /* What opens a page ends in an arrow, where there is room for one. */
+  .go {
+    align-self: center;
+    justify-self: end;
+    margin-right: -6px; /* its arrow stands well inside its box */
+    color: var(--ink-soft);
+
+    @media (max-width: 640px) {
+      display: none;
+    }
   }
 }
 /* The whole row opens what its title links to; anything else to press lies on top of that. */

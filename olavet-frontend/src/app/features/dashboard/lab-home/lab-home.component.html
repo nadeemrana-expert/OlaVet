@@ -41,7 +41,7 @@
     <section class="section">
       <div class="section-head">
         <h2>Coming in</h2>
-        <a routerLink="/appointments">All appointments</a>
+        <a routerLink="/appointments">All visits</a>
       </div>
       @if (ahead(); as visits) {
         @if (visits.length) {
@@ -52,7 +52,7 @@
           </p>
         }
       } @else {
-        <app-load-state [of]="confirmed" what="Your appointments" />
+        <app-load-state [of]="confirmed" what="Your visits" />
       }
     </section>
   </div>

@@ -19,6 +19,7 @@ import { Clock } from '../../clock';
 import { WhenPipe } from '../../pipes/when.pipe';
 import { IconComponent } from '../icon/icon.component';
 import { PetAvatarComponent } from '../pet-avatar/pet-avatar.component';
+import { StatusComponent } from '../status/status.component';
 import { VisitStatusComponent } from './visit-status.component';
 
 /** More visits than this that are over, and they fold into one row. */
@@ -49,6 +50,7 @@ interface Group {
     RouterLink,
     IconComponent,
     PetAvatarComponent,
+    StatusComponent,
     VisitStatusComponent,
     WhenPipe,
   ],
@@ -62,8 +64,10 @@ export class AppointmentRowsComponent {
 
   /** In order of time, when they stand under days. */
   readonly items = input.required<AppointmentItem[]>();
-  /** As an appointment book, for what is ahead: each day once, beside or above its visits. */
+  /** As an appointment book: each day once, beside or above its visits. */
   readonly byDay = input(false, { transform: booleanAttribute });
+  /** What has been: no visit in it is done, next or still to come. */
+  readonly past = input(false, { transform: booleanAttribute });
   /** All of today, which the heading above the list says: only the time. */
   readonly timeOnly = input(false, { transform: booleanAttribute });
   /** The level of the day headings: one below the heading the list stands under. */
@@ -78,12 +82,14 @@ export class AppointmentRowsComponent {
   /** The reader asked for the visits of today that are over. */
   protected readonly unfolded = signal(false);
   protected readonly timed = computed(() => this.byDay() || this.timeOnly());
+  /** Today's visits stand in it among those still to come. */
+  private readonly aroundNow = computed(() => this.timed() && !this.past());
   protected readonly groups = computed((): Group[] => {
     const now = this.clock.now();
     const group = (day: string, items: AppointmentItem[]): Group => {
       const distance = day ? daysUntil(day, now) : 0;
       const plain = { day, near: Math.abs(distance) <= 1, items, nowAt: -1, folded: 0 };
-      return this.timed() && distance === 0 ? this.today(plain, now) : plain;
+      return this.aroundNow() && distance === 0 ? this.today(plain, now) : plain;
     };
     if (!this.byDay()) return [group('', this.items())];
 
@@ -97,7 +103,7 @@ export class AppointmentRowsComponent {
 
   /** Among today's visits: over and closed. One that is still open needs someone, so it stays in sight. */
   protected closed(item: AppointmentItem): boolean {
-    return this.timed() && !isOpen(item) && isOver(item, this.clock.now());
+    return this.aroundNow() && !isOpen(item) && isOver(item, this.clock.now());
   }
 
   /** Who is on the other side of it: owners see the vet or lab, staff see the owner, admins both. */

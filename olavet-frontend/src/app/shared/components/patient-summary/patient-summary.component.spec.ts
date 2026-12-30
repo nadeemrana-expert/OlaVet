@@ -36,7 +36,7 @@ describe('PatientSummaryComponent', () => {
       },
     ]);
     expect(textOf(element)).toBe(
-      'Persian, female, 4.2 kg Last record, Thu 12 Nov Ear infection Drops twice a day All records',
+      'Cat, Persian, female, 4.2 kg Last record, Thu 12 Nov Ear infection Drops twice a day All records',
     );
     expect(element.querySelector('a')!.getAttribute('href')).toBe('/medical-records?petId=3');
   });
@@ -44,6 +44,6 @@ describe('PatientSummaryComponent', () => {
   it('says so when there is nothing on record, and nothing when the records are not theirs to see', async () => {
     expect(textOf(await show([]))).toContain('No medical records yet.');
     TestBed.resetTestingModule();
-    expect(textOf(await show(null))).toBe('Persian, female, 4.2 kg');
+    expect(textOf(await show(null))).toBe('Cat, Persian, female, 4.2 kg');
   });
 });

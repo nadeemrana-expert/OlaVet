@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { MedicalRecordService } from '../../../core/services/medical-record.service';
 import { PetService } from '../../../core/services/pet.service';
 import { load } from '../../load';
-import { petFacts } from '../../pet';
+import { patientFacts } from '../../pet';
 import { WhenPipe } from '../../pipes/when.pipe';
 
 /** What a vet wants to know before a pet comes in: what it is, its weight, and what was found the last time. */
@@ -74,7 +74,7 @@ export class PatientSummaryComponent {
   protected readonly pet = load(this.petId, (id) => this.pets.getById(id));
   protected readonly records = load(this.petId, (id) => this.medicalRecords.getByPet(id));
 
-  protected readonly facts = petFacts;
+  protected readonly facts = patientFacts;
   /** The newest one that says something about its health: an invoice alone doesn't. */
   protected readonly last = computed(() =>
     this.records.value()?.find((r) => r.diagnosis || r.treatmentDescription),

@@ -72,7 +72,7 @@ describe('LabHomeComponent', () => {
     expect(names(comingIn)).toEqual(['Misty', 'Simba']);
     expect(page.all('.next .row-title')).toEqual(['Misty']);
     expect(page.all('.panel')).toEqual([
-      'Up next: Misty Persian, 4 kg Today, 1:00 PM Urinalysis Ann Owner says Nervous around dogs',
+      'Up next: Misty Cat, Persian, 4 kg Today, 1:00 PM Urinalysis Ann Owner says Nervous around dogs',
     ]);
   });
 

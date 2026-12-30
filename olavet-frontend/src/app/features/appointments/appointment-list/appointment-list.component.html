@@ -1,5 +1,5 @@
 <div class="page-header">
-  <h1>Appointments</h1>
+  <h1>Visits</h1>
   @if (canBook) {
     <a routerLink="new" [queryParams]="{ kind: kind() }" class="btn btn-primary"
       ><app-icon name="plus" /> {{ kind() === 'lab' ? 'Book tests' : 'Book a visit' }}</a
@@ -29,20 +29,20 @@
 @if (filters.value().vetId) {
   <p class="notice" role="status">
     Only visits with {{ filteredVet() }}. Open one to cancel it, which refunds the owner.
-    <a routerLink="/appointments">Show all appointments</a>
+    <a routerLink="/appointments">Show all visits</a>
   </p>
 }
 @if (!together()) {
   <div class="toolbar">
     @if (bothKinds && !filters.value().vetId) {
-      <div class="segmented" role="group" aria-label="Kind of appointment">
+      <div class="segmented" role="group" aria-label="Kind of visit">
         <button
           type="button"
           [class.active]="kind() === 'vet'"
           [attr.aria-pressed]="kind() === 'vet'"
           (click)="filters.set({ kind: 'vet' })"
         >
-          {{ isVet ? 'Visits' : 'Vet visits' }}
+          Vet visits
         </button>
         <button
           type="button"
@@ -82,7 +82,8 @@
     <app-appointment-rows
       [class.stale]="list.loading()"
       [items]="page.items"
-      [byDay]="!isOwner && when() === 'upcoming'"
+      [byDay]="!isOwner"
+      [past]="when() === 'history'"
     >
       <ng-template #end let-item>
         <app-visit-step [item]="item" (done)="list.reload()" />
@@ -93,7 +94,7 @@
     <app-empty-state
       icon="search"
       title="Nothing matches"
-      message="No appointment fits this search and status."
+      message="No visit fits this search and status."
     >
       <button
         type="button"
@@ -106,7 +107,7 @@
   } @else if (when() === 'history') {
     <app-empty-state
       icon="calendar"
-      title="No past appointments"
+      title="No past visits"
       message="Visits move here once they are over."
     />
   } @else {
@@ -121,9 +122,9 @@
     />
   }
 } @else if (list.loading()) {
-  <app-loading-spinner message="Loading appointments…" />
+  <app-loading-spinner message="Loading visits…" />
 } @else {
-  <app-empty-state icon="error" title="Appointments could not be loaded">
+  <app-empty-state icon="error" title="Visits could not be loaded">
     <button type="button" class="btn btn-outline" (click)="list.reload()">Try again</button>
   </app-empty-state>
 }

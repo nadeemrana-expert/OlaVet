@@ -23,8 +23,8 @@ type Session = Pick<AuthResponse, 'roles' | 'vetId' | 'labId' | 'storeId'>;
  */
 export function navItemsFor(user: Session | null): NavItem[] {
   const is = (role: string) => user?.roles.includes(role) ?? false;
-  const appointments: NavItem = {
-    label: 'Appointments',
+  const visits: NavItem = {
+    label: 'Visits',
     icon: 'calendar',
     route: '/appointments',
     tab: 'Visits',
@@ -33,7 +33,7 @@ export function navItemsFor(user: Session | null): NavItem[] {
   if (is(RoleNames.Admin)) {
     return [
       home('Overview'),
-      { ...appointments, section: 'Care' },
+      { ...visits, section: 'Care' },
       { label: 'Pets', icon: 'paw', route: '/pets' },
       { label: 'Pet owners', icon: 'users', route: '/pet-owners', tab: 'Owners' },
       { label: 'Medical records', icon: 'records', route: '/medical-records' },
@@ -50,7 +50,7 @@ export function navItemsFor(user: Session | null): NavItem[] {
   if (is(RoleNames.Vet)) {
     return [
       home('Today'),
-      appointments,
+      visits,
       { label: 'Patients', icon: 'paw', route: '/pets', tab: 'Patients' },
       { label: 'Clients', icon: 'users', route: '/pet-owners' },
       { label: 'Medical records', icon: 'records', route: '/medical-records', tab: 'Records' },
@@ -62,8 +62,8 @@ export function navItemsFor(user: Session | null): NavItem[] {
   if (is(RoleNames.LabTechnician)) {
     return [
       home('Today'),
-      appointments,
-      ...own(user?.labId, { label: 'Tests and fees', icon: 'lab', route: '/labs', tab: 'Tests' }),
+      visits,
+      ...own(user?.labId, { label: 'Tests and fees', icon: 'lab', route: '/labs', tab: 'Fees' }),
       { label: 'Reviews', icon: 'star', route: '/reviews', tab: 'Reviews' },
     ];
   }
@@ -86,7 +86,7 @@ export function navItemsFor(user: Session | null): NavItem[] {
     return [
       home('Home'),
       { label: 'Pets', icon: 'paw', route: '/pets', tab: 'Pets' },
-      appointments,
+      visits,
       { label: 'Medical records', icon: 'records', route: '/medical-records' },
       { label: 'Find a vet', icon: 'vet', route: '/vets', section: 'Book and buy' },
       { label: 'Labs', icon: 'lab', route: '/labs' },

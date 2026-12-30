@@ -10,7 +10,7 @@ import { AppointmentRowsComponent } from '../../../shared/components/appointment
 import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { load } from '../../../shared/load';
-import { petFacts } from '../../../shared/pet';
+import { patientFacts } from '../../../shared/pet';
 import { plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 
@@ -87,7 +87,7 @@ export class LabHomeComponent {
     () => this.upNext()?.petId,
     (id) => (id ? this.pets.getById(id) : of(undefined)),
   );
-  protected readonly facts = petFacts;
+  protected readonly facts = patientFacts;
 
   /** The results first: an owner is waiting for each of them. */
   protected readonly summary = computed(() => {

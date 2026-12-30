@@ -48,7 +48,7 @@ describe('VisitStepComponent', () => {
     expect(says('Vet', { status: 'Pending', at: later })).toBe('Confirm Bruno, Today, 2:00 PM');
     expect(says('Vet', {})).toBe('Mark done Bruno, Today, 9:00 AM');
     expect(says('Vet', { at: later })).toBe('');
-    expect(says('Vet', { status: 'Completed' })).toBe('Completed');
+    expect(says('Vet', { status: 'Completed' })).toBe('');
   });
 
   it("leads a lab to the results that are missing, and doesn't confirm for a day that is gone", () => {
@@ -63,8 +63,14 @@ describe('VisitStepComponent', () => {
 
   it('shows where it stands to anyone who has no step to take', () => {
     expect(says('PetOwner', { status: 'Pending', at: '2026-12-31T09:00:00Z' })).toBe('Unconfirmed');
-    expect(says('Vet', { kind: 'lab', at: '2026-12-29T09:00:00Z' })).toBe('Not closed');
-    expect(says('Admin', { kind: 'lab', resultsMissing: 0 })).toContain('Mark done');
+    const missing = { kind: 'lab', at: '2026-12-29T09:00:00Z', resultsMissing: 1 } as const;
+    expect(says('Vet', missing)).toBe('No results yet');
+  });
+
+  it('leaves closing to the vet or lab until their day is over, then an admin can', () => {
+    expect(says('Admin', { at: '2026-12-30T03:00:00Z' })).toBe('');
+    expect(says('Admin', { at: '2026-12-29T09:00:00Z' })).toContain('Mark done');
+    expect(says('Admin', { status: 'Pending', at: '2026-12-31T09:00:00Z' })).toContain('Confirm');
   });
 
   it('takes both answers where the list asks whether they came, and asks again before a no-show', async () => {

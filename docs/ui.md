@@ -2,7 +2,7 @@
 
 How OlaVet's screens are put together, so a new page looks and behaves like the others. The look lives in
 [`styles.scss`](../olavet-frontend/src/styles.scss) (colours, type, buttons, lists, forms); components add only their own
-layout. The appointments page
+layout. The visits page
 ([`appointment-list`](../olavet-frontend/src/app/features/appointments/appointment-list)) and the vet's home
 ([`vet-home`](../olavet-frontend/src/app/features/dashboard/vet-home)) show most of what follows.
 
@@ -14,6 +14,8 @@ comes first, in their words, and everything else is quieter.
 - **Say what is unusual.** Most visits are confirmed and later completed, so lists leave both out and show only what needs
   someone or didn't go ahead.
 - **Leave out what the reader knows.** A vet's list doesn't repeat the vet's name; a pet's page doesn't repeat the pet.
+- **What happens now comes before what can wait.** On a vet's home today's visits and the patient who is next stand above
+  the requests to answer.
 - **One thing stands out per page.** One filled button, one petrol panel or row. If two things shout, neither is heard.
 - **No decoration.** No icon that repeats the word beside it, no box around something that already stands apart, no row of
   statistics nobody acts on. Reviews have a page of their own; only what went wrong lately stands on the admin's home,
@@ -21,15 +23,15 @@ comes first, in their words, and everything else is quieter.
 
 ## Colour
 
-| Token                       | For                                                                                                            |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `--petrol`                  | the brand, links, the main button, the one thing that is next                                                  |
-| `--marigold`                | only what is current or needs attention: the open tab, "now", a request (`--marigold-wash` with `--warn` text) |
-| `--ink`, `--ink-soft`       | text, and text that supports it. Nothing lighter: `--ink-soft` just passes WCAG AA                             |
-| `--wash`                    | what stands beside the main column, table heads, hover                                                         |
-| `--line`, `--line-strong`   | between rows and between parts; `--line-field` around inputs and tiles                                         |
-| `--focus`                   | the ring around what the keyboard is on: petrol, and `--marigold` where the surface is dark                    |
-| `--good`, `--bad`, `--info` | messages and what they are about, never as decoration                                                          |
+| Token                       | For                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--petrol`                  | the brand, links, the main button, the one thing that is next                                                   |
+| `--marigold`                | only what is current or needs this reader: the open tab, "now", a request (`--marigold-wash`, text in `--warn`) |
+| `--ink`, `--ink-soft`       | text, and text that supports it. Nothing lighter: `--ink-soft` just passes WCAG AA                              |
+| `--wash`                    | what stands beside the main column, table heads, hover                                                          |
+| `--line`, `--line-strong`   | between rows and between parts; `--line-field` around inputs and tiles                                          |
+| `--focus`                   | the ring around what the keyboard is on: petrol, and `--marigold` where the surface is dark                     |
+| `--good`, `--bad`, `--info` | messages and what they are about, never as decoration                                                           |
 
 Pets are drawn in the colours of their own coat (`<app-pet-avatar>`); that is where the colour on a page comes from.
 
@@ -75,7 +77,7 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 
 ### A page about one thing
 
-A pet, a vet, an appointment, an order:
+A pet, a vet, a visit, an order:
 
 ```html
 <a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Pets</a>
@@ -105,31 +107,37 @@ A pet, a vet, an appointment, an order:
 
 ## Lists and tables
 
-| To show                             | Use                                                                                               |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| appointments                        | `<app-appointment-rows>`; `byDay` for an agenda, `timeOnly` for one day, `onePet` on a pet's page |
-| orders                              | `<app-order-rows>`; `inFull` for whoever confirms or packs them                                   |
-| reviews                             | `<app-review-rows>`                                                                               |
-| what a vet should know about a pet  | `<app-patient-summary>`                                                                           |
-| the movements of a wallet           | `<app-wallet-rows>`                                                                               |
-| people, places or things to open    | `<ul class="rows linked">`: the row is the link (`.row-title a`), with no "Open" button           |
-| values people compare down a column | `.table`, numbers in `.num`; `.table.linked` when a row opens something                           |
-| facts about one thing               | `<dl class="facts">`                                                                              |
+| To show                             | Use                                                                                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| visits                              | `<app-appointment-rows>`; `byDay` for an agenda or (`past`) history, `timeOnly` for one day, `onePet` for a pet |
+| orders                              | `<app-order-rows>`; `inFull` for whoever confirms or packs them                                                 |
+| reviews                             | `<app-review-rows>`                                                                                             |
+| what a vet should know about a pet  | `<app-patient-summary>`                                                                                         |
+| the movements of a wallet           | `<app-wallet-rows>`                                                                                             |
+| people, places or things to open    | `<ul class="rows linked">`: the row is the link (`.row-title a`), with no "Open" button                         |
+| values people compare down a column | `.table`, numbers in `.num`; `.table.linked` when a row opens something                                         |
+| facts about one thing               | `<dl class="facts">`                                                                                            |
 
 - Rows stand open on the page with a hairline between them. No cards, no zebra stripes.
-- A row says what it is first, then what helps choose, then how it stands, then at most one small button (`.btn-sm`): the
-  step the reader takes next (`<app-visit-step>`, `<app-order-step>`). Anything rarer is on the page the row opens. Only a
-  list that is a question has two: "Did they come?" (`<app-visit-step cameOrNot>`).
+- A row says what it is first, then what helps choose, then how it stands. One that opens something ends in an arrow
+  (`<app-icon class="go" name="right" />`), the last thing in the row; phones leave it out.
+- A row has a small button (`.btn-sm`) only where this row needs a step of the reader (`<app-visit-step>`,
+  `<app-order-step>`): "Book" stands beside the pet that has no visit coming up, not beside every pet. Anything rarer is on
+  the page the row opens. Only a list that is a question has two: "Did they come?" (`<app-visit-step cameOrNot>`).
 - The same thing stands in the same place in every row: dates in a column of 6rem, amounts and buttons at the right edge.
 - On phones a table gets `.stack`: one block per row, each cell named by its `data-label`. Nothing scrolls sideways.
 - Long lists are paged by the API: `<app-pagination [page]="page" (pageChange)="…" />`.
 
 ## Status
 
-`<app-status>` for one appointment, `<app-status of="order">` for an order, `<app-visit-status>` for appointments in
-lists. Only what waits for an answer is set in colour. Write statuses as people do (`statusLabel`): "No-show", not
-"NoShow"; an order is "Being packed", not "Confirmed". Owners read "Unconfirmed" where staff read "Pending", because it is
-not theirs to answer. Late is said in words as well as in colour: "Sun 27 Dec, 3 days ago".
+`<app-status>` for one visit, `<app-status of="order">` for an order, `<app-visit-status>` for visits in lists. Write
+statuses as people do (`statusLabel`): "Done", "Declined" and "No-show", not "Completed", "Rejected" and "NoShow"; an order
+is "Being packed", not "Confirmed"; an owner "missed" a visit. Late is said in words as well as in colour: "Sun 27 Dec, 3
+days ago".
+
+Only what waits for this reader is set in colour. Whoever can't answer a request reads "Unconfirmed" where the vet or the
+lab reads "Pending". An admin confirms requests too, but closes a visit only when the vet or lab hasn't by the end of the
+day.
 
 ## Dates, times, amounts, counts
 
@@ -148,9 +156,10 @@ Angular's `date` pipe is not used: it would show the reader's own time zone.
 ## Words
 
 Sentence case everywhere: "Book a visit", not "Book A Visit". Buttons say what happens ("Confirm", "Add a pet"), and the
-message afterwards says that it did ("Appointment confirmed"). Errors say what is wrong and what to do about it, without
+message afterwards says that it did ("Visit confirmed"). Errors say what is wrong and what to do about it, without
 "please" or "oops". One name per thing: owners _book a visit_ (vet) or _book tests_ (lab) and _order medicine_ from a
-_pharmacy_; vets see _patients_ and _clients_. No exclamation marks, no "·" between words, no "—".
+_pharmacy_; vets see _patients_ and _clients_. A list of either kind of booking is _Visits_, to everyone: "appointment" is a
+word for the code. No exclamation marks, no "·" between words, no "—".
 
 ## Buttons
 

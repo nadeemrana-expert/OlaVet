@@ -12,11 +12,10 @@ export function petAge({ dateOfBirth }: Pick<Pet, 'dateOfBirth'>, today = clinic
   return months >= 1 ? plural(months, 'month') : 'under a month';
 }
 
+type Facts = Pick<Pet, 'species' | 'breed' | 'gender' | 'dateOfBirth' | 'petWeight'>;
+
 /** "German Shepherd, female, 4 years, 31 kg": what is known, in the order people say it. */
-export const petFacts = (
-  pet: Pick<Pet, 'species' | 'breed' | 'gender' | 'dateOfBirth' | 'petWeight'>,
-  today?: string,
-): string =>
+export const petFacts = (pet: Facts, today?: string): string =>
   [
     pet.breed || pet.species,
     pet.gender?.toLowerCase(),
@@ -25,3 +24,7 @@ export const petFacts = (
   ]
     .filter(Boolean)
     .join(', ');
+
+/** For staff, who may not know every breed: "Bird, Sun conure, male, 3 years". */
+export const patientFacts = (pet: Facts, today?: string): string =>
+  (pet.breed ? `${pet.species}, ` : '') + petFacts(pet, today);

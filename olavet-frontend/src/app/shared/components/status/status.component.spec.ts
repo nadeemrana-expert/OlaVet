@@ -23,7 +23,7 @@ describe('StatusComponent', () => {
 
   it('means something else by the same status of an order', () => {
     expect(['Pending', 'Confirmed'].map((s) => statusLabel(s, 'order'))).toEqual([
-      'Waiting',
+      'Unconfirmed',
       'Being packed',
     ]);
   });

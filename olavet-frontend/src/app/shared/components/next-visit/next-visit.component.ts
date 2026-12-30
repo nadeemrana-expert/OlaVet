@@ -19,9 +19,10 @@ import { PetAvatarComponent } from '../pet-avatar/pet-avatar.component';
         <strong class="at">{{ visit().at | when }}</strong>
         <span class="who">
           @if (onePet()) {
-            {{ visit().what }}, with {{ visit().provider }}
+            {{ visit().what }}, {{ visit().kind === 'lab' ? 'at' : 'with' }} {{ visit().provider }}
           } @else {
-            {{ visit().petName }} with {{ visit().provider }}
+            {{ visit().petName }} {{ visit().kind === 'lab' ? 'at' : 'with' }}
+            {{ visit().provider }}
           }
         </span>
         @if (!onePet()) {

@@ -5,7 +5,7 @@ import { Permissions } from '../../core/constants/permissions';
 export const appointmentsRoutes: Routes = [
   {
     path: '',
-    title: 'Appointments',
+    title: 'Visits',
     loadComponent: () =>
       import('./appointment-list/appointment-list.component').then(
         (m) => m.AppointmentListComponent,
@@ -13,7 +13,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: 'new',
-    title: 'Book an appointment',
+    title: 'Book a visit',
     canActivate: [permissionGuard(Permissions.AppointmentsCreate)],
     loadComponent: () =>
       import('./appointment-form/appointment-form.component').then(
@@ -22,7 +22,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: 'lab/:id',
-    title: 'Appointment',
+    title: 'Visit',
     data: { kind: 'lab' },
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(
@@ -31,7 +31,7 @@ export const appointmentsRoutes: Routes = [
   },
   {
     path: ':id',
-    title: 'Appointment',
+    title: 'Visit',
     data: { kind: 'vet' },
     loadComponent: () =>
       import('./appointment-detail/appointment-detail.component').then(

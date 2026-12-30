@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Pet } from '../../../core/models';
 import { AppointmentService } from '../../../core/services/appointment.service';
-import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { PetService } from '../../../core/services/pet.service';
 import { StoreService } from '../../../core/services/store.service';
@@ -52,7 +51,6 @@ export class OwnerHomeComponent {
   private readonly petService = inject(PetService);
   private readonly storeService = inject(StoreService);
   private readonly dashboard = inject(DashboardService);
-  protected readonly name = inject(AuthService).currentUser()?.firstName;
   private readonly now = inject(Clock).now;
 
   protected readonly visits = load(() =>

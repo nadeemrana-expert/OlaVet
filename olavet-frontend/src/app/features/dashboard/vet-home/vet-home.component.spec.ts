@@ -48,16 +48,17 @@ describe('VetHomeComponent', () => {
         visit('2026-12-30T08:00:00Z', 'Confirmed', 'Rocky'),
       ],
     });
-    expect(page.all('.subtitle')).toEqual(['Wed 30 Dec, 3 visits, next Misty at 12:00 PM']);
+    expect(page.all('.meta span')).toEqual(['Wed 30 Dec', '3 visits']);
     expect(page.all('.row-title')).toEqual(['Coco', 'Misty', 'Rocky']);
     expect(page.all('.next .row-title')).toEqual(['Misty']);
     expect(page.all('.side h2')).toEqual(['Up next: Misty']);
   });
 
-  it('puts requests first, and refreshes the plan when one is confirmed', async () => {
+  it('says that requests wait for an answer, and refreshes the plan when one is confirmed', async () => {
     const request = visit('2026-12-30T09:00:00Z', 'Pending', 'Zoya');
     const page = await open({ requests: [request] });
-    expect(page.all('h2')[0]).toBe('A request to answer');
+    expect(page.all('.meta a')).toEqual(['1 request to answer']);
+    expect(page.all('h2')).toEqual(["Today's visits", 'A request to answer']);
     await page.press('Confirm');
     await page.answer(`/appointments/vet/${request.vetAppointmentId}/status`, {});
     await page.answer('/appointments/vet', pageOf([]), { status: 'Pending' });
@@ -76,7 +77,7 @@ describe('VetHomeComponent', () => {
       ],
     });
     expect(page.all('app-appointment-rows .row-title')).toEqual(['Simba']);
-    expect(page.all('.side h2')[0]).toBe('Up next: Simba');
+    expect(page.all('.side')[0]).toMatch(/^Up next: Simba Fri 1 Jan, 1:00 PM/);
   });
 
   it('asks about past visits that are still open, and closes one', async () => {
@@ -90,7 +91,7 @@ describe('VetHomeComponent', () => {
 
   it('says so when the day is free', async () => {
     const page = await open({});
-    expect(page.all('.subtitle')).toEqual(['Wed 30 Dec, no visits']);
+    expect(page.all('.meta span')).toEqual(['Wed 30 Dec', 'no visits']);
     expect(page.text).toContain('Nobody is booked for today');
   });
 });

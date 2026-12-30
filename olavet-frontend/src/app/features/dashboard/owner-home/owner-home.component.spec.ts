@@ -26,8 +26,7 @@ const labVisit = {
 const pet = { petId: 1, name: 'Bruno', species: 'Dog', breed: 'Beagle' } as Pet;
 
 describe('OwnerHomeComponent', () => {
-  const open = () =>
-    TestPage.open(OwnerHomeComponent, { role: 'PetOwner', session: { firstName: 'Ann' } });
+  const open = () => TestPage.open(OwnerHomeComponent, { role: 'PetOwner' });
   async function answerAll(
     page: TestPage,
     visits: object[],
@@ -60,9 +59,9 @@ describe('OwnerHomeComponent', () => {
 
   it('leads with whichever comes first, a vet or a lab, and lists what follows', async () => {
     const page = await open();
-    expect(page.text).toContain('Hello, Ann');
+    expect(page.all('h1')).toEqual(['Next visit']);
     await answerAll(page, [visit], [labVisit], [pet]);
-    expect(page.all('app-next-visit')[0]).toMatch(/^Tomorrow, .* Mano with City Lab Urinalysis/);
+    expect(page.all('app-next-visit')[0]).toMatch(/^Tomorrow, .* Mano at City Lab Urinalysis/);
     expect(page.all('app-appointment-rows .row-title')).toEqual(['Bruno']);
   });
 
@@ -73,14 +72,24 @@ describe('OwnerHomeComponent', () => {
     expect(page.all('app-appointment-rows')).toEqual([]);
   });
 
-  it('says when each pet is seen next, and books for it', async () => {
+  it('says when each pet is seen next, and books for one without a visit', async () => {
     const page = await open();
-    await answerAll(page, [], [], [{ ...pet, nextVisitAt: inDays(1), lastVisitAt: inDays(-1) }]);
-    expect(page.all('.pets li')[0]).toBe(
-      'Bruno Beagle Next visit Tomorrow Last seen Yesterday Book a visit for Bruno',
+    const seen = { ...pet, lastVisitAt: inDays(-1) };
+    await answerAll(
+      page,
+      [],
+      [],
+      [
+        { ...seen, nextVisitAt: inDays(1) },
+        { ...seen, petId: 2 },
+      ],
     );
+    expect(page.all('.pets li')).toEqual([
+      'Bruno Beagle Next visit Tomorrow Last visit Yesterday',
+      'Bruno Beagle Next visit None booked Last visit Yesterday Book a visit for Bruno',
+    ]);
     expect(page.screen.querySelector('.pets .btn-sm')!.getAttribute('href')).toBe(
-      '/appointments/new?petId=1',
+      '/appointments/new?petId=2',
     );
   });
 

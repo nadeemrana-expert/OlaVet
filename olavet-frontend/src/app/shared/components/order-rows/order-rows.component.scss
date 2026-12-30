@@ -68,10 +68,6 @@ li {
 }
 .go {
   grid-area: go;
-  align-self: center;
-  justify-self: end;
-  margin-right: -6px; // its arrow stands well inside its box
-  color: var(--ink-soft);
 }
 
 /* An address goes to the next line as a whole. */

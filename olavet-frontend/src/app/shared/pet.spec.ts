@@ -1,5 +1,5 @@
 import { plain } from '../../testing';
-import { petAge, petFacts } from './pet';
+import { patientFacts, petAge, petFacts } from './pet';
 
 const today = '2026-12-30';
 
@@ -23,5 +23,10 @@ describe('petFacts', () => {
       'Beagle, female, 4 years, 11.5 kg',
     );
     expect(petFacts({ species: 'Bird' }, today)).toBe('Bird');
+  });
+
+  it('names the species too for staff, who may not know the breed', () => {
+    expect(patientFacts({ species: 'Bird', breed: 'Sun conure' }, today)).toBe('Bird, Sun conure');
+    expect(patientFacts({ species: 'Bird' }, today)).toBe('Bird');
   });
 });

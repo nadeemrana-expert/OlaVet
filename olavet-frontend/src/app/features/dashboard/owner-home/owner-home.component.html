@@ -1,5 +1,5 @@
 <div class="page-header">
-  <h1>{{ name ? 'Hello, ' + name : 'Hello' }}</h1>
+  <h1>Next visit</h1>
   <div class="actions">
     <a routerLink="/stores" class="btn btn-outline">Order medicine</a>
     <a routerLink="/appointments/new" class="btn btn-primary">
@@ -11,14 +11,13 @@
 <div class="with-side">
   <div>
     <section class="section">
-      <h2 class="sr-only">Next appointment</h2>
       @if (next(); as visit) {
         <app-next-visit [visit]="visit" />
         @if (later().length) {
           <div class="later">
             <div class="section-head">
               <h2>After that</h2>
-              <a routerLink="/appointments">All appointments</a>
+              <a routerLink="/appointments">All visits</a>
             </div>
             <app-appointment-rows [items]="later()" />
           </div>
@@ -32,7 +31,7 @@
           <a routerLink="/vets" class="btn btn-outline">Find a vet</a>
         </app-empty-state>
       } @else {
-        <app-load-state [of]="visits" what="Your appointments" />
+        <app-load-state [of]="visits" what="Your visits" />
       }
     </section>
 
@@ -62,15 +61,21 @@
                   }
                 </div>
                 <div>
-                  <dt>Last seen</dt>
+                  <dt>Last visit</dt>
                   <dd [class.due]="isDue(pet)">
                     {{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}
                   </dd>
                 </div>
               </dl>
-              <a routerLink="/appointments/new" [queryParams]="{ petId: pet.petId }" class="btn-sm"
-                >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
-              >
+              @if (!pet.nextVisitAt) {
+                <a
+                  routerLink="/appointments/new"
+                  [queryParams]="{ petId: pet.petId }"
+                  class="btn-sm"
+                  >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
+                >
+              }
+              <app-icon class="go" name="right" />
               @if (waitingFor(pet); as tests) {
                 <p class="results">
                   <a [routerLink]="tests.link">{{ tests.what }}</a>,

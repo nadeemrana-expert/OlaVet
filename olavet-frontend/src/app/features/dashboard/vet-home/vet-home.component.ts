@@ -4,17 +4,17 @@ import { map, of } from 'rxjs';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { appointmentItem, asItems } from '../../../shared/appointment-item';
-import { clinicDay, daysUntil, formatTime } from '../../../shared/clinic-time';
+import { clinicDay, daysUntil } from '../../../shared/clinic-time';
 import { Clock } from '../../../shared/clock';
 import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
 import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { PatientSummaryComponent } from '../../../shared/components/patient-summary/patient-summary.component';
 import { load } from '../../../shared/load';
-import { plural } from '../../../shared/pipes/plural.pipe';
+import { PluralPipe, plural } from '../../../shared/pipes/plural.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 
-/** A vet's day: who waits for an answer, today's visits, the patient who is next, and the days after. */
+/** A vet's day: today's visits, the patient who is next, who waits for an answer, and the days after. */
 @Component({
   selector: 'app-vet-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +23,7 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
     AppointmentRowsComponent,
     LoadStateComponent,
     PatientSummaryComponent,
+    PluralPipe,
     VisitStepComponent,
     WhenPipe,
   ],
@@ -76,10 +77,7 @@ export class VetHomeComponent {
   protected readonly summary = computed(() => {
     const visits = this.today.value();
     if (!visits) return '';
-    if (!visits.length) return ', no visits';
-    const next = this.next();
-    const rest = next ? `next ${next.petName} at ${formatTime(next.at)}` : 'all behind you';
-    return `, ${plural(visits.length, 'visit')}, ${rest}`;
+    return visits.length ? plural(visits.length, 'visit') : 'no visits';
   });
 
   /** After a visit moved on: it may stand in another list now. */

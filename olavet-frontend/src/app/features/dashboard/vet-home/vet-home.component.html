@@ -1,32 +1,20 @@
 <div class="page-header">
   <div>
     <h1>Today</h1>
-    <p class="subtitle">{{ now() | when: 'weekday' }}{{ summary() }}</p>
+    <p class="meta">
+      <span>{{ now() | when: 'weekday' }}</span>
+      <span>{{ summary() }}</span>
+      @if (requests.value()?.totalCount; as count) {
+        <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+          >{{ count | plural: 'request' }} to answer</a
+        >
+      }
+    </p>
   </div>
 </div>
 
 <div class="with-side">
   <div>
-    @if (requests.value(); as page) {
-      @if (page.totalCount) {
-        <section class="section">
-          <div class="section-head">
-            <h2>{{ page.totalCount === 1 ? 'A request' : 'Requests' }} to answer</h2>
-            @if (page.totalCount > page.items.length) {
-              <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
-                >All {{ page.totalCount }}</a
-              >
-            }
-          </div>
-          <app-appointment-rows [items]="page.items" [class.stale]="requests.loading()">
-            <ng-template #end let-item>
-              <app-visit-step [item]="item" (done)="reload()" />
-            </ng-template>
-          </app-appointment-rows>
-        </section>
-      }
-    }
-
     <section class="section">
       <h2>Today's visits</h2>
       @if (today.value(); as visits) {
@@ -48,6 +36,26 @@
         <app-load-state [of]="today" what="Today's visits" />
       }
     </section>
+
+    @if (requests.value(); as page) {
+      @if (page.totalCount) {
+        <section class="section rest">
+          <div class="section-head">
+            <h2>{{ page.totalCount === 1 ? 'A request' : 'Requests' }} to answer</h2>
+            @if (page.totalCount > page.items.length) {
+              <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+                >All {{ page.totalCount }}</a
+              >
+            }
+          </div>
+          <app-appointment-rows [items]="page.items" [class.stale]="requests.loading()">
+            <ng-template #end let-item>
+              <app-visit-step [item]="item" (done)="reload()" />
+            </ng-template>
+          </app-appointment-rows>
+        </section>
+      }
+    }
 
     @if (unclosed.value(); as page) {
       @if (page.totalCount) {
@@ -74,7 +82,7 @@
         <section class="section rest">
           <div class="section-head">
             <h2>Coming days</h2>
-            <a routerLink="/appointments">All appointments</a>
+            <a routerLink="/appointments">All visits</a>
           </div>
           <app-appointment-rows [items]="visits" />
         </section>
@@ -86,6 +94,9 @@
     <aside class="side">
       <section class="panel up-next">
         <h2>Up next: {{ visit.petName }}</h2>
+        @if (!next()) {
+          <p>{{ visit.at | when }}</p>
+        }
         <app-patient-summary [petId]="visit.petId" />
       </section>
     </aside>

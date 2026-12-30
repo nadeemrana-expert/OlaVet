@@ -36,7 +36,13 @@ const tests = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AppointmentRowsComponent],
   template: `
-    <app-appointment-rows [items]="items()" [byDay]="byDay()" [onePet]="onePet()" [next]="next()">
+    <app-appointment-rows
+      [items]="items()"
+      [byDay]="byDay()"
+      [past]="past()"
+      [onePet]="onePet()"
+      [next]="next()"
+    >
       @if (confirming()) {
         <ng-template #end let-item
           ><button type="button">Confirm {{ item.id }}</button></ng-template
@@ -48,6 +54,7 @@ const tests = {
 class HostComponent {
   readonly items = signal([visit, tests].map(appointmentItem));
   readonly byDay = signal(false);
+  readonly past = signal(false);
   readonly onePet = signal(false);
   readonly confirming = signal(false);
   readonly next = signal<AppointmentItem | undefined>(undefined);
@@ -149,6 +156,7 @@ describe('AppointmentRowsComponent', () => {
     const { element, texts } = today(['03:30', 'Completed'], ['04:30'], ['06:00']);
     expect(texts('.at, .now')).toEqual(['8:30 AM', '9:30 AM', 'Now: 10:00 AM', '11:00 AM']);
     expect(element.querySelectorAll('.closed')).toHaveLength(1);
+    expect(texts('.end')).toEqual(['Done', '', '']);
     // One that nobody has closed still needs someone.
     expect(today(['03:30'], ['06:00']).element.querySelector('.closed')).toBeNull();
     // Once they have all begun, at the end.
@@ -164,15 +172,31 @@ describe('AppointmentRowsComponent', () => {
       host.items.set([...morning, at('2026-12-30T06:00:00Z')]);
     });
     expect(texts('.fold, .now, .at')).toEqual([
-      '4 earlier today',
+      'Show 4 done today',
       '7:00 AM',
       'Now: 10:00 AM',
       '11:00 AM',
     ]);
-    press(element, '4 earlier today');
+    press(element, 'Show 4 done today');
     await fixture.whenStable();
     expect(texts('.row-title')).toHaveLength(6);
     expect(texts('.fold')).toEqual([]);
+  });
+
+  it('is quieter about what has been: only what did not go as planned is said', () => {
+    const { element, texts } = show('Vet', (host) => {
+      host.byDay.set(true);
+      host.past.set(true);
+      host.items.set([
+        at('2026-12-30T04:00:00Z', 'Completed'),
+        at('2026-12-30T03:00:00Z', 'NoShow'),
+        at('2026-12-29T03:00:00Z', 'Completed'),
+      ]);
+    });
+    expect(texts('[role=heading]')).toEqual(['Today Wed 30 Dec', 'Yesterday Tue 29 Dec']);
+    expect(texts('.at')).toEqual(['9:00 AM', '8:00 AM', '8:00 AM']);
+    expect(texts('.end')).toEqual(['', 'No-show', '']);
+    expect(element.querySelector('.closed, .now, .fold')).toBeNull();
   });
 
   it('makes the next one stand out', () => {

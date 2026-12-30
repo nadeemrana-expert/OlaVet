@@ -32,7 +32,7 @@ describe('AppointmentListComponent', () => {
 
   it("starts with what is coming up for an owner's pets, at the vet and at the lab, in one list", async () => {
     const page = await open('PetOwner');
-    expect(page.text).toContain('Loading appointments');
+    expect(page.text).toContain('Loading visits');
     expect(await page.answer('/appointments/vet', pageOf([visit]))).toMatchObject({
       when: 'upcoming',
     });
@@ -43,13 +43,13 @@ describe('AppointmentListComponent', () => {
     );
     expect(page.all('.row-title')).toEqual(['Coco', 'Biscuit']);
     expect(page.all('.who')).toEqual(['City Lab', 'Dr. Ayesha Khan']);
-    expect(page.text).not.toContain('Loading appointments');
+    expect(page.text).not.toContain('Loading visits');
   });
 
   it("switches between vet and lab in an owner's history, and keeps both in the address", async () => {
     const page = await open('PetOwner', '/appointments?when=history');
     await page.answer('/appointments/vet', pageOf([]));
-    expect(page.text).toContain('No past appointments');
+    expect(page.text).toContain('No past visits');
 
     await page.press('Lab tests');
     expect(
@@ -88,6 +88,20 @@ describe('AppointmentListComponent', () => {
     expect(page.all('.closed .row-title')).toEqual(['Max']);
   });
 
+  it('lists what has been under its days, for staff', async () => {
+    const page = await open('Vet', '/appointments?when=history');
+    const past = { ...visit, appointmentDateTime: '2026-12-01T06:00:00Z' };
+    await page.answer(
+      '/appointments/vet',
+      pageOf([
+        { ...past, status: 'NoShow' },
+        { ...past, vetAppointmentId: 8, status: 'Completed' },
+      ]),
+    );
+    expect(page.all('.day')).toHaveLength(1);
+    expect(page.all('.end')).toEqual(['No-show', '']);
+  });
+
   it('lets a vet confirm a request from the list', async () => {
     const page = await open('Vet');
     await page.answer('/appointments/vet', pageOf([visit]));
@@ -104,7 +118,7 @@ describe('AppointmentListComponent', () => {
     const page = await open('Vet', '/appointments?kind=lab');
     await page.answer('/appointments/lab', pageOf([labVisit]));
     expect(page.text).toContain('City Lab');
-    expect(page.all('app-visit-step')).toEqual(['Pending']);
+    expect(page.all('app-visit-step')).toEqual(['Unconfirmed']);
   });
 
   it("asks only for the lab's appointments for a technician, whom the API refuses vet visits", async () => {

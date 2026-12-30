@@ -10,13 +10,18 @@ describe('VisitStatusComponent', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-30T05:00:00Z'), toFake: ['Date'] }));
   afterEach(() => vi.useRealTimers());
 
-  function says(role: string, status: AppointmentStatus, at: string): string {
+  function says(
+    role: string,
+    status: AppointmentStatus,
+    at: string,
+    given: Partial<AppointmentItem> = {},
+  ): string {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [{ provide: AuthService, useValue: { hasRole: (r: string) => r === role } }],
     });
     const fixture = TestBed.createComponent(VisitStatusComponent);
-    fixture.componentRef.setInput('item', { status, at } as AppointmentItem);
+    fixture.componentRef.setInput('item', { kind: 'vet', status, at, ...given });
     fixture.detectChanges();
     return textOf(fixture.nativeElement);
   }
@@ -32,24 +37,32 @@ describe('VisitStatusComponent', () => {
     expect(says('PetOwner', 'Completed', lastWeek)).toBe('');
   });
 
-  it('tells an owner what is not settled yet, and staff what they have to answer', () => {
-    expect(says('PetOwner', 'Pending', tomorrow)).toBe('Unconfirmed');
+  it('asks only those who can answer a request, and tells the others that it is not settled', () => {
     expect(says('Vet', 'Pending', tomorrow)).toBe('Pending');
+    expect(says('Admin', 'Pending', tomorrow)).toBe('Pending');
+    expect(says('PetOwner', 'Pending', tomorrow)).toBe('Unconfirmed');
+    expect(says('Vet', 'Pending', tomorrow, { kind: 'lab' })).toBe('Unconfirmed');
     expect(says('Vet', 'Pending', lastWeek)).toBe('Never answered');
   });
 
-  it('tells staff which visits nobody has closed', () => {
+  it('tells whoever can close a visit that nobody has, an admin only once the day is over', () => {
     expect(says('Vet', 'Confirmed', thisMorning)).toBe('Not closed');
-    expect(says('Admin', 'Confirmed', lastWeek)).toBe('Not closed');
     expect(says('Vet', 'Confirmed', '2026-12-30T04:30:00Z')).toBe(''); // still under way
+    expect(says('Admin', 'Confirmed', thisMorning)).toBe('');
+    expect(says('Admin', 'Confirmed', lastWeek)).toBe('Not closed');
+    expect(says('PetOwner', 'Confirmed', lastWeek)).toBe('');
   });
 
-  it("tells done from to do among today's visits", () => {
-    expect(says('Vet', 'Completed', thisMorning)).toBe('Completed');
+  it('tells everyone else that the results of a test are not in yet', () => {
+    const tests = { kind: 'lab', resultsMissing: 1 } as const;
+    expect(says('PetOwner', 'Confirmed', lastWeek, tests)).toBe('No results yet');
+    expect(says('Vet', 'Confirmed', thisMorning, tests)).toBe('No results yet');
+    expect(says('LabTechnician', 'Confirmed', thisMorning, tests)).toBe('Not closed');
   });
 
   it('always says what did not go ahead', () => {
     expect(says('Vet', 'NoShow', lastWeek)).toBe('No-show');
-    expect(says('PetOwner', 'Rejected', lastWeek)).toBe('Rejected');
+    expect(says('PetOwner', 'NoShow', lastWeek)).toBe('Missed');
+    expect(says('PetOwner', 'Rejected', lastWeek)).toBe('Declined');
   });
 });

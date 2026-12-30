@@ -92,12 +92,14 @@ export class VisitStepComponent {
   protected readonly steps = computed((): Step[] => {
     const { kind, status, at, resultsMissing } = this.item();
     const theirs = kind === 'vet' ? RoleNames.Vet : RoleNames.LabTechnician;
-    if (!this.auth.hasRole(RoleNames.Admin) && !this.auth.hasRole(theirs)) return [];
+    const isAdmin = this.auth.hasRole(RoleNames.Admin);
+    if (!isAdmin && !this.auth.hasRole(theirs)) return [];
 
     const now = this.clock.now();
     if (status === 'Pending' && daysUntil(at, now) >= 0)
       return [{ label: 'Confirm', to: 'Confirmed' }];
     if (status !== 'Confirmed' || Date.parse(at) > +now) return [];
+    if (isAdmin && daysUntil(at, now) === 0) return []; // the vet or lab has the rest of the day for it
     if (resultsMissing) return [{ label: 'Enter results' }];
     return this.cameOrNot()
       ? [
@@ -132,7 +134,7 @@ export class VisitStepComponent {
 }
 
 const DONE: Partial<Record<AppointmentStatus, string>> = {
-  Confirmed: 'Appointment confirmed',
+  Confirmed: 'Visit confirmed',
   Completed: 'Visit marked as done',
   NoShow: 'Visit closed as a no-show',
 };

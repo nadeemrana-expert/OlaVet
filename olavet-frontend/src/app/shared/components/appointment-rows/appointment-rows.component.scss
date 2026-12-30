@@ -57,15 +57,18 @@ app-pet-avatar {
   color: var(--ink-soft);
   font-size: var(--text-m);
 }
-.for,
-.who,
-.who span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+// Cut only where both share one line with the name; elsewhere there is room for a second line.
+@container (min-width: 521px) and (max-width: 860px) {
+  .for,
+  .who {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .for {
   grid-area: for;
+  color: var(--ink);
 }
 .who {
   grid-area: who;
@@ -96,18 +99,13 @@ app-pet-avatar {
     font-weight: 500;
   }
 }
-.end,
-.go {
+.end {
+  grid-area: end;
   align-self: center;
   justify-self: end;
 }
-.end {
-  grid-area: end;
-}
 .go {
   grid-area: go;
-  margin-right: -6px; // its arrow stands well inside its box
-  color: var(--ink-soft);
 }
 
 // ── Today: what is done, the present after it, and the one that is next. `li` outweighs the global .rows > li ──
@@ -174,8 +172,8 @@ li.next {
   .end {
     color: var(--marigold);
   }
-  // From edge to edge of a phone.
-  @media (max-width: 640px) {
+  // From edge to edge of a phone or tablet.
+  @media (max-width: 860px) {
     margin-inline: calc(0.75rem - var(--page-pad));
     padding-inline: var(--page-pad);
     border-radius: 0;
@@ -191,9 +189,6 @@ li:has(+ .now)::after {
   .who span {
     display: block;
 
-    &:first-child {
-      color: var(--ink);
-    }
     & + span::before {
       content: none;
     }
@@ -225,7 +220,7 @@ li:has(+ .now)::after {
     }
   }
   li {
-    grid-template-columns: var(--at) 40px minmax(0, 2fr) minmax(0, 1fr) 8rem 1rem;
+    grid-template-columns: var(--at) 40px minmax(0, 5fr) minmax(0, 4fr) 8rem 1rem;
     grid-template-rows: max-content 1fr;
     grid-template-areas:
       'at pet title who end go'
@@ -240,7 +235,7 @@ li:has(+ .now)::after {
         'at pet for   place end go';
     }
     .one-pet & {
-      grid-template-columns: var(--at) minmax(0, 2fr) minmax(0, 1fr) 8rem 1rem;
+      grid-template-columns: var(--at) minmax(0, 5fr) minmax(0, 4fr) 8rem 1rem;
       grid-template-areas:
         'at title who   end go'
         'at title place end go';
@@ -305,8 +300,7 @@ li:has(+ .now)::after {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
-    line-clamp: 3;
-    white-space: normal;
+    overflow: hidden;
   }
   .go {
     display: none;

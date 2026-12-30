@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { AppointmentStatus, OrderStatus } from '../../../core/models';
 
 /** An appointment's status, or what a list makes of it once its time has come and gone. */
-type VisitStatus = AppointmentStatus | 'Unconfirmed' | 'NotClosed' | 'NeverAnswered';
+type VisitStatus =
+  AppointmentStatus | 'Unconfirmed' | 'NotClosed' | 'NeverAnswered' | 'NoResults' | 'Missed';
 /** `ask` waits for an answer, `on` is under way, `done` went well, `off` didn't go ahead. */
 type Tone = 'ask' | 'on' | 'done' | 'off';
 interface Look {
@@ -12,21 +13,25 @@ interface Look {
 
 const VISITS: Record<VisitStatus, Look> = {
   Pending: { label: 'Pending', tone: 'ask' },
-  /** Pending, as its owner sees it. */
-  Unconfirmed: { label: 'Unconfirmed', tone: 'ask' },
+  /** Pending, for whoever can't answer it. */
+  Unconfirmed: { label: 'Unconfirmed', tone: 'on' },
   Confirmed: { label: 'Confirmed', tone: 'on' },
-  Completed: { label: 'Completed', tone: 'done' },
+  Completed: { label: 'Done', tone: 'done' },
   Cancelled: { label: 'Cancelled', tone: 'off' },
-  Rejected: { label: 'Rejected', tone: 'off' },
+  Rejected: { label: 'Declined', tone: 'off' },
   NoShow: { label: 'No-show', tone: 'off' },
+  /** A no-show, as its owner sees it. */
+  Missed: { label: 'Missed', tone: 'off' },
   /** Confirmed, and its time has passed: someone has to say whether the pet came. */
   NotClosed: { label: 'Not closed', tone: 'ask' },
   /** Pending, and its time has passed. */
   NeverAnswered: { label: 'Never answered', tone: 'ask' },
+  /** Tests that were taken: the lab is working on the results. */
+  NoResults: { label: 'No results yet', tone: 'on' },
 };
 /** What each one means to someone waiting for a parcel. */
 const ORDERS: Record<OrderStatus, Look> = {
-  Pending: { label: 'Waiting', tone: 'ask' },
+  Pending: { label: 'Unconfirmed', tone: 'on' },
   Confirmed: { label: 'Being packed', tone: 'on' },
   Dispatched: { label: 'On its way', tone: 'on' },
   Delivered: { label: 'Delivered', tone: 'done' },
