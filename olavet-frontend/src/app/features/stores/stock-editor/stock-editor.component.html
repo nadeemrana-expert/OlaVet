@@ -1,133 +1,159 @@
-<div class="bar">
-  <app-search-box placeholder="Find in your stock…" (searchChange)="filter.set($event)" />
-  <label class="check">
-    <input type="checkbox" [checked]="lowOnly()" (change)="lowOnly.set(!lowOnly())" />
-    Low stock only ({{ lowCount() }})
-  </label>
+<div class="toolbar">
+  @if (lowCount() || isLowOnly()) {
+    <label class="choice">
+      <input
+        #low
+        type="checkbox"
+        [checked]="isLowOnly()"
+        (change)="filters.set({ low: low.checked ? 'yes' : '' })"
+      />
+      Running low ({{ lowCount() }})
+    </label>
+  }
   <button
     type="button"
-    class="btn btn-primary"
+    class="btn btn-outline add"
     [attr.aria-expanded]="adding()"
-    (click)="adding.set(!adding())"
+    (click)="toggleAdding()"
   >
-    @if (!adding()) {
-      <app-icon name="plus" />
-    }
-    {{ adding() ? 'Done adding' : 'Add medicine' }}
+    <app-icon name="plus" /> Add a medicine
   </button>
+  <app-search-box
+    placeholder="Medicine"
+    [value]="filters.value().search"
+    [debounce]="150"
+    (searchChange)="filters.set({ search: $event })"
+  />
 </div>
 
 @if (adding()) {
-  <section class="add" aria-labelledby="add-title">
-    <h3 id="add-title">Add from the catalogue</h3>
-    <app-search-box placeholder="Search the catalogue…" (searchChange)="search.set($event)" />
-    <ul>
-      @for (option of options(); track option.medicineId) {
-        <li>
-          <span>
-            <strong>{{ option.medicineName }}</strong>
-            {{ option.mg ? option.mg + ' mg' : '' }}
-            <small>{{ option.manufacturer }}</small>
-          </span>
-          <span>{{ option.listPrice | money }}</span>
-          <button
-            type="button"
-            class="btn-sm"
-            [disabled]="saving() !== null"
-            [attr.aria-label]="'Add ' + option.medicineName"
-            (click)="add(option)"
-          >
-            Add
-          </button>
-        </li>
-      } @empty {
-        <li class="none">
-          {{ search() ? 'Nothing in the catalogue matches.' : 'You stock the whole catalogue.' }}
-        </li>
-      }
-    </ul>
-  </section>
+  <div class="form-group to-add">
+    <label for="medicine-to-add">Which medicine?</label>
+    <app-picker
+      inputId="medicine-to-add"
+      placeholder="Name in the catalogue"
+      [find]="find"
+      (picked)="add($event)"
+    />
+    @if (nothingToAdd()) {
+      <p class="hint" role="status">You stock everything in the catalogue.</p>
+    }
+  </div>
 }
 
-<div class="table stack">
-  <table>
-    <thead>
-      <tr>
-        <th>Medicine</th>
-        <th class="num">Catalogue price</th>
-        <th>Your price</th>
-        <th>In stock</th>
-        <th><span class="sr-only">Actions</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (row of rows(); track row.item.medicineId) {
-        <tr>
-          <td>
-            {{ row.item.medicineName }}
-            <small>{{ row.item.mg ? row.item.mg + ' mg' : '' }}</small>
-            @if (row.item.quantity === 0) {
-              <span class="badge badge-danger">Out of stock</span>
-            } @else if (row.item.quantity < lowStock) {
-              <span class="badge badge-warning">Low</span>
-            }
-          </td>
-          <td class="num" data-label="Catalogue price">{{ row.item.listPrice | money }}</td>
-          <td data-label="Your price">
-            <input
-              #price
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="0.01"
-              placeholder="Same"
-              [value]="row.draft.price"
-              [attr.aria-label]="'Your price for ' + row.item.medicineName"
-              (input)="edit(row.item, { price: price.value })"
-            />
-          </td>
-          <td data-label="In stock">
-            <input
-              #quantity
-              type="number"
-              inputmode="numeric"
-              min="0"
-              step="1"
-              [value]="row.draft.quantity"
-              [attr.aria-label]="'Stock of ' + row.item.medicineName"
-              (input)="edit(row.item, { quantity: quantity.value })"
-            />
-          </td>
-          <td>
-            @if (row.changed) {
-              <button
-                type="button"
-                class="btn-sm"
-                [disabled]="!!row.problem || saving() !== null"
-                [attr.aria-label]="'Save ' + row.item.medicineName"
-                (click)="save(row.item, row.draft)"
-              >
-                Save
-              </button>
-              @if (row.problem) {
-                <p class="error" role="alert">{{ row.problem }}</p>
-              }
-            }
-          </td>
-        </tr>
-      } @empty {
-        <tr>
-          <td colspan="5" class="none">
-            {{
-              items().length ? 'Nothing matches.' : 'No medicines yet: add some from the catalogue.'
-            }}
-          </td>
-        </tr>
+<form (submit)="save($event)">
+  @if (shown().length) {
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Medicine</th>
+            <th scope="col">In stock</th>
+            <th scope="col">Price (Rs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of shown(); track row.id) {
+            <tr
+              [class.changed]="row.changed"
+              [class.wrong]="row.complaint"
+              (focusin)="drafts.startTyping(row.id, row.complaint)"
+              (focusout)="drafts.stopTyping($event)"
+            >
+              <td>
+                {{ row.name }}
+                @if (row.isNew) {
+                  <button type="button" class="link-button" (click)="remove(row.id)">
+                    Don't add<span class="sr-only"> {{ row.name }}</span>
+                  </button>
+                }
+                @if (row.complaint) {
+                  <p
+                    class="error"
+                    role="alert"
+                    [class.news]="row.isNews"
+                    [id]="'stock-problem-' + row.id"
+                  >
+                    {{ row.complaint }}
+                  </p>
+                }
+              </td>
+              <td data-label="In stock">
+                <input
+                  #quantity
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [id]="'stock-' + row.id"
+                  [value]="row.quantityText"
+                  [attr.aria-label]="'In stock: ' + row.name"
+                  [class.invalid]="row.badQuantity"
+                  [attr.aria-invalid]="row.badQuantity"
+                  [attr.aria-describedby]="row.complaint ? 'stock-problem-' + row.id : null"
+                  (input)="edit(row.id, row.draft, { quantity: quantity.value })"
+                />
+                <small
+                  [class.low]="row.stockNote === 'low'"
+                  [class.none]="row.stockNote === 'sold out'"
+                  >{{ row.stockNote }}</small
+                >
+              </td>
+              <td data-label="Rs">
+                <input
+                  #price
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="row.priceText"
+                  [placeholder]="amountText(row.thing.listPrice)"
+                  [attr.aria-label]="'Price of ' + row.name + ' (Rs)'"
+                  [class.invalid]="row.badPrice"
+                  [attr.aria-invalid]="row.badPrice"
+                  [attr.aria-describedby]="row.complaint ? 'stock-problem-' + row.id : null"
+                  (input)="edit(row.id, row.draft, { price: price.value })"
+                />
+                <small>{{ row.priceNote }}</small>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">
+      Leave a price empty to charge what the catalogue does. Orders already placed keep their
+      prices.
+    </p>
+  } @else {
+    <p class="empty-line">
+      @if (!items().length) {
+        No medicines yet. Add the first one from the catalogue.
+      } @else if (filters.value().search) {
+        No medicine here matches.
+      } @else {
+        Everything is well stocked.
       }
-    </tbody>
-  </table>
-</div>
-<p class="note">
-  Leave “Your price” empty to follow the catalogue. New prices apply to new orders; orders already
-  placed keep theirs.
-</p>
+      @if (filtered()) {
+        <button type="button" class="link-button" (click)="showAll()">Show all medicines</button>
+      }
+    </p>
+  }
+  @if (summary()) {
+    <div class="save-bar">
+      <span
+        ><span role="status">{{ summary() }}</span>
+        @if (someHidden()) {
+          <button type="button" class="link-button" (click)="showAll()">Show all</button>
+        }
+      </span>
+      <button
+        type="button"
+        class="btn btn-outline"
+        [disabled]="drafts.saving()"
+        (click)="drafts.clear()"
+      >
+        Discard
+      </button>
+      <button type="submit" class="btn btn-primary" [disabled]="drafts.saving()">Save</button>
+    </div>
+  }
+</form>

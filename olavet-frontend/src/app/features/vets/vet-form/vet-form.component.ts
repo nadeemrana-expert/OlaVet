@@ -1,129 +1,120 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { tap } from 'rxjs';
 import { CreateVetRequest, Vet } from '../../../core/models';
-import { VetService } from '../../../core/services/vet.service';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { NotificationService } from '../../../core/services/notification.service';
+import { VetService } from '../../../core/services/vet.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { load } from '../../../shared/load';
 
+/** Adds a vet, or changes one's details (admins only). A new one gets their weekly hours next. */
 @Component({
   selector: 'app-vet-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, IconComponent],
-  template: `
-    <div class="form-page">
-      <a routerLink="/vets" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-      <h1>{{ isEdit() ? 'Edit Veterinarian' : 'Add Veterinarian' }}</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="vetName">Vet Name *</label><input id="vetName" formControlName="vetName" />
-          </div>
-          <div class="form-group">
-            <label for="specialization">Specialization *</label
-            ><input id="specialization" formControlName="specialization" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="email">Email *</label
-            ><input id="email" formControlName="email" type="email" />
-          </div>
-          <div class="form-group">
-            <label for="contactNumber">Phone *</label
-            ><input id="contactNumber" formControlName="contactNumber" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="fee">Fee *</label
-            ><input id="fee" formControlName="fee" type="number" min="0" step="0.01" />
-          </div>
-          <div class="form-group">
-            <label for="yearsOfExperience">Experience (years)</label
-            ><input
-              id="yearsOfExperience"
-              formControlName="yearsOfExperience"
-              type="number"
-              min="0"
-            />
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="clinicLocation">Clinic location</label
-          ><input id="clinicLocation" formControlName="clinicLocation" />
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            {{ isEdit() ? 'Update' : 'Create' }}
-          </button>
-          <a routerLink="/vets" class="btn btn-cancel">Cancel</a>
-        </div>
-      </form>
-    </div>
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, LoadStateComponent],
+  templateUrl: './vet-form.component.html',
+  styles: `
+    h2 {
+      margin: 1rem 0 0.9rem;
+    }
+    /* As wide as the fields above and below that stand side by side. */
+    .half {
+      max-width: calc(50% - 0.625rem);
+
+      @media (max-width: 640px) {
+        max-width: none;
+      }
+    }
   `,
 })
-export class VetFormComponent implements OnInit {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly vetService = inject(VetService);
-  private readonly route = inject(ActivatedRoute);
+export class VetFormComponent {
+  private readonly vets = inject(VetService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotificationService);
+  private readonly page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly form = this.fb.group({
-    vetName: ['', [Validators.required, Validators.maxLength(200)]],
-    specialization: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    contactNumber: ['', Validators.required],
-    fee: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
-    yearsOfExperience: this.fb.control<number | null>(null),
-    clinicLocation: [''],
-  });
-  protected readonly isEdit = signal(false);
+  private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+  protected readonly back = this.id ? ['/vets', this.id] : ['/vets'];
   protected readonly saving = signal(false);
-  private vetId: number | null = null;
-  private loaded: Vet | null = null;
+  /** CreateVetValidator's limits, and what the database holds of an address and a phone number. */
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    vetName: ['', [Validators.required, Validators.maxLength(100)]],
+    specialization: ['', [Validators.required, Validators.maxLength(100)]],
+    yearsOfExperience: [
+      null as number | null,
+      [Validators.max(60), Validators.pattern(/^\d+$/)], // whole years
+    ],
+    licenseNumber: ['', Validators.maxLength(50)],
+    clinicLocation: ['', [Validators.required, Validators.maxLength(300)]],
+    fee: [
+      null as number | null,
+      [Validators.required, Validators.min(0.01), Validators.max(100_000)],
+    ],
+    contactNumber: [
+      '',
+      [Validators.required, Validators.pattern(/^\+?[\d\-\s]+$/), Validators.maxLength(20)],
+    ],
+    email: ['', Validators.email],
+  });
+  protected readonly f = this.form.controls;
 
-  ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.isEdit.set(true);
-      this.vetId = Number(id);
-      this.vetService.getById(this.vetId).subscribe((v) => {
-        this.loaded = v;
-        this.form.patchValue(v);
-      });
-    }
+  protected readonly specializations = load(() => this.vets.getSpecializations());
+  /** The one to change; undefined when adding. */
+  protected readonly vet =
+    this.id === null
+      ? undefined
+      : load(() => this.vets.getById(Number(this.id)).pipe(tap((vet) => this.fill(vet))));
+
+  constructor() {
+    pageTitle(() => {
+      const name = this.vet?.value()?.vetName;
+      return name && `Edit ${name}`;
+    });
   }
 
-  protected submit(): void {
+  /** What the API has nothing for is null there, and empty here. */
+  private fill(vet: Vet): void {
+    const known = Object.entries(vet).filter(([, value]) => value !== null);
+    this.form.patchValue(Object.fromEntries(known));
+  }
+
+  protected save(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      // On a phone it may be far above the button.
+      this.page.querySelector<HTMLElement>('input.ng-invalid')?.focus();
       return;
     }
-    this.saving.set(true);
     const v = this.form.getRawValue();
-    const body: CreateVetRequest = {
-      vetName: v.vetName,
-      specialization: v.specialization,
-      email: v.email,
-      contactNumber: v.contactNumber,
-      fee: v.fee ?? 0,
+    const details: CreateVetRequest = {
+      vetName: v.vetName.trim(),
+      specialization: v.specialization.trim(),
       yearsOfExperience: v.yearsOfExperience ?? undefined,
-      clinicLocation: v.clinicLocation,
-      // PUT replaces the profile, so send back the license number this form doesn't show.
-      licenseNumber: this.loaded?.licenseNumber,
+      licenseNumber: v.licenseNumber.trim() || undefined,
+      clinicLocation: v.clinicLocation.trim(),
+      fee: v.fee ?? 0,
+      contactNumber: v.contactNumber.trim(),
+      email: v.email.trim() || undefined,
     };
-    const op =
-      this.isEdit() && this.vetId !== null
-        ? this.vetService.update(this.vetId, body)
-        : this.vetService.create(body);
-    op.subscribe({
-      next: () => {
-        this.notify.success(this.isEdit() ? 'Vet updated!' : 'Vet created!');
-        this.router.navigate(['/vets']);
+    const existing = this.vet?.value();
+    this.saving.set(true);
+    (existing ? this.vets.update(existing.vetId, details) : this.vets.create(details)).subscribe({
+      next: ({ vetId, vetName }) => {
+        this.notify.success(existing ? 'Details saved' : 'Vet added', vetName);
+        void this.router.navigate(existing ? ['/vets', vetId] : ['/vets', vetId, 'hours']);
       },
-      error: () => this.saving.set(false),
+      error: ({ error }: HttpErrorResponse) => {
+        this.saving.set(false);
+        // The API doesn't say what is taken. It checks the licence by itself, so this is the phone number.
+        if ((error as { title?: string } | null)?.title === 'Duplicate') {
+          this.f.contactNumber.setErrors({ taken: true });
+        }
+      },
     });
   }
 }

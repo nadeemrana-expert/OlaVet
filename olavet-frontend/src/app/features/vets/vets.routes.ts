@@ -11,7 +11,7 @@ export const vetsRoutes: Routes = [
   },
   {
     path: 'new',
-    title: 'Vet details',
+    title: 'Add a vet',
     loadComponent: () => import('./vet-form/vet-form.component').then((m) => m.VetFormComponent),
     canActivate: [roleGuard(RoleNames.Admin)],
   },
@@ -22,7 +22,7 @@ export const vetsRoutes: Routes = [
       import('./vet-detail/vet-detail.component').then((m) => m.VetDetailComponent),
   },
   {
-    // The vet themselves or an admin (the API checks which vet; the page says so to anyone else).
+    // The vet themselves or an admin: `ownPageGuard` leads a vet from a colleague's page to their own.
     path: ':id/hours',
     title: 'Weekly hours',
     loadComponent: () => import('./vet-hours/vet-hours.component').then((m) => m.VetHoursComponent),
