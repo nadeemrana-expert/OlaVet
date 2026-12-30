@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
 import { StaffRole, Vet } from '../../../core/models';
 import { LabService } from '../../../core/services/lab.service';
@@ -12,7 +20,7 @@ import { VetService } from '../../../core/services/vet.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { load } from '../../../shared/load';
-import { passwordRules } from '../../../shared/password-rules';
+import { PASSWORD_PARTS, passwordRules } from '../../../shared/password-rules';
 import { STAFF_ROLES, staffName } from '../staff-roles';
 
 /** The vet, lab or pharmacy an account is for. */
@@ -24,14 +32,6 @@ interface Place {
   vet?: Vet;
 }
 
-/** The API's policy (`passwordRules`) in parts, to tick off while the password is typed. */
-const PASSWORD_PARTS = [
-  { label: '8 characters', rule: /.{8}/ },
-  { label: 'a small letter', rule: /[a-z]/ },
-  { label: 'a capital letter', rule: /[A-Z]/ },
-  { label: 'a number', rule: /\d/ },
-  { label: 'a symbol', rule: /[\W_]/ },
-];
 const NAME = [
   Validators.required,
   Validators.maxLength(100),
@@ -110,8 +110,11 @@ export class StaffFormComponent {
 
   private readonly password = toSignal(this.f.password.valueChanges, { initialValue: '' });
   protected readonly passwordParts = computed(() =>
-    PASSWORD_PARTS.map(({ label, rule }) => ({ label, met: rule.test(this.password()) })),
+    PASSWORD_PARTS.map(({ text, isIn }) => ({ text, met: isIn(this.password()) })),
   );
+
+  /** The vet an admin has just added, from the address. */
+  private readonly vetId = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('vetId'));
 
   constructor() {
     const { role, entityId, firstName, lastName, email } = this.f;
@@ -129,6 +132,13 @@ export class StaffFormComponent {
       firstName.setValue(first);
       lastName.setValue(rest.join(' '));
       email.setValue(vet.email ?? '');
+    });
+    effect(() => {
+      if (!this.places.value()?.Vet.some((vet) => vet.id === this.vetId)) return;
+      untracked(() => {
+        role.setValue('Vet');
+        entityId.setValue(this.vetId);
+      });
     });
   }
 

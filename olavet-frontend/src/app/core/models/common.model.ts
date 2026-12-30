@@ -12,16 +12,3 @@ export interface PagedResult<T> {
   hasPrevious: boolean;
   hasNext: boolean;
 }
-
-/** Standard API error shape */
-export interface ApiError {
-  error: string;
-  errors?: string[];
-  message?: string;
-}
-
-/** Pagination query params */
-export interface PaginationParams {
-  page: number;
-  pageSize: number;
-}

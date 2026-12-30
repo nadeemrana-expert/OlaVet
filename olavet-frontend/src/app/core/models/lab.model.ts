@@ -19,20 +19,6 @@ export interface Lab {
   reviewCount: number;
 }
 
-/** GET /labs/{id}/appointments — appointments are limited to those the caller may see. */
-export interface LabDetails extends Lab {
-  totalAppointments: number;
-  appointments: LabAppointmentListItem[];
-}
-
-export interface LabAppointmentListItem {
-  labAppointmentId: number;
-  appointmentDateTime: string;
-  status: string;
-  petName?: string;
-  ownerName?: string;
-}
-
 /** GET /labs/{id}/test-settings: a catalogue test and what the lab decided about it. */
 export interface LabTestSetting {
   labTestId: number;

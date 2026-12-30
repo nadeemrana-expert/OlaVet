@@ -106,10 +106,10 @@
             aria-describedby="password-parts"
           />
           <ul id="password-parts" [class.missing]="f.password.touched && f.password.invalid">
-            @for (part of passwordParts(); track part.label) {
+            @for (part of passwordParts(); track part.text) {
               <li [class.met]="part.met">
                 <app-icon [name]="part.met ? 'check' : 'minus'" [size]="15" />
-                {{ part.label }}
+                {{ part.text }}
               </li>
             }
           </ul>

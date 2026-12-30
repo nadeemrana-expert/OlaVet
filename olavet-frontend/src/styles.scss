@@ -23,13 +23,10 @@
   --surface: #ffffff;
 
   --good: #1b6e3c;
-  --good-wash: #e1f1e6;
   --warn: #855200;
   --warn-wash: #fdf1d3;
   --bad: #b3261e;
   --bad-wash: #fbe6e4;
-  --info: #22558f;
-  --info-wash: #e3ecf7;
   --quiet: #4c595b;
   --quiet-wash: #e9edec;
 
@@ -250,8 +247,7 @@ img {
   }
 }
 .btn-outline,
-.btn-cancel,
-.btn-muted {
+.btn-cancel {
   background: var(--surface);
   border-color: var(--line-strong);
   color: var(--ink);
@@ -259,23 +255,6 @@ img {
   &:hover:not(:disabled) {
     background: var(--wash);
     border-color: var(--ink-soft);
-  }
-}
-.btn-success {
-  background: var(--good);
-  color: #fff;
-
-  &:hover:not(:disabled) {
-    background: #14552e;
-  }
-}
-.btn-danger {
-  background: var(--surface);
-  border-color: var(--bad);
-  color: var(--bad);
-
-  &:hover:not(:disabled) {
-    background: var(--bad-wash);
   }
 }
 /* A small action at the end of a row. */
@@ -578,12 +557,6 @@ img {
       align-items: center;
       gap: 0.35rem;
     }
-  }
-  .row-end {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.6rem 1rem;
   }
   .price {
     font-weight: 600;
@@ -927,26 +900,6 @@ body:has(.save-bar) .toast-container {
   white-space: nowrap;
   background: var(--quiet-wash);
   color: var(--quiet);
-}
-.badge-success {
-  background: var(--good-wash);
-  color: var(--good);
-}
-.badge-warning {
-  background: var(--warn-wash);
-  color: var(--warn);
-}
-.badge-danger {
-  background: var(--bad-wash);
-  color: var(--bad);
-}
-.badge-info {
-  background: var(--info-wash);
-  color: var(--info);
-}
-.badge-primary {
-  background: var(--petrol-wash);
-  color: var(--petrol);
 }
 .notice {
   display: flex;

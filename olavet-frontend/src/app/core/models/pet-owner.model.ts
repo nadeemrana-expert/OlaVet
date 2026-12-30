@@ -19,19 +19,6 @@ export interface PetOwner {
   createdDate: string;
 }
 
-/** GET /petowners/{id}/with-pets */
-export interface PetOwnerWithPets extends PetOwner {
-  pets: PetSummary[];
-}
-
-export interface PetSummary {
-  petId: number;
-  name: string;
-  species: string;
-  breed?: string;
-  age?: number;
-}
-
 export interface CreatePetOwnerRequest {
   ownerName: string;
   email: string;
@@ -73,12 +60,4 @@ export interface WalletTransaction {
   balanceAfter: number;
   reference?: string | null;
   createdAt: string;
-}
-
-export interface OwnerPaymentSummary {
-  totalVetPayments: number;
-  totalLabPayments: number;
-  totalStorePayments: number;
-  grandTotal: number;
-  totalTransactions: number;
 }

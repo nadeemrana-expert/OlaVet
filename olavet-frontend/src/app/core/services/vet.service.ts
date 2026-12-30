@@ -56,11 +56,6 @@ export class VetService {
     return this.http.get<Vet[]>(`${this.apiUrl}/specialization/${specialization}`);
   }
 
-  getAvailable(dateTime: string): Observable<Vet[]> {
-    const params = new HttpParams().set('dateTime', dateTime);
-    return this.http.get<Vet[]>(`${this.apiUrl}/available`, { params });
-  }
-
   getReviews(id: number): Observable<Review[]> {
     return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }

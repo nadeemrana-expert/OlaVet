@@ -120,10 +120,6 @@ export class AuthService {
       .pipe(tap(() => this.endSession()));
   }
 
-  getMe(): Observable<AuthResponse> {
-    return this.http.get<AuthResponse>(`${this.apiUrl}/me`);
-  }
-
   /** Revokes the refresh token on the server (the endpoint needs only the cookie), then clears local state. */
   logout(): void {
     this.http

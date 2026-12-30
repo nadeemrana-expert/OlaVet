@@ -45,7 +45,7 @@
       <div class="section-head">
         <h2>Running low</h2>
         @if (storeId) {
-          <a [routerLink]="['/stores', storeId]">Stock and prices</a>
+          <a [routerLink]="['/stores', storeId]" [queryParams]="{ low: 'yes' }">Stock and prices</a>
         }
       </div>
       @if (low.value(); as medicines) {

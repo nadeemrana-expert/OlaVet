@@ -23,15 +23,15 @@ comes first, in their words, and everything else is quieter.
 
 ## Colour
 
-| Token                       | For                                                                                                             |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `--petrol`                  | the brand, links, the main button, the one thing that is next                                                   |
-| `--marigold`                | only what is current or needs this reader: the open tab, "now", a request (`--marigold-wash`, text in `--warn`) |
-| `--ink`, `--ink-soft`       | text, and text that supports it. Nothing lighter: `--ink-soft` just passes WCAG AA                              |
-| `--wash`                    | what stands beside the main column, table heads, hover                                                          |
-| `--line`, `--line-strong`   | between rows and between parts; `--line-field` around inputs and tiles                                          |
-| `--focus`                   | the ring around what the keyboard is on: petrol, and `--marigold` where the surface is dark                     |
-| `--good`, `--bad`, `--info` | messages and what they are about, never as decoration                                                           |
+| Token                     | For                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--petrol`                | the brand, links, the main button, the one thing that is next                                                   |
+| `--marigold`              | only what is current or needs this reader: the open tab, "now", a request (`--marigold-wash`, text in `--warn`) |
+| `--ink`, `--ink-soft`     | text, and text that supports it. Nothing lighter: `--ink-soft` just passes WCAG AA                              |
+| `--wash`                  | what stands beside the main column, table heads, hover                                                          |
+| `--line`, `--line-strong` | between rows and between parts; `--line-field` around inputs and tiles                                          |
+| `--focus`                 | the ring around what the keyboard is on: petrol, and `--marigold` where the surface is dark                     |
+| `--good`, `--bad`         | messages and what they are about, never as decoration                                                           |
 
 Pets are drawn in the colours of their own coat (`<app-pet-avatar>`); that is where the colour on a page comes from.
 
@@ -200,7 +200,10 @@ The placeholder of an `<app-search-box>` names what it looks through and nothing
 `.error` in the same place once the field was left. Only ask for what is used; mark the few optional fields "(optional)".
 A long editor (hours, stock, fees) keeps its Save button in a `.save-bar` that stays in sight, and tells
 [`UnsavedChanges`](../olavet-frontend/src/app/shared/unsaved-changes.ts) when something isn't saved, so that leaving asks
-first.
+first. Drafts of many rows, saved one by one, are kept by [`Drafts`](../olavet-frontend/src/app/shared/drafts.ts).
+
+What is paid from the wallet (a visit, tests, an order) is chosen inside `<app-checkout>`: the bill beside it, on a phone a
+bar at the foot with the amount and the one button that pays.
 
 One of a few (a pet, a time, a species) is a set of tiles, each the label of its radio button, so all of them can be seen
 and compared; a `select` is for a longer list of plain words:

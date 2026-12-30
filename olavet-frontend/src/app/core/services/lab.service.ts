@@ -3,13 +3,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ALL_ERRORS, HANDLED_ERRORS } from '../interceptors/error.interceptor';
-import {
-  Lab,
-  LabDetails,
-  LabTestOption,
-  LabTestSetting,
-  UpdateLabTestSettingRequest,
-} from '../models';
+import { Lab, LabTestOption, LabTestSetting, UpdateLabTestSettingRequest } from '../models';
 import { Review, RatingDistribution, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -49,10 +43,6 @@ export class LabService {
     return this.http.put<LabTestSetting>(`${this.apiUrl}/${id}/test-settings/${testId}`, request, {
       context,
     });
-  }
-
-  getWithAppointments(id: number): Observable<LabDetails> {
-    return this.http.get<LabDetails>(`${this.apiUrl}/${id}/appointments`);
   }
 
   getWithRatings(): Observable<Lab[]> {

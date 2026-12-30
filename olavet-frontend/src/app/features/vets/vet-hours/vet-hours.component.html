@@ -14,7 +14,7 @@
     <p #nextStep class="notice" tabindex="-1">
       <span>
         {{ vet.vetName }} can't sign in yet. When the hours are done,
-        <a routerLink="/staff/new">create an account</a> for them.
+        <a routerLink="/staff/new" [queryParams]="{ vetId: id }">create an account</a> for them.
       </span>
     </p>
   }

@@ -60,15 +60,6 @@ export class AppointmentService {
     return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/schedule`, { params });
   }
 
-  getUpcomingVetAppointments(days = 7): Observable<VetAppointment[]> {
-    const params = new HttpParams().set('days', days);
-    return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/upcoming`, { params });
-  }
-
-  getPetHistory(petId: number): Observable<VetAppointment[]> {
-    return this.http.get<VetAppointment[]>(`${this.apiUrl}/vet/pet/${petId}/history`);
-  }
-
   /** @param date the clinic's local date, yyyy-MM-dd */
   getAvailableSlots(vetId: number, date: string): Observable<TimeSlot[]> {
     const params = new HttpParams().set('vetId', vetId).set('date', date);
@@ -104,11 +95,6 @@ export class AppointmentService {
 
   getLabAppointmentsByOwner(ownerId: number): Observable<LabAppointmentSummary[]> {
     return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/owner/${ownerId}`);
-  }
-
-  getUpcomingLabAppointments(days = 7): Observable<LabAppointmentSummary[]> {
-    const params = new HttpParams().set('days', days);
-    return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/upcoming`, { params });
   }
 
   createLabAppointment(request: CreateLabAppointmentRequest): Observable<LabAppointment> {

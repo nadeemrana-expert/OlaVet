@@ -5,8 +5,8 @@ const TAKEN = { vetId: 1, vetName: 'Dr. Tariq Aziz', email: 'tariq@example.test'
 const FREE = { vetId: 2, vetName: 'Dr. Omar Sheikh Khan', email: 'omar@example.test' };
 
 describe('StaffFormComponent', () => {
-  async function open(vets: object[] = [TAKEN, FREE]) {
-    const page = await TestPage.open(StaffFormComponent, { role: 'Admin', at: '/staff/new' });
+  async function open(vets: object[] = [TAKEN, FREE], at = '/staff/new') {
+    const page = await TestPage.open(StaffFormComponent, { role: 'Admin', at });
     const person = { firstName: 'Farah', lastName: 'Naveed', isActive: false };
     await page.answer('/staff', [
       { ...person, userId: 5, role: 'Vet', entityId: 1 },
@@ -74,11 +74,18 @@ describe('StaffFormComponent', () => {
     expect(page.url).toBe('/staff');
   });
 
+  it('starts with the vet who was just added', async () => {
+    const other = { vetId: 3, vetName: 'Dr. Hina Raza' };
+    const { page, field } = await open([TAKEN, FREE, other], '/staff/new?vetId=3');
+    expect(page.all('.places .choice:has(:checked)')).toEqual(['Dr. Hina Raza']);
+    expect(field('firstName').value).toBe('Hina');
+  });
+
   it('sends nothing until the form is complete, and says what is missing', async () => {
     const { page, choose, type } = await open();
     await choose('Lab technician');
     await type('password', 'olavet7');
-    expect(page.all('#password-parts .met')).toEqual(['a small letter', 'a number']);
+    expect(page.all('#password-parts .met')).toEqual(['lower case', 'a number']);
     await page.press('Add the account');
     expect(page.all('.error')).toEqual([
       'Choose one',

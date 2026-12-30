@@ -39,6 +39,11 @@ module.exports = defineConfig([
       '@angular-eslint/no-uncalled-signals': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       eqeqeq: ['error', 'smart'],
+      // Days and times are the clinic's, wherever the reader is.
+      'no-restricted-imports': [
+        'error',
+        { name: '@angular/common', importNames: ['DatePipe'], message: 'Use the `when` pipe.' },
+      ],
     },
   },
   {

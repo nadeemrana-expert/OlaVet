@@ -37,8 +37,4 @@ export class MedicalRecordService {
       .get(`${this.apiUrl}/${id}/attachment`, { observe: 'response', responseType: 'blob' })
       .pipe(map((response) => saveDownload(response, `record-${id}`)));
   }
-
-  deleteAttachment(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}/attachment`);
-  }
 }

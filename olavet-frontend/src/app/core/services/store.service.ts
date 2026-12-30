@@ -77,14 +77,6 @@ export class StoreService {
     return this.http.get<Store[]>(`${this.apiUrl}/search`, { params });
   }
 
-  getStoresWithMedicine(medicineId: number): Observable<Store[]> {
-    return this.http.get<Store[]>(`${this.apiUrl}/with-medicine/${medicineId}`);
-  }
-
-  getOpenStores(): Observable<Store[]> {
-    return this.http.get<Store[]>(`${this.apiUrl}/open`);
-  }
-
   getReviews(id: number): Observable<Review[]> {
     return this.http.get<Review[]>(`${this.apiUrl}/${id}/reviews`);
   }
@@ -99,14 +91,6 @@ export class StoreService {
 
   getOrderById(id: number): Observable<MedicineOrder> {
     return this.http.get<MedicineOrder>(`${this.ordersUrl}/${id}`);
-  }
-
-  getOrdersByOwner(ownerId: number): Observable<MedicineOrderSummary[]> {
-    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/owner/${ownerId}`);
-  }
-
-  getPendingOrders(): Observable<MedicineOrderSummary[]> {
-    return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/pending`);
   }
 
   /** Turned down when something has sold out meanwhile, or costs more than the wallet has: the shop says which. */

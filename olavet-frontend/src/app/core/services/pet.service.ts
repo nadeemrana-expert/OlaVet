@@ -37,11 +37,6 @@ export class PetService {
     return this.http.get<Pet[]>(`${this.apiUrl}/owner/${ownerId}`);
   }
 
-  getDueForCheckup(daysThreshold = 180): Observable<Pet[]> {
-    const params = new HttpParams().set('daysThreshold', daysThreshold);
-    return this.http.get<Pet[]>(`${this.apiUrl}/due-for-checkup`, { params });
-  }
-
   create(pet: CreatePetRequest): Observable<Pet> {
     return this.http.post<Pet>(this.apiUrl, pet);
   }
