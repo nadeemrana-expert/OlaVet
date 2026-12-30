@@ -146,7 +146,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             PaymentMethod = PaymentMethod.Wallet,
             TransactionId = Workflow.NewTransactionId("ORD"),
         };
-        owner.Pay(order.TotalAmount, Workflow.Reference($"Medicine order at {store.StoreName}"), order.OrderDateTime);
+        owner.Pay(order.TotalAmount, LedgerText.Medicine(store.StoreName), order.OrderDateTime);
 
         // Everything checks out: reserve the stock (given back if the order is cancelled).
         foreach (var detail in order.MedicineOrderDetails)
@@ -210,7 +210,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         // Orders placed before payments existed reserved no stock and took no money, so only paid orders give back.
         if (to == OrderStatus.Cancelled && order.StorePayment is { } payment)
         {
-            order.PetOwner.Refund(payment, $"Refund: medicine order #{order.MedicineOrderId} cancelled", now);
+            order.PetOwner.Refund(payment, LedgerText.Medicine(order.Store.StoreName, refunded: true), now);
 
             var stock = (await unitOfWork.Stores.GetInventoryAsync(order.StoreId, order.MedicineOrderDetails.Select(d => d.MedicineId).ToList()))
                 .ToDictionary(i => i.MedicineId);

@@ -178,7 +178,7 @@ public class LabAppointmentService(
             PaymentMethod = PaymentMethod.Wallet,
             TransactionId = Workflow.NewTransactionId("LAB"),
         };
-        owner.Pay(total, Workflow.Reference($"Lab tests for {pet.Name} at {lab.LabName} ({testIds.Count})"), now);
+        owner.Pay(total, LedgerText.LabTests(pet.Name, lab.LabName), now);
 
         // One SaveChanges: appointment, tests, payment, balance and ledger row together.
         await unitOfWork.LabAppointments.AddAsync(appointment, ct);
@@ -236,7 +236,7 @@ public class LabAppointmentService(
 
         if (AppointmentWorkflow.Refunds(dto.Status) && appointment.LabPayment is { } payment)
         {
-            appointment.PetOwner.Refund(payment, $"Refund: lab appointment #{appointment.LabAppointmentId} {dto.Status.ToString().ToLowerInvariant()}", now);
+            appointment.PetOwner.Refund(payment, LedgerText.LabTests(appointment.Pet.Name, appointment.Lab.LabName, refunded: true), now);
         }
 
         await unitOfWork.SaveChangesAsync(ct);

@@ -241,8 +241,7 @@ public class VetAppointmentService(
             },
         };
 
-        var local = TimeZoneInfo.ConvertTimeFromUtc(at, Zone);
-        owner.Pay(vet.Fee, Workflow.Reference($"Vet appointment: {pet.Name} with {vet.VetName}, {Workflow.When(local)}"), now);
+        owner.Pay(vet.Fee, LedgerText.VetVisit(pet.Name, vet.VetName, TimeZoneInfo.ConvertTimeFromUtc(at, Zone)), now);
 
         // One SaveChanges: the appointment, the payment, the balance and the ledger row are written together,
         // and the owner's row version rejects a concurrent spend of the same money (409).
@@ -294,7 +293,8 @@ public class VetAppointmentService(
 
         if (AppointmentWorkflow.Refunds(dto.Status) && appointment.VetPayment is { } payment)
         {
-            appointment.PetOwner.Refund(payment, $"Refund: vet appointment #{appointment.VetAppointmentId} {dto.Status.ToString().ToLowerInvariant()}", now);
+            var localTime = TimeZoneInfo.ConvertTimeFromUtc(appointment.AppointmentDateTime, Zone);
+            appointment.PetOwner.Refund(payment, LedgerText.VetVisit(appointment.Pet.Name, appointment.Vet.VetName, localTime, refunded: true), now);
         }
 
         await unitOfWork.SaveChangesAsync(ct); // the appointment's row version rejects a concurrent change (409)

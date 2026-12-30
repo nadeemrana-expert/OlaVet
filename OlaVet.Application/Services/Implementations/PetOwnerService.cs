@@ -140,7 +140,7 @@ public class PetOwnerService(IUnitOfWork unitOfWork, ICurrentUser currentUser, T
             return Result<WalletBalanceDto>.NotFound($"Pet owner with ID {id} not found");
         }
 
-        owner.TopUp(dto.Amount, string.IsNullOrWhiteSpace(dto.Reference) ? "Manual top-up" : dto.Reference.Trim(), clock.GetUtcNow().UtcDateTime);
+        owner.TopUp(dto.Amount, LedgerText.TopUp(dto.Reference), clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(ct); // the xmin concurrency token rejects a concurrent balance change
         logger.LogInformation("Added {Amount} to wallet of owner {OwnerId}", dto.Amount, id);
         return new WalletBalanceDto { Wallet = owner.Wallet };

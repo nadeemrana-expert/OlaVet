@@ -58,7 +58,7 @@ public sealed class PetOwnerServiceTests : IDisposable
 
         result.Data!.Wallet.Should().Be(2500);
         var entry = await _db.WalletTransactions.SingleAsync();
-        entry.Should().BeEquivalentTo(new { Type = WalletTransactionType.TopUp, Amount = 2500m, BalanceAfter = 2500m, Reference = "Cash at reception" });
+        entry.Should().BeEquivalentTo(new { Type = WalletTransactionType.TopUp, Amount = 2500m, BalanceAfter = 2500m, Reference = "Top-up: Cash at reception" });
     }
 
     [Fact]

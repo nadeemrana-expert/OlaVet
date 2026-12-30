@@ -419,7 +419,7 @@ public sealed class AppointmentServiceTests : IDisposable
         (await AnnsWallet()).Should().Be(3500);
         var entry = await _db.WalletTransactions.SingleAsync();
         entry.Should().BeEquivalentTo(new { Type = WalletTransactionType.Payment, Amount = -1500m, BalanceAfter = 3500m });
-        entry.Reference.Should().Contain("Rex").And.Contain("Dr Ali").And.Contain("12 Jan 2026 09:00", "the reference shows the local time");
+        entry.Reference.Should().Be("Vet visit: Rex with Dr Ali, 12 Jan 2026");
     }
 
     [Fact]
@@ -481,8 +481,8 @@ public sealed class AppointmentServiceTests : IDisposable
         rejected.Payment!.RefundedAt.Should().Be(Now.UtcDateTime);
         rejected.Notes.Should().Be("Rejected: On leave that week");
         (await AnnsWallet()).Should().Be(5000);
-        (await _db.WalletTransactions.OrderBy(t => t.WalletTransactionId).Select(t => t.Type).ToListAsync())
-            .Should().Equal(WalletTransactionType.Payment, WalletTransactionType.Refund);
+        (await _db.WalletTransactions.OrderBy(t => t.WalletTransactionId).Select(t => t.Reference).ToListAsync())
+            .Should().Equal("Vet visit: Rex with Dr Ali, 12 Jan 2026", "Vet visit refunded: Rex with Dr Ali, 12 Jan 2026");
     }
 
     [Fact]
@@ -538,6 +538,8 @@ public sealed class AppointmentServiceTests : IDisposable
         (await Labs(technician).ChangeStatusAsync(booked.LabAppointmentId, To(AppointmentStatus.Cancelled, "Reagent shortage")))
             .Data!.Payment!.RefundedAt.Should().NotBeNull();
         (await AnnsWallet()).Should().Be(5000);
+        (await _db.WalletTransactions.OrderBy(t => t.WalletTransactionId).Select(t => t.Reference).ToListAsync())
+            .Should().Equal($"Lab tests: Rex at {_lab.LabName}", $"Lab tests refunded: Rex at {_lab.LabName}");
     }
 
     // ------------------------------------------------------------------ lab results

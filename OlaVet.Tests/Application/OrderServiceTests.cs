@@ -220,7 +220,8 @@ public sealed class OrderServiceTests : IDisposable
 
         (await Stock(_amoxicillin)).Should().Be(10);
         (await Wallet(_ann)).Should().Be(5000);
-        (await _db.WalletTransactions.CountAsync(t => t.Type == WalletTransactionType.Refund)).Should().Be(2, "no double refund");
+        (await _db.WalletTransactions.Where(t => t.Type == WalletTransactionType.Refund).Select(t => t.Reference).ToListAsync())
+            .Should().Equal([$"Medicine refunded: {_store.StoreName}", $"Medicine refunded: {_store.StoreName}"], "no double refund");
     }
 
     [Fact]

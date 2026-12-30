@@ -309,7 +309,7 @@ public sealed class DemoDataSeeder(
             },
         };
         patient.Owner.VetAppointments.Add(appointment);
-        Settle(patient.Owner, appointment.VetPayment, $"Vet appointment: {patient.Pet.Name} with {vet.Vet.VetName}, {Local(at).ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture)}",
+        Settle(patient.Owner, appointment.VetPayment, refunded => LedgerText.VetVisit(patient.Pet.Name, vet.Vet.VetName, Local(at), refunded),
             booked, refundedAt: status.IsRefunded() ? closed : null);
 
         if (status == AppointmentStatus.Completed && Chance(0.6) && Review(_vetReviews, patient.Pet, closed) is { } review)
@@ -372,7 +372,7 @@ public sealed class DemoDataSeeder(
             PaymentMethod = PaymentMethod.Wallet, PaymentDateTime = booked, TransactionId = TransactionId("LAB"),
         };
         patient.Owner.LabAppointments.Add(appointment);
-        Settle(patient.Owner, appointment.LabPayment, $"Lab tests for {patient.Pet.Name} at {lab.Lab.LabName} ({tests.Length})", booked,
+        Settle(patient.Owner, appointment.LabPayment, refunded => LedgerText.LabTests(patient.Pet.Name, lab.Lab.LabName, refunded), booked,
             refundedAt: status.IsRefunded() ? closed : null);
 
         if (status == AppointmentStatus.Completed && Chance(0.5) && Review(_labReviews, patient.Pet, closed) is { } review)
@@ -426,7 +426,7 @@ public sealed class DemoDataSeeder(
             PaymentDateTime = placed, TransactionId = TransactionId("ORD"),
         };
         owner.MedicineOrders.Add(order);
-        Settle(owner, order.StorePayment, $"Medicine order at {store.StoreName}", placed,
+        Settle(owner, order.StorePayment, refunded => LedgerText.Medicine(store.StoreName, refunded), placed,
             refundedAt: status == OrderStatus.Cancelled ? placed.AddHours(3) : null);
 
         if (delivered is { } received && Chance(0.4) && Review(_storeReviews, owner.Pets.First(), received) is { } review)
@@ -492,19 +492,19 @@ public sealed class DemoDataSeeder(
 
     // ------------------------------------------------------------------ wallets
 
-    private void Settle(PetOwner owner, IWalletPayment payment, string reference, DateTime paidAt, DateTime? refundedAt)
+    private void Settle(PetOwner owner, IWalletPayment payment, Func<bool, string> text, DateTime paidAt, DateTime? refundedAt)
     {
-        _wallets.Add(new WalletEvent(paidAt, owner, reference, payment, IsRefund: false));
+        _wallets.Add(new WalletEvent(paidAt, owner, text(false), payment, IsRefund: false));
         if (refundedAt is { } at)
         {
-            _wallets.Add(new WalletEvent(at, owner, $"Refund: {char.ToLowerInvariant(reference[0])}{reference[1..]}", payment, IsRefund: true));
+            _wallets.Add(new WalletEvent(at, owner, text(true), payment, IsRefund: true));
         }
     }
 
     /// <summary>Replays each owner's payments and refunds in the order they happened, topping up whenever the balance would run out.</summary>
     private void SettleWallets(List<PetOwner> owners)
     {
-        const string byTransfer = "Top-up by bank transfer";
+        var byTransfer = LedgerText.TopUp("bank transfer");
         var byOwner = _wallets.ToLookup(e => e.Owner);
 
         foreach (var owner in owners)
