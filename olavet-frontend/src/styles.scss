@@ -640,6 +640,22 @@ img {
     text-decoration: none;
   }
 }
+.table .row-title small {
+  font-weight: 400;
+}
+/* The arrow stands in a narrow column of its own; phones leave it out here too. */
+.table td:has(> .go) {
+  width: 1%;
+  padding-left: 0;
+  color: var(--ink-soft);
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+}
+.table .go {
+  vertical-align: middle;
+}
 /* ── Tabs and segmented choices ── */
 .tabs {
   display: flex;

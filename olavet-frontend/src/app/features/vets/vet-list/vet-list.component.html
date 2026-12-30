@@ -1,71 +1,135 @@
 <div class="page-header">
-  <div>
-    <h1>{{ canManage() ? 'Veterinarians' : 'Find a Vet' }}</h1>
-    <p class="subtitle">
-      {{ canManage() ? 'Manage veterinary staff' : 'Compare specializations, fees and reviews' }}
-    </p>
+  <h1>{{ isAdmin ? 'Vets' : 'Find a vet' }}</h1>
+  @if (canAdd) {
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a vet</a>
+  }
+</div>
+
+@if (isLong()) {
+  <div class="toolbar">
+    <select
+      #specialization
+      aria-label="Specialization"
+      [value]="filters.value().specialization"
+      (change)="filters.set({ specialization: specialization.value })"
+    >
+      <option value="">Any specialization</option>
+      @for (option of specializations.value(); track option) {
+        <option [value]="option" [selected]="option === filters.value().specialization">
+          {{ option }}
+        </option>
+      }
+    </select>
+    <select
+      #sort
+      aria-label="Order"
+      [value]="filters.value().sort"
+      (change)="filters.set({ sort: sort.value })"
+    >
+      @for (order of orders; track order.value) {
+        <option [value]="order.value" [selected]="order.value === filters.value().sort">
+          {{ order.label }}
+        </option>
+      }
+    </select>
+    <app-search-box
+      placeholder="Name or area"
+      [value]="filters.value().search"
+      (searchChange)="filters.set({ search: $event.trim() })"
+    />
   </div>
-  @if (canManage()) {
-    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add vet</a>
-  }
-</div>
+}
 
-<div class="toolbar">
-  <app-search-box
-    placeholder="Search by name or specialization…"
-    (searchChange)="onSearch($event)"
-  />
-</div>
+@if (list.value(); as page) {
+  @if (!page.items.length) {
+    <app-empty-state
+      icon="search"
+      title="Nothing matches"
+      message="No vet fits this search and specialization."
+    >
+      <button
+        type="button"
+        class="btn btn-outline"
+        (click)="filters.set({ specialization: '', search: '' })"
+      >
+        Clear the filters
+      </button>
+    </app-empty-state>
+  } @else if (isAdmin) {
+    <div class="table linked stack" [class.stale]="list.loading()">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Specialization</th>
+            <th>Next free time</th>
+            <th>Rating</th>
+            <th class="num">Fee per visit</th>
+            <th><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (vet of page.items; track vet.vetId) {
+            <tr>
+              <td class="row-title">
+                <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+                <small>{{ vet.contactNumber }}</small>
+              </td>
+              <td data-label="Specialization">{{ vet.specialization }}</td>
+              <td data-label="Next free time">
+                @if (!vet.takesBookings) {
+                  <span class="badge">Account closed</span>
+                } @else if (vet.nextAvailableAt) {
+                  {{ vet.nextAvailableAt | when }}
+                } @else {
+                  <span class="none">Nothing in two weeks</span>
+                }
+              </td>
+              <td data-label="Rating">
+                <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+              </td>
 
-@if (loading()) {
-  <app-loading-spinner message="Loading veterinarians…" />
-} @else if (vets().length === 0) {
-  <app-empty-state
-    icon="vet"
-    title="No veterinarians found"
-    message="Try a different name or specialization."
-  />
-} @else {
-  <ul class="rows">
-    @for (vet of vets(); track vet.vetId) {
-      <li>
-        <app-avatar [name]="vet.vetName" [size]="50" />
-        <div>
-          <p class="row-title">
-            <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
-            @if (!vet.takesBookings) {
-              <span class="badge">Not taking bookings</span>
-            }
-          </p>
-          <p class="row-meta">
-            <span>{{ vet.specialization }}</span>
-            <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
-            @if (canManage()) {
-              <span><app-icon name="phone" [size]="15" /> {{ vet.contactNumber }}</span>
-            }
-          </p>
-        </div>
-        <div class="row-end">
-          <span class="price">{{ vet.fee | money }}</span>
-          @if (canBook() && vet.takesBookings) {
-            <a
-              class="btn-sm"
-              routerLink="/appointments/new"
-              [queryParams]="{ vetId: vet.vetId }"
-              [attr.aria-label]="'Book ' + vet.vetName"
-              >Book</a
-            >
-          } @else {
-            <a class="btn-sm" [routerLink]="[vet.vetId]" [attr.aria-label]="'Open ' + vet.vetName"
-              >Open</a
-            >
+              <td data-label="Fee per visit" class="num">{{ vet.fee | money }}</td>
+              <td><app-icon class="go" name="right" /></td>
+            </tr>
           }
-        </div>
-      </li>
-    }
-  </ul>
-
-  @if (result(); as page) {
-    <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div [class.stale]="list.loading()">
+      <p class="heads" aria-hidden="true"><span>Fee per visit</span> <span>Next free time</span></p>
+      <ul class="rows linked">
+        @for (vet of page.items; track vet.vetId) {
+          <li>
+            <p class="row-title">
+              <a [routerLink]="[vet.vetId]">{{ vet.vetName }}</a>
+            </p>
+            <p class="what">{{ facts(vet) }}</p>
+            <p class="place">{{ address(vet.clinicLocation) }}</p>
+            <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+            <p class="price"><span class="sr-only">Fee per visit: </span>{{ vet.fee | money }}</p>
+            <div class="next">
+              @if (vet.nextAvailableAt; as at) {
+                <span class="label" aria-hidden="true">Next free time</span>
+                <a
+                  class="btn-sm"
+                  routerLink="/appointments/new"
+                  [queryParams]="{ vetId: vet.vetId, at }"
+                  ><span class="sr-only">Book {{ vet.vetName }}, next free time: </span
+                  >{{ at | when }}</a
+                >
+              } @else {
+                <p class="none">Nothing free in the next two weeks</p>
+              }
+            </div>
+            <app-icon class="go" name="right" />
+          </li>
+        }
+      </ul>
+    </div>
   }
+  <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+} @else {
+  <app-load-state [of]="list" what="Vets" />
 }
