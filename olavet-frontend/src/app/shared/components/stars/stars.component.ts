@@ -15,8 +15,9 @@ import { DecimalPipe } from '@angular/common';
       </span>
     } @else if (count()) {
       <span class="average"
-        ><span class="on" aria-hidden="true">★</span>
-        <strong>{{ rating() | number: '1.1-1' }}</strong>
+        ><span class="on" aria-hidden="true">★</span>&nbsp;<strong>{{
+          rating() | number: '1.1-1'
+        }}</strong>
         <span class="sr-only"> out of 5, </span>
         {{ count() }} {{ count() === 1 ? 'review' : 'reviews' }}</span
       >

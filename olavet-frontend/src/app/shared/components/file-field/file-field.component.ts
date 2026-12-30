@@ -52,6 +52,9 @@ const MAX_BYTES = 5 * 1024 * 1024;
         min-width: 0;
         overflow-wrap: anywhere;
       }
+      button {
+        min-height: 40px;
+      }
       .error {
         width: 100%;
       }

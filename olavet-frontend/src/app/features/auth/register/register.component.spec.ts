@@ -113,7 +113,9 @@ describe('RegisterComponent', () => {
     await page.press('Create account');
     await refuse(page, 409);
 
-    expect(page.all('.error')).toEqual(['This email has an account already. Sign in']);
+    expect(page.all('.error')).toEqual([
+      'This email is with us already. Ask the clinic if you never made an account, or sign in',
+    ]);
     expect(document.activeElement).toBe(field(page, 'email'));
 
     await fill(page, 'email', 'ann2@example.test');

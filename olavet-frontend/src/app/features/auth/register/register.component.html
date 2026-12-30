@@ -43,8 +43,8 @@
       />
       @if (taken()) {
         <span id="email-error" class="error">
-          This email has an account already.
-          <a routerLink="/auth/login" queryParamsHandling="preserve">Sign in</a>
+          This email is with us already. Ask the clinic if you never made an account, or
+          <a routerLink="/auth/login" queryParamsHandling="preserve">sign in</a>
         </span>
       } @else if (isWrong(f.email)) {
         <span id="email-error" class="error">{{ emailError() }}</span>
