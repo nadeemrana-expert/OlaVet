@@ -109,8 +109,10 @@ export class StoreService {
     return this.http.get<MedicineOrderSummary[]>(`${this.ordersUrl}/pending`);
   }
 
+  /** Turned down when something has sold out meanwhile, or costs more than the wallet has: the shop says which. */
   createOrder(request: CreateOrderRequest): Observable<MedicineOrder> {
-    return this.http.post<MedicineOrder>(this.ordersUrl, request);
+    const context = new HttpContext().set(HANDLED_ERRORS, [400, 409]);
+    return this.http.post<MedicineOrder>(this.ordersUrl, request, { context });
   }
 
   changeOrderStatus(id: number, request: UpdateOrderStatusRequest): Observable<MedicineOrder> {

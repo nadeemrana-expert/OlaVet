@@ -4,7 +4,7 @@ import { map } from 'rxjs';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
-import { AppointmentQuery, AppointmentStatus, PagedResult } from '../../../core/models';
+import { AppointmentQuery, AppointmentStatus } from '../../../core/models';
 import { appointmentItem, asItems } from '../../../shared/appointment-item';
 import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
 import { VisitStepComponent } from '../../../shared/components/appointment-rows/visit-step.component';
@@ -15,6 +15,7 @@ import { PaginationComponent } from '../../../shared/components/pagination/pagin
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { statusLabel } from '../../../shared/components/status/status.component';
 import { load } from '../../../shared/load';
+import { onOnePage } from '../../../shared/paged';
 import { urlFilters } from '../../../shared/url-filters';
 
 /** Vet and lab visits: what is coming up, day by day, and what has been. */
@@ -108,13 +109,3 @@ export class AppointmentListComponent {
     () => this.list.value()?.items[0]?.provider ?? 'this vet',
   );
 }
-
-const onOnePage = <T>(items: T[]): PagedResult<T> => ({
-  items,
-  totalCount: items.length,
-  page: 1,
-  pageSize: items.length,
-  totalPages: 1,
-  hasPrevious: false,
-  hasNext: false,
-});

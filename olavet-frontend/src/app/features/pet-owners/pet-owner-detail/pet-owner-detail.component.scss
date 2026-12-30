@@ -9,54 +9,6 @@
   }
 }
 
-.pets {
-  > li:not(.empty-line) {
-    grid-template-columns: 52px minmax(0, 1fr) auto 3.9rem 1rem;
-    align-items: start;
-    column-gap: 1.1rem;
-  }
-  dl {
-    display: grid;
-    grid-template-columns: 5.9rem 5.9rem;
-    gap: 1rem;
-    padding-top: 0.2rem;
-    font-size: var(--text-m);
-  }
-  dt {
-    color: var(--ink-soft);
-    font-size: var(--text-s);
-  }
-  dd {
-    font-weight: 550;
-    white-space: nowrap;
-  }
-  .none {
-    color: var(--ink-soft);
-    font-weight: 400;
-  }
-  .btn-sm {
-    margin-top: 0.55rem; // in the middle of the picture
-  }
-  .go {
-    grid-area: 1 / -2; // also without the button
-  }
-  // Every pet has a visit coming up: no room kept for the button.
-  &:not(:has(.btn-sm)) > li:not(.empty-line) {
-    grid-template-columns: 52px minmax(0, 1fr) auto 1rem;
-  }
-}
-@media (max-width: 640px) {
-  .pets > li:not(.empty-line) {
-    grid-template-columns: 52px minmax(0, 1fr) auto;
-
-    dl {
-      grid-area: 2 / 2 / auto / -1;
-    }
-    .btn-sm {
-      margin-top: 0.375rem;
-    }
-  }
-}
 /* For a thumb: to call them, to write to them, and to read on. */
 .rest {
   min-height: 40px;

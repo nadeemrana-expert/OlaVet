@@ -35,44 +35,11 @@
           }
         </div>
         @if (pets.value(); as pets) {
-          <ul class="rows linked pets">
-            @for (pet of pets; track pet.petId) {
-              <li>
-                <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
-                <div>
-                  <p class="row-title">
-                    <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
-                  </p>
-                  <p class="row-meta">{{ facts(pet) }}</p>
-                </div>
-                <dl>
-                  <div>
-                    <dt>Next visit</dt>
-                    @if (pet.nextVisitAt) {
-                      <dd>{{ pet.nextVisitAt | when: 'day' }}</dd>
-                    } @else {
-                      <dd class="none">None booked</dd>
-                    }
-                  </div>
-                  <div>
-                    <dt>Last visit</dt>
-                    <dd>{{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}</dd>
-                  </div>
-                </dl>
-                @if (canBook && !pet.nextVisitAt) {
-                  <a
-                    routerLink="/appointments/new"
-                    [queryParams]="{ petId: pet.petId }"
-                    class="btn-sm"
-                    >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
-                  >
-                }
-                <app-icon class="go" name="right" />
-              </li>
-            } @empty {
-              <li class="empty-line">No pets yet.</li>
-            }
-          </ul>
+          @if (pets.length) {
+            <app-pet-rows [pets]="pets" oneOwner />
+          } @else {
+            <p class="empty-line">No pets yet.</p>
+          }
         } @else {
           <app-load-state [of]="pets" what="Their pets" />
         }

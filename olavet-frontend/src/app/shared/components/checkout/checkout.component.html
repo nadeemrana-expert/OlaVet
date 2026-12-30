@@ -1,0 +1,63 @@
+<div class="with-side">
+  <div><ng-content /></div>
+  <div class="side">
+    <section class="panel">
+      <h2>{{ heading() }}</h2>
+      <ng-content select="[summary]" />
+      @if (!empty()) {
+        <dl>
+          @for (line of lines(); track $index) {
+            <div>
+              <dt>{{ line.name }}</dt>
+              <dd>{{ line.amount | money }}</dd>
+            </div>
+          }
+          @if (total()) {
+            <div class="total">
+              <dt>{{ lines().length ? 'Total' : 'Fee' }}</dt>
+              <dd>{{ total() | money }}</dd>
+            </div>
+          }
+          @if (payer(); as payer) {
+            <div>
+              <dt>{{ own() ? 'Your wallet' : payer.ownerName + "'s wallet" }}</dt>
+              <dd>{{ payer.wallet | money }}</dd>
+            </div>
+          }
+        </dl>
+        @if (short()) {
+          <p class="error">
+            {{ short() | money }} short.
+            @if (own()) {
+              <br />The clinic can top it up.
+            } @else {
+              <a [routerLink]="['/pet-owners', payer()?.petOwnerId]">Top it up</a>
+            }
+          </p>
+        }
+        <ng-content select="[details]" />
+        <button type="button" class="btn btn-primary" [disabled]="!ready()" (click)="pay.emit()">
+          {{ fullLabel() }}
+        </button>
+        @if (missing()) {
+          <p class="hint">{{ missing() }}</p>
+        }
+      }
+    </section>
+  </div>
+</div>
+
+@if (!empty() && (total() || !missing())) {
+  <div class="save-bar">
+    <p>
+      @if (short()) {
+        The wallet is {{ short() | money }} short
+      } @else {
+        <ng-content select="[bar]" />
+      }
+    </p>
+    <button type="button" class="btn btn-primary" [disabled]="!ready()" (click)="pay.emit()">
+      {{ label() }}
+    </button>
+  </div>
+}

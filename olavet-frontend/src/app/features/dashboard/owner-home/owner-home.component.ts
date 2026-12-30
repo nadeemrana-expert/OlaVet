@@ -12,18 +12,16 @@ import {
   asItems,
   isOver,
 } from '../../../shared/appointment-item';
-import { daysUntil } from '../../../shared/clinic-time';
 import { Clock } from '../../../shared/clock';
 import { AppointmentRowsComponent } from '../../../shared/components/appointment-rows/appointment-rows.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { NextVisitComponent } from '../../../shared/components/next-visit/next-visit.component';
-import { PetAvatarComponent } from '../../../shared/components/pet-avatar/pet-avatar.component';
+import { PetRowsComponent } from '../../../shared/components/pet-rows/pet-rows.component';
 import { StatusComponent } from '../../../shared/components/status/status.component';
 import { load } from '../../../shared/load';
 import { orderSummary } from '../../../shared/medicine';
-import { petFacts } from '../../../shared/pet';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 
@@ -38,7 +36,7 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
     IconComponent,
     LoadStateComponent,
     NextVisitComponent,
-    PetAvatarComponent,
+    PetRowsComponent,
     StatusComponent,
     MoneyPipe,
     WhenPipe,
@@ -77,15 +75,9 @@ export class OwnerHomeComponent {
   );
   protected readonly stats = load(() => this.dashboard.getStats());
   protected readonly summary = orderSummary;
-  protected readonly facts = petFacts;
 
   /** The latest tests of this pet whose results its owner is waiting for. */
   protected waitingFor(pet: Pet): AppointmentItem | undefined {
     return this.inTheLab.value()?.find((visit) => visit.petId === pet.petId);
-  }
-
-  /** Nothing booked, and not seen for a year: time for a check-up. */
-  protected isDue(pet: Pet): boolean {
-    return !pet.nextVisitAt && !!pet.lastVisitAt && daysUntil(pet.lastVisitAt) < -365;
   }
 }

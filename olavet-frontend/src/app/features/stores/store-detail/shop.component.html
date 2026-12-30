@@ -1,0 +1,90 @@
+<app-checkout
+  heading="Your order"
+  verb="Order"
+  [lines]="bill()"
+  [total]="total()"
+  [payer]="owner.value()"
+  [missing]="missing()"
+  [empty]="!lines().length"
+  [saving]="saving()"
+  (pay)="order()"
+>
+  <section class="section">
+    <div class="section-head">
+      <h2>Medicines</h2>
+      @if (searchable()) {
+        <app-search-box placeholder="Medicine" [debounce]="150" (searchChange)="term.set($event)" />
+      }
+    </div>
+    <ul class="rows" [class.stale]="loading()">
+      @for (item of shelf(); track item.medicineId) {
+        <li [class.gone]="!item.quantity">
+          <p class="row-title">{{ label(item) }}</p>
+          @if (notes(item); as notes) {
+            <p class="row-meta">
+              @for (note of notes; track note) {
+                <span>{{ note }}</span>
+              }
+            </p>
+          }
+          <p class="price">{{ item.price | money }}</p>
+          @if (item.quantity) {
+            <app-amount
+              [of]="label(item)"
+              [most]="mostOf(item)"
+              [count]="countOf(item)"
+              (countChange)="want(item, $event)"
+            />
+          } @else {
+            <p class="none">Sold out</p>
+          }
+        </li>
+      } @empty {
+        <li class="empty-line">
+          @if (term()) {
+            No medicine here has "{{ term().trim() }}" in its name.
+          } @else {
+            This pharmacy has no medicines listed at the moment.
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (reviews.value()?.length) {
+    <section class="section">
+      <app-what-owners-say [reviews]="reviews.value()!" />
+    </section>
+  }
+
+  <ng-container summary>
+    @if (trouble().length) {
+      <div #troubleLine class="notice warn" role="alert" tabindex="-1">
+        @for (sentence of trouble(); track sentence) {
+          <p>{{ sentence }}</p>
+        }
+      </div>
+    }
+    @if (!lines().length) {
+      <p class="hint">
+        Add what your pet needs.
+        @if (owner.value(); as owner) {
+          Your wallet has {{ owner.wallet | money }}.
+        }
+      </p>
+    }
+  </ng-container>
+  <ng-container details>
+    <div class="form-group">
+      <label for="address">Delivery address</label>
+      <textarea id="address" [formControl]="address" rows="3" maxlength="300"></textarea>
+    </div>
+    @if (needsPrescription()) {
+      <p class="hint">The pharmacy checks the prescription before it packs the order.</p>
+    }
+  </ng-container>
+  <ng-container bar>
+    {{ lines().length | plural: 'medicine' }}, {{ total() | money }}
+    <span class="to">{{ missing() || 'To ' + deliverTo() }}</span>
+  </ng-container>
+</app-checkout>

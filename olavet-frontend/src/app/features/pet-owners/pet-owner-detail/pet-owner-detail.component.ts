@@ -14,11 +14,9 @@ import { VisitStepComponent } from '../../../shared/components/appointment-rows/
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
-import { PetAvatarComponent } from '../../../shared/components/pet-avatar/pet-avatar.component';
+import { PetRowsComponent } from '../../../shared/components/pet-rows/pet-rows.component';
 import { WalletRowsComponent } from '../../../shared/components/wallet-rows/wallet-rows.component';
 import { load } from '../../../shared/load';
-import { patientFacts } from '../../../shared/pet';
-import { WhenPipe } from '../../../shared/pipes/when.pipe';
 import { ownersTitle } from '../owners-title';
 import { OwnerWalletComponent } from '../owner-wallet/owner-wallet.component';
 
@@ -36,10 +34,9 @@ const LATEST = 5;
     LoadStateComponent,
     OwnerWalletComponent,
     PaginationComponent,
-    PetAvatarComponent,
+    PetRowsComponent,
     VisitStepComponent,
     WalletRowsComponent,
-    WhenPipe,
   ],
   templateUrl: './pet-owner-detail.component.html',
   styleUrl: './pet-owner-detail.component.scss',
@@ -55,12 +52,10 @@ export class PetOwnerDetailComponent {
   protected readonly listTitle = ownersTitle();
   protected readonly canEdit = this.auth.hasPermission(Permissions.PetOwnersUpdate);
   protected readonly canAddPets = this.auth.hasPermission(Permissions.PetsCreate);
-  protected readonly canBook = this.auth.hasPermission(Permissions.AppointmentsCreate);
 
   protected readonly owner = load(() => this.owners.getById(this.id));
 
   protected readonly pets = load(() => this.petService.getByOwner(this.id));
-  protected readonly facts = patientFacts;
 
   protected readonly visits = load(() =>
     forkJoin([

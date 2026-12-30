@@ -1,6 +1,4 @@
 import { Routes } from '@angular/router';
-import { permissionGuard } from '../../core/guards/auth.guard';
-import { Permissions } from '../../core/constants/permissions';
 import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 
 export const storesRoutes: Routes = [
@@ -17,11 +15,5 @@ export const storesRoutes: Routes = [
     loadComponent: () =>
       import('./store-detail/store-detail.component').then((m) => m.StoreDetailComponent),
   },
-  {
-    path: ':id/order',
-    title: 'Order medicine',
-    canActivate: [permissionGuard(Permissions.OrdersCreate)],
-    loadComponent: () =>
-      import('./order-form/order-form.component').then((m) => m.OrderFormComponent),
-  },
+  { path: ':id/order', redirectTo: ':id' }, // the pharmacy's page is the shop
 ];

@@ -1,0 +1,75 @@
+/* The bill stays in sight beside what there is to choose; on smaller screens the bar has its button. */
+:host {
+  display: block;
+}
+@media (min-width: 1101px) {
+  .side {
+    position: sticky;
+    top: 1.25rem;
+    max-height: calc(100dvh - 2.5rem);
+    overflow-y: auto;
+  }
+  .save-bar {
+    display: none;
+  }
+}
+.panel .btn {
+  width: 100%;
+  margin-top: 1rem;
+
+  & + .hint {
+    margin-top: 0.5rem;
+  }
+}
+@media (max-width: 1100px) {
+  .panel .btn,
+  .with-side:has(+ .save-bar) .btn + .hint {
+    display: none;
+  }
+}
+
+dl {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line-strong);
+
+  &:empty {
+    display: none;
+  }
+  & + .error {
+    margin-top: 0.3rem;
+  }
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.15rem;
+  }
+}
+dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.total {
+  font-weight: 600;
+
+  div + & {
+    margin-top: 0.45rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line-strong);
+  }
+}
+
+.save-bar {
+  p {
+    flex: 1;
+    min-width: 0;
+  }
+  /* A gold button that does nothing would only look dirty. */
+  .btn:disabled {
+    border-color: #6f9a9b;
+    background: none;
+    color: #cfe0de;
+    opacity: 1;
+  }
+}

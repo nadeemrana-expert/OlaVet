@@ -38,52 +38,20 @@
         <a routerLink="/pets/new">Add a pet</a>
       </div>
       @if (pets.value(); as pets) {
-        <ul class="rows linked pets">
-          @for (pet of pets; track pet.petId) {
-            <li>
-              <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
-              <div>
-                <p class="row-title">
-                  <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
-                </p>
-                <p class="row-meta">{{ facts(pet) }}</p>
-              </div>
-              <dl>
-                <div>
-                  <dt>Next visit</dt>
-                  @if (pet.nextVisitAt) {
-                    <dd>{{ pet.nextVisitAt | when: 'day' }}</dd>
-                  } @else {
-                    <dd class="none">None booked</dd>
-                  }
-                </div>
-                <div>
-                  <dt>Last visit</dt>
-                  <dd [class.due]="isDue(pet)">
-                    {{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}
-                  </dd>
-                </div>
-              </dl>
-              @if (!pet.nextVisitAt) {
-                <a
-                  routerLink="/appointments/new"
-                  [queryParams]="{ petId: pet.petId }"
-                  class="btn-sm"
-                  >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
-                >
-              }
-              <app-icon class="go" name="right" />
+        @if (pets.length) {
+          <app-pet-rows [pets]="pets">
+            <ng-template #note let-pet>
               @if (waitingFor(pet); as tests) {
                 <p class="results">
                   <a [routerLink]="tests.link">{{ tests.what }}</a>,
                   {{ tests.at | when: 'weekday' }}: results not in yet
                 </p>
               }
-            </li>
-          } @empty {
-            <li class="empty-line">Add your first pet to book a visit for it.</li>
-          }
-        </ul>
+            </ng-template>
+          </app-pet-rows>
+        } @else {
+          <p class="empty-line">Add your first pet to book a visit for it.</p>
+        }
       } @else {
         <app-load-state [of]="pets" what="Your pets" />
       }
