@@ -119,7 +119,7 @@ dotnet run --project OlaVet.DataSeeder -- all     # or: admin | demo
 
 The demo data is a small clinic network written by hand (`OlaVet.DataSeeder/DemoPeople.cs` and
 `DemoCare.cs`): people and their pets, what was wrong with them and what was done about it, with
-visits up to three weeks ahead and months back, counted from the day you run it.
+visits up to a month ahead and ten months back, counted from the day you run it.
 
 Demo accounts are `owner1@demo.olavet.local` … `owner40@`, `vet1@` … `vet12@`, `lab1@` … `lab4@`
 and `store1@` … `store4@`. All of them use `Seed:DemoUserPassword`. Both seeders are safe to
