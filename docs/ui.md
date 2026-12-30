@@ -53,10 +53,8 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 
 ```html
 <div class="page-header">
-    <h1>Pets</h1>
-    <a routerLink="new" class="btn btn-primary"
-        ><app-icon name="plus" /> Add a pet</a
-    >
+  <h1>Pets</h1>
+  <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a pet</a>
 </div>
 <div class="toolbar">… filters …, <app-search-box /> at the far end</div>
 … the list …
@@ -65,8 +63,9 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 - `.page-header` holds the title, at most one line under it (`.subtitle`, or `.meta` for facts), and the page's one main
   action.
 - `.with-side` is a main column and a narrow `.side` with `.panel` blocks. The side is for what helps with the main thing,
-  never for the main thing: on phones it comes last. With nothing to put there, leave the `.side` out and the main column
-  takes the room. One exception: on a vet's home the patient who is next follows today's visits on small screens
+  never for the main thing: on smaller screens it comes last, its panels next to each other where there is room. With
+  nothing to put there, leave the `.side` out and the main column takes the room. One exception: on a vet's home the
+  patient who is next follows today's visits on small screens
   ([`vet-home.component.scss`](../olavet-frontend/src/app/features/dashboard/vet-home/vet-home.component.scss)).
 - `.section` and `.section-head` (a heading, with a link to the rest at the far end) divide a column.
 - `.tabs` switch between parts of one subject, `.segmented` between a few versions of the same list.
@@ -77,30 +76,22 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 A pet, a vet, an appointment, an order:
 
 ```html
-<a routerLink="/pets" class="back-link"
-    ><app-icon name="back" [size]="16" /> Pets</a
->
+<a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Pets</a>
 <div class="page-header">
-    <div>
-        <h1>Bruno</h1>
-        <p class="meta">
-            <span>Dog, German Shepherd</span><span>4 years</span
-            ><span>31 kg</span>
-        </p>
-    </div>
-    <a routerLink="/appointments/new" class="btn btn-primary">Book a visit</a>
+  <div>
+    <h1>Bruno</h1>
+    <p class="meta"><span>Dog, German Shepherd</span><span>4 years</span><span>31 kg</span></p>
+  </div>
+  <a routerLink="/appointments/new" class="btn btn-primary">Book a visit</a>
 </div>
 <div class="with-side">
-    <div>
-        … what happens with it: the next visit, its records, the order's
-        medicines …
-    </div>
-    <div class="side">
-        <section class="panel">
-            <h2>Contact</h2>
-            <dl class="facts">…</dl>
-        </section>
-    </div>
+  <div>… what happens with it: the next visit, its records, the order's medicines …</div>
+  <div class="side">
+    <section class="panel">
+      <h2>Contact</h2>
+      <dl class="facts">…</dl>
+    </section>
+  </div>
 </div>
 ```
 
@@ -113,7 +104,7 @@ A pet, a vet, an appointment, an order:
 | To show                             | Use                                                                                               |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
 | appointments                        | `<app-appointment-rows>`; `byDay` for an agenda, `timeOnly` for one day, `onePet` on a pet's page |
-| orders                              | `<app-order-rows>`                                                                                |
+| orders                              | `<app-order-rows>`; `inFull` for whoever packs them                                               |
 | reviews                             | `<app-review-rows>`                                                                               |
 | what a vet should know about a pet  | `<app-patient-summary>`                                                                           |
 | the movements of a wallet           | `<app-wallet-rows>`                                                                               |
@@ -174,8 +165,7 @@ protected readonly pets = load(() => this.filters.value(), (query) => this.petSe
 ```
 
 ```html
-@if (pets.value(); as page) { … } @else {
-<app-load-state [of]="pets" what="Your pets" /> }
+@if (pets.value(); as page) { … } @else { <app-load-state [of]="pets" what="Your pets" /> }
 ```
 
 `<app-load-state>` shows placeholder lines, or a way to try again. `<app-empty-state>` says why there is nothing and what
