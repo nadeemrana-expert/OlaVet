@@ -27,7 +27,8 @@ comes first, in their words, and everything else is quieter.
 | `--marigold`                | only what is current or needs attention: the open tab, "now", a request (`--marigold-wash` with `--warn` text) |
 | `--ink`, `--ink-soft`       | text, and text that supports it. Nothing lighter: `--ink-soft` just passes WCAG AA                             |
 | `--wash`                    | what stands beside the main column, table heads, hover                                                         |
-| `--line`, `--line-strong`   | between rows; around inputs                                                                                    |
+| `--line`, `--line-strong`   | between rows and between parts; `--line-field` around inputs and tiles                                         |
+| `--focus`                   | the ring around what the keyboard is on: petrol, and `--marigold` where the surface is dark                    |
 | `--good`, `--bad`, `--info` | messages and what they are about, never as decoration                                                          |
 
 Pets are drawn in the colours of their own coat (`<app-pet-avatar>`); that is where the colour on a page comes from.

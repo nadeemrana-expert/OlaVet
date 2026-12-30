@@ -64,6 +64,7 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
         outline: none;
       }
       .skip {
+        --focus: var(--ink);
         position: fixed;
         top: 0.5rem;
         left: 0.5rem;
@@ -73,6 +74,7 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
         background: var(--marigold);
         color: var(--ink);
         font-weight: 600;
+        outline-offset: -5px;
         transform: translateY(-200%);
 
         &:focus {
@@ -88,6 +90,7 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
         }
         /* Scrolls away with the page: a phone's screen is for the page itself. */
         header {
+          --focus: var(--marigold);
           display: grid;
           place-items: center;
           height: 50px;

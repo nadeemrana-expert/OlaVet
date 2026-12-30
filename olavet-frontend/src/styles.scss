@@ -18,6 +18,7 @@
   --ink-soft: #566466;
   --line: #dde3e2;
   --line-strong: #b4bfbe;
+  --line-field: #7d8b89; /* around what is filled in or chosen: 3:1 on white and on --wash */
   --wash: #f4f6f5;
   --surface: #ffffff;
 
@@ -40,6 +41,8 @@
   --text-figure: 1.6rem; /* the one number or time a page is about */
   --text-2xl: 2rem; /* the page's name */
 
+  /* The ring around what the keyboard is on. A dark surface sets it to --marigold, which nobody would see on white. */
+  --focus: var(--petrol);
   --radius: 6px;
   --radius-lg: 10px;
   --float: 0 12px 32px rgb(8 54 58 / 18%), 0 2px 6px rgb(8 54 58 / 10%);
@@ -123,7 +126,7 @@ img {
   display: block;
 }
 :focus-visible {
-  outline: 3px solid var(--marigold);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -606,7 +609,7 @@ img {
     outline: 0;
 
     &::after {
-      outline: 3px solid var(--marigold);
+      outline: 3px solid var(--focus);
       outline-offset: -3px;
     }
   }
@@ -718,20 +721,20 @@ textarea {
   min-width: 0;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-field);
   border-radius: var(--radius);
   background-color: var(--surface);
 
   &::placeholder {
-    color: #6d7a7b;
+    color: #657273;
   }
   &:hover:not(:disabled) {
     border-color: var(--ink-soft);
   }
   &:focus {
-    outline: 3px solid var(--marigold);
+    outline: 2px solid var(--focus);
     outline-offset: 0;
-    border-color: var(--petrol);
+    border-color: var(--focus);
   }
   &:disabled {
     background-color: var(--wash);
@@ -783,7 +786,7 @@ input:is([type='checkbox'], [type='radio']) {
   min-height: 44px;
   padding: 0.45rem 0.95rem;
   border-radius: var(--radius);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--line-field);
   cursor: pointer;
 
   input {
@@ -800,7 +803,7 @@ input:is([type='checkbox'], [type='radio']) {
     box-shadow: inset 0 0 0 2px var(--petrol);
   }
   &:has(:focus-visible) {
-    outline: 3px solid var(--marigold);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
   &:has(:disabled) {
@@ -832,6 +835,7 @@ input:is([type='checkbox'], [type='radio']) {
 
 /* A long editor's changes, in sight until they are saved. */
 .save-bar {
+  --focus: var(--marigold);
   position: sticky;
   bottom: calc(var(--tab-bar) + 0.75rem);
   z-index: 20;

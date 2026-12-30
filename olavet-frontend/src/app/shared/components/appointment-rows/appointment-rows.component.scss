@@ -156,6 +156,7 @@ li.now {
   }
 }
 li.next {
+  --focus: var(--marigold);
   --ink: #fff;
   --ink-soft: #cfe0de;
   margin-block: 0.3rem;

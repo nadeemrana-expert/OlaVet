@@ -57,6 +57,10 @@ import { navItemsFor } from '../sidebar/nav-items';
         line-height: 1.2;
         text-decoration: none;
         white-space: nowrap;
+
+        &:focus-visible {
+          outline-offset: -4px; /* they reach to the edge of the screen */
+        }
       }
       .active {
         color: var(--petrol);

@@ -45,6 +45,7 @@ import { IconComponent } from '../icon/icon.component';
         width: min(380px, calc(100vw - 2rem));
       }
       .toast {
+        --focus: #fff;
         display: flex;
         align-items: flex-start;
         gap: 0.7rem;
