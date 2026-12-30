@@ -98,6 +98,8 @@ A pet, a vet, an appointment, an order:
 
 - The link above the name says where it leads ("Pets"), not "Back".
 - What identifies the thing stands on one line under its name; it isn't repeated in a panel.
+- The browser tab carries the name too: `pageTitle(() => this.pet.value()?.petName)` in the constructor
+  ([`page-title.strategy.ts`](../olavet-frontend/src/app/core/page-title.strategy.ts)).
 - The main column answers what someone opened the page for. Facts that seldom change go to the side.
 
 ## Lists and tables
