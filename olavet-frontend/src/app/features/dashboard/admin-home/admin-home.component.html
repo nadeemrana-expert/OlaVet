@@ -1,0 +1,94 @@
+<div class="page-header">
+  <div>
+    <h1>Overview</h1>
+    <p class="subtitle">{{ now() | when: 'weekday' }}{{ summary() }}</p>
+    @if (unfinished().length) {
+      <p class="unfinished">
+        @for (item of unfinished(); track item.what) {
+          <a [routerLink]="item.link" [queryParams]="item.query">{{ item.what }}</a>{{
+            $last ? '' : ', '
+          }}
+        }
+      </p>
+    }
+  </div>
+</div>
+
+<div class="with-side">
+  <section>
+    @if (requests.value(); as asked) {
+      @if (asked.soonest.length) {
+        <div class="section-head">
+          <h2>{{ asked.vet + asked.lab | plural: 'request' }} to answer</h2>
+          @if (asked.vet + asked.lab > asked.soonest.length) {
+            <p class="kinds">
+              @if (asked.vet) {
+                <a routerLink="/appointments" [queryParams]="{ status: 'Pending' }"
+                  >{{ asked.vet }} for vets</a
+                >
+              }
+              @if (asked.lab) {
+                <a routerLink="/appointments" [queryParams]="{ kind: 'lab', status: 'Pending' }"
+                  >{{ asked.lab }} for labs</a
+                >
+              }
+            </p>
+          }
+        </div>
+        <app-appointment-rows [items]="asked.soonest" [class.stale]="requests.loading()">
+          <ng-template #end let-item>
+            <app-visit-step [item]="item" (done)="requests.reload()" />
+          </ng-template>
+        </app-appointment-rows>
+      } @else {
+        <h2>Requests</h2>
+        <p class="empty-line">Every request is answered.</p>
+      }
+    } @else {
+      <app-load-state [of]="requests" what="Requests" />
+    }
+  </section>
+
+  @if (comments.value()?.length) {
+    <aside class="side">
+      <section class="panel">
+        <div class="section-head">
+          <h2>What owners say</h2>
+          <a routerLink="/reviews">All reviews</a>
+        </div>
+        <app-review-rows [reviews]="comments.value()!" about />
+      </section>
+    </aside>
+  }
+</div>
+
+<section class="revenue">
+  <h2>Revenue, last 30 days</h2>
+  @if (revenue.value(); as revenue) {
+    <div class="month">
+      <div>
+        <p class="total">
+          <strong>{{ revenue.paid.totalRevenue | money }}</strong>
+          {{ revenue.change }}
+        </p>
+        <dl>
+          <div>
+            <dt>Vet visits</dt>
+            <dd>{{ revenue.paid.vetRevenue | money }}</dd>
+          </div>
+          <div>
+            <dt>Lab tests</dt>
+            <dd>{{ revenue.paid.labRevenue | money }}</dd>
+          </div>
+          <div>
+            <dt>Pharmacy</dt>
+            <dd>{{ revenue.paid.storeRevenue | money }}</dd>
+          </div>
+        </dl>
+      </div>
+      <app-revenue-chart [days]="revenue.days" />
+    </div>
+  } @else {
+    <app-load-state [of]="revenue" what="Revenue" />
+  }
+</section>

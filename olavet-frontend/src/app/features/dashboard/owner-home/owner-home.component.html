@@ -1,0 +1,121 @@
+<div class="page-header">
+  <h1>{{ name ? 'Hello, ' + name : 'Hello' }}</h1>
+  <div class="actions">
+    <a routerLink="/stores" class="btn btn-outline">Order medicine</a>
+    <a routerLink="/appointments/new" class="btn btn-primary">
+      <app-icon name="plus" /> Book a visit
+    </a>
+  </div>
+</div>
+
+<div class="with-side">
+  <div>
+    <section class="section">
+      <h2 class="sr-only">Next appointment</h2>
+      @if (next(); as visit) {
+        <app-next-visit [visit]="visit" />
+        @if (later().length) {
+          <div class="later">
+            <div class="section-head">
+              <h2>After that</h2>
+              <a routerLink="/appointments">All appointments</a>
+            </div>
+            <app-appointment-rows [items]="later()" />
+          </div>
+        }
+      } @else if (visits.value()) {
+        <app-empty-state
+          icon="calendar"
+          title="Nothing booked"
+          message="Choose a vet by what your pet needs, or go straight to the first free time."
+        >
+          <a routerLink="/vets" class="btn btn-outline">Find a vet</a>
+        </app-empty-state>
+      } @else {
+        <app-load-state [of]="visits" what="Your appointments" />
+      }
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Your pets</h2>
+        <a routerLink="/pets/new">Add a pet</a>
+      </div>
+      @if (pets.value(); as pets) {
+        <ul class="rows linked pets">
+          @for (pet of pets; track pet.petId) {
+            <li>
+              <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
+              <div>
+                <p class="row-title">
+                  <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
+                </p>
+                <p class="row-meta">{{ facts(pet) }}</p>
+              </div>
+              <dl>
+                <div>
+                  <dt>Next visit</dt>
+                  @if (pet.nextVisitAt) {
+                    <dd>{{ pet.nextVisitAt | when: 'day' }}</dd>
+                  } @else {
+                    <dd class="none">None booked</dd>
+                  }
+                </div>
+                <div>
+                  <dt>Last seen</dt>
+                  <dd [class.due]="isDue(pet)">
+                    {{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}
+                  </dd>
+                </div>
+              </dl>
+              <a routerLink="/appointments/new" [queryParams]="{ petId: pet.petId }" class="btn-sm"
+                >Book<span class="sr-only"> a visit for {{ pet.name }}</span></a
+              >
+              @if (waitingFor(pet); as tests) {
+                <p class="results">
+                  <a [routerLink]="tests.link">{{ tests.what }}</a>,
+                  {{ tests.at | when: 'weekday' }}: results not in yet
+                </p>
+              }
+            </li>
+          } @empty {
+            <li class="empty-line">Add your first pet to book a visit for it.</li>
+          }
+        </ul>
+      } @else {
+        <app-load-state [of]="pets" what="Your pets" />
+      }
+    </section>
+  </div>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>Medicine ordered</h2>
+      @if (orders.value(); as orders) {
+        <ul class="orders">
+          @for (order of orders; track order.medicineOrderId) {
+            <li>
+              <a [routerLink]="['/orders', order.medicineOrderId]">{{ summary(order.items) }}</a>
+              <span>
+                <app-status [value]="order.status" of="order" />
+                <small>{{ order.store?.storeName }}</small>
+              </span>
+            </li>
+          } @empty {
+            <li class="none">Nothing at the moment. <a routerLink="/orders">Past orders</a></li>
+          }
+        </ul>
+      }
+    </section>
+    <section class="panel">
+      <h2>Wallet</h2>
+      @if (stats.value(); as stats) {
+        <p class="balance">{{ stats.walletBalance | money }}</p>
+      }
+      <p>
+        <small>Visits, tests and orders are paid from it.</small>
+        <a routerLink="/wallet">Payments and refunds</a>
+      </p>
+    </section>
+  </aside>
+</div>

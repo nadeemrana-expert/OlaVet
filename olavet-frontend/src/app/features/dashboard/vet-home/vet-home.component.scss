@@ -1,0 +1,19 @@
+/* In one column, the patient who is next comes right after today's visits instead of after everything else. */
+@media (max-width: 1100px) {
+  .with-side {
+    gap: 2.5rem;
+
+    > * {
+      display: contents;
+    }
+  }
+  .section {
+    margin: 0;
+  }
+  .up-next {
+    order: 1;
+  }
+  .rest {
+    order: 2;
+  }
+}

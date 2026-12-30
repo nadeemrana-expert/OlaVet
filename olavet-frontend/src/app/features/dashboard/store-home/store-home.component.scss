@@ -1,0 +1,19 @@
+.rest {
+  margin-top: 1.5rem;
+  color: var(--ink-soft);
+}
+.low li:not(.empty-line) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.35rem 0;
+
+  strong {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+.none {
+  color: var(--bad);
+}

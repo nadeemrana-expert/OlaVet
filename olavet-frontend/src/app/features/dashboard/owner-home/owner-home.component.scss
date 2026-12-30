@@ -1,0 +1,94 @@
+.later {
+  margin-top: 1.75rem;
+}
+/* The main column starts with a block of its own here, not with a heading: their tops stand level. */
+.with-side > .side {
+  margin-top: 0;
+}
+
+.pets {
+  > li:not(.empty-line) {
+    grid-template-columns: 52px minmax(0, 1fr) auto auto;
+    align-items: start;
+    column-gap: 1.1rem;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 6.6rem 6.6rem;
+    gap: 1rem;
+    padding-top: 0.2rem;
+    font-size: var(--text-m);
+  }
+  dt {
+    color: var(--ink-soft);
+    font-size: var(--text-s);
+  }
+  dd {
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .due {
+    color: var(--warn);
+  }
+  .none {
+    font-weight: 400;
+  }
+  .btn-sm {
+    margin-top: 0.55rem; // in the middle of the picture
+  }
+}
+.none {
+  color: var(--ink-soft);
+}
+.results {
+  grid-column: 2 / -1;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+
+  /* On top of the row's own link. */
+  a {
+    position: relative;
+    z-index: 1;
+  }
+}
+@media (max-width: 640px) {
+  .pets > li:not(.empty-line) {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+
+    dl {
+      grid-area: 2 / 2 / auto / -1;
+    }
+    .btn-sm {
+      margin-top: 0.375rem;
+    }
+  }
+}
+
+.orders {
+  li + li {
+    margin-top: 0.9rem;
+  }
+  li:not(.none) > a {
+    display: block;
+    padding-block: 0.15rem;
+    font-weight: 600;
+  }
+  span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.9rem;
+  }
+}
+.balance {
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.2;
+}
+.panel small {
+  display: block;
+  margin: 0.1rem 0 0.5rem;
+}
+.orders small {
+  margin: 0;
+}
