@@ -178,7 +178,14 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         var to = dto.Status;
         if (from != to && !from.CanTransitionTo(to))
         {
-            return Result<MedicineOrderDto>.Conflict($"A {from} order can't become {to}.");
+            return Result<MedicineOrderDto>.Conflict(from switch
+            {
+                OrderStatus.Pending => "This order hasn't been confirmed yet.",
+                OrderStatus.Confirmed => "This order hasn't been sent yet.",
+                OrderStatus.Dispatched => "This order is already on its way.",
+                OrderStatus.Delivered => "This order has already been delivered.",
+                _ => "This order has already been cancelled.",
+            });
         }
 
         // The store (or an admin) moves the order along; the owner may cancel it until the store confirms it.
@@ -191,7 +198,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         if (!mayDo)
         {
             return Result<MedicineOrderDto>.Forbidden(isOwner
-                ? (to == OrderStatus.Cancelled ? "The store has confirmed this order; please contact them to cancel." : "Only the store can update this order.")
+                ? (to == OrderStatus.Cancelled ? "The pharmacy has already confirmed this order. Call them to cancel it." : "Only the pharmacy can do that.")
                 : "You can't change this order.");
         }
 

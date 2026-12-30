@@ -486,7 +486,8 @@ public sealed class AppointmentServiceTests : IDisposable
         (await ali.ChangeStatusAsync(id, To(AppointmentStatus.Rejected))).IsSuccess.Should().BeTrue("repeating the status is harmless");
 
         rejected.Payment!.RefundedAt.Should().Be(Now.UtcDateTime);
-        rejected.Notes.Should().Be("Rejected: On leave that week");
+        rejected.Notes.Should().Be("Declined: On leave that week");
+        (await ali.ChangeStatusAsync(id, To(AppointmentStatus.Confirmed))).Error.Should().Be("This visit has already been declined.");
         (await AnnsWallet()).Should().Be(5000);
         (await _db.WalletTransactions.OrderBy(t => t.WalletTransactionId).Select(t => t.Reference).ToListAsync())
             .Should().Equal("Vet visit: Rex with Dr Ali, 12 Jan 2026", "Vet visit refunded: Rex with Dr Ali, 12 Jan 2026");

@@ -89,7 +89,7 @@ public class LabAppointmentService(
     {
         if (currentUser.IsOtherOwner(dto.PetOwnerId))
         {
-            return Result<LabAppointmentDto>.Forbidden("You can only book appointments for your own pets.");
+            return Result<LabAppointmentDto>.Forbidden("You can only book for your own pets.");
         }
 
         var owner = await unitOfWork.PetOwners.GetByIdAsync(dto.PetOwnerId, ct);
@@ -114,12 +114,12 @@ public class LabAppointmentService(
         var now = clock.GetUtcNow().UtcDateTime;
         if (at <= now)
         {
-            return Result<LabAppointmentDto>.Failure("The appointment must be in the future", ErrorType.Validation);
+            return Result<LabAppointmentDto>.Failure("The visit must be in the future", ErrorType.Validation);
         }
 
         if (at > now.AddYears(1))
         {
-            return Result<LabAppointmentDto>.Failure("Appointments can be booked up to a year ahead", ErrorType.Validation);
+            return Result<LabAppointmentDto>.Failure("Visits can be booked up to a year ahead", ErrorType.Validation);
         }
 
         var testIds = dto.TestIds.Distinct().ToList();
@@ -220,12 +220,12 @@ public class LabAppointmentService(
         // Completed means the results are in: every booked test needs one first (a text result, a report file, or both).
         if (dto.Status == AppointmentStatus.Completed && appointment.LabAppointmentTests.Any(t => !HasResult(t)))
         {
-            return Result<LabAppointmentDto>.Failure("Record every test's result before completing the appointment.", ErrorType.Validation);
+            return Result<LabAppointmentDto>.Failure("Enter every test's result first.", ErrorType.Validation);
         }
 
-        if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
+        if (!Workflow.TryAppendNote(appointment.Notes, AppointmentWorkflow.NoteLabel(dto.Status), dto.Notes, out var notes))
         {
-            return Result<LabAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
+            return Result<LabAppointmentDto>.Failure("The visit's notes are nearly full. Shorten what you wrote.", ErrorType.Validation);
         }
 
         var from = appointment.Status;
@@ -324,7 +324,7 @@ public class LabAppointmentService(
         // A completed appointment keeps a result for every test.
         if (appointment!.Status == AppointmentStatus.Completed && test.TestResult is null)
         {
-            return Result.Conflict("This file is the test's only result and the appointment is completed; upload a replacement or record a text result first.");
+            return Result.Conflict("This file is the only result of a finished test. Attach another one or write the result first.");
         }
 
         test.ResultFile = null;
@@ -360,7 +360,7 @@ public class LabAppointmentService(
 
         if (!currentUser.IsAdmin() && !(currentUser.IsInRole(RoleNames.LabTechnician) && currentUser.LabId == appointment.LabId))
         {
-            return (null, null, Result<LabAppointmentDto>.Forbidden("Only the lab can record results."));
+            return (null, null, Result<LabAppointmentDto>.Forbidden("Only the lab can enter results."));
         }
 
         if (appointment.LabAppointmentTests.FirstOrDefault(t => t.LabAppointmentTestId == labAppointmentTestId) is not { } test)
@@ -370,12 +370,12 @@ public class LabAppointmentService(
 
         if (appointment.Status is not (AppointmentStatus.Confirmed or AppointmentStatus.Completed))
         {
-            return (null, null, Result<LabAppointmentDto>.Conflict($"Results can't be recorded for a {appointment.Status} appointment."));
+            return (null, null, Result<LabAppointmentDto>.Conflict("Results can only be entered for a confirmed visit."));
         }
 
         if (appointment.AppointmentDateTime > clock.GetUtcNow().UtcDateTime)
         {
-            return (null, null, Result<LabAppointmentDto>.Failure("The appointment hasn't taken place yet, so there's no result to record.", ErrorType.Validation));
+            return (null, null, Result<LabAppointmentDto>.Failure("The visit hasn't taken place yet, so there is no result to enter.", ErrorType.Validation));
         }
 
         return (appointment, test, null);

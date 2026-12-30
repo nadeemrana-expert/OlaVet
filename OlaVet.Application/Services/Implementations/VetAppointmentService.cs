@@ -163,7 +163,7 @@ public class VetAppointmentService(
     {
         if (currentUser.IsOtherOwner(dto.PetOwnerId))
         {
-            return Result<VetAppointmentDto>.Forbidden("You can only book appointments for your own pets.");
+            return Result<VetAppointmentDto>.Forbidden("You can only book for your own pets.");
         }
 
         var owner = await unitOfWork.PetOwners.GetByIdAsync(dto.PetOwnerId, ct);
@@ -193,12 +193,12 @@ public class VetAppointmentService(
         var now = clock.GetUtcNow().UtcDateTime;
         if (at <= now)
         {
-            return Result<VetAppointmentDto>.Failure("The appointment must be in the future", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("The visit must be in the future", ErrorType.Validation);
         }
 
         if (at > now.AddYears(1))
         {
-            return Result<VetAppointmentDto>.Failure("Appointments can be booked up to a year ahead", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("Visits can be booked up to a year ahead", ErrorType.Validation);
         }
 
         var localDate = ClinicTime.LocalDate(dto.AppointmentDateTime, Zone);
@@ -211,7 +211,7 @@ public class VetAppointmentService(
         // Checked here for a clear message; the partial unique index still catches two bookings racing (409).
         if (!await unitOfWork.VetAppointments.IsTimeSlotAvailableAsync(vet.VetId, at))
         {
-            return Result<VetAppointmentDto>.Conflict("That slot has just been booked. Please pick another.");
+            return Result<VetAppointmentDto>.Conflict("Someone has just booked that time. Choose another.");
         }
 
         // The fee is paid from the wallet when booking and refunded if the vet rejects or anyone cancels.
@@ -280,9 +280,9 @@ public class VetAppointmentService(
             return appointment.ToDto(); // already there: repeating the request changes nothing
         }
 
-        if (!Workflow.TryAppendNote(appointment.Notes, dto.Status.ToString(), dto.Notes, out var notes))
+        if (!Workflow.TryAppendNote(appointment.Notes, AppointmentWorkflow.NoteLabel(dto.Status), dto.Notes, out var notes))
         {
-            return Result<VetAppointmentDto>.Failure("The appointment's notes are full; shorten the note.", ErrorType.Validation);
+            return Result<VetAppointmentDto>.Failure("The visit's notes are nearly full. Shorten what you wrote.", ErrorType.Validation);
         }
 
         var from = appointment.Status;
@@ -334,7 +334,7 @@ public class VetAppointmentService(
     private async Task<bool> TakesBookingsAsync(int vetId, CancellationToken ct) =>
         (await unitOfWork.Vets.GetTakingBookingsAsync([vetId], ct)).Contains(vetId);
 
-    private static string NotTakingBookings(Vet vet) => $"{vet.VetName} is no longer taking bookings. Please choose another vet.";
+    private static string NotTakingBookings(Vet vet) => $"{vet.VetName} is no longer taking bookings. Choose another vet.";
 
     private bool CanSee(VetAppointment a) => Scope() is { } scope &&
         (scope.PetOwnerId is null || scope.PetOwnerId == a.PetOwnerId) &&

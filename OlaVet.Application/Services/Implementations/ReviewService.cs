@@ -90,7 +90,7 @@ public class ReviewService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Tim
             case ReviewTarget.Vet:
                 var vet = await unitOfWork.VetAppointments.GetWithDetailsAsync(id);
                 return vet is null ? null : new Subject(
-                    vet.PetOwnerId, vet.Status == AppointmentStatus.Completed, "appointment", "completed", vet.VetReview,
+                    vet.PetOwnerId, vet.Status == AppointmentStatus.Completed, "visit", "done", vet.VetReview,
                     () => vet.VetReview = new VetReview { PetOwnerId = vet.PetOwnerId, VetId = vet.VetId, PetOwner = vet.PetOwner },
                     () => vet.VetReview = null, // a review without its appointment is an orphan, so EF deletes it
                     () => vet.VetReview!.ToDto());
@@ -98,7 +98,7 @@ public class ReviewService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Tim
             case ReviewTarget.Lab:
                 var lab = await unitOfWork.LabAppointments.GetWithDetailsAsync(id);
                 return lab is null ? null : new Subject(
-                    lab.PetOwnerId, lab.Status == AppointmentStatus.Completed, "appointment", "completed", lab.LabReview,
+                    lab.PetOwnerId, lab.Status == AppointmentStatus.Completed, "visit", "done", lab.LabReview,
                     () => lab.LabReview = new LabReview { PetOwnerId = lab.PetOwnerId, LabId = lab.LabId, PetOwner = lab.PetOwner },
                     () => lab.LabReview = null,
                     () => lab.LabReview!.ToDto());

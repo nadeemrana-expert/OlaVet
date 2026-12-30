@@ -11,10 +11,10 @@ internal static class Workflow
     public static string NewTransactionId(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
 
     /// <summary>
-    /// Adds a status note on a new line ("Rejected: the vet is away"). False when the result wouldn't fit the
+    /// Adds a status note on a new line ("Declined: the vet is away"). False when the result wouldn't fit the
     /// column; a blank note leaves the notes as they are.
     /// </summary>
-    public static bool TryAppendNote(string? notes, string status, string? note, out string? result)
+    public static bool TryAppendNote(string? notes, string label, string? note, out string? result)
     {
         result = notes;
         if (string.IsNullOrWhiteSpace(note))
@@ -22,7 +22,7 @@ internal static class Workflow
             return true;
         }
 
-        var line = $"{status}: {note.Trim()}";
+        var line = $"{label}: {note.Trim()}";
         result = string.IsNullOrEmpty(notes) ? line : $"{notes}\n{line}";
         return result.Length <= MaxNotesLength;
     }
