@@ -182,6 +182,21 @@ Filters, tabs and the page number live in the address through
 `.error` in the same place once the field was left. Only ask for what is used; mark the few optional fields "(optional)".
 A long editor (hours, stock, fees) keeps its Save button in a `.save-bar` that stays in sight.
 
+One of a few (a pet, a time, a species) is a set of tiles, each the label of its radio button, so all of them can be seen
+and compared; a `select` is for a longer list of plain words:
+
+```html
+<fieldset class="form-group">
+  <legend>Which pet?</legend>
+  <div class="choices">
+    <label class="choice">
+      <input type="radio" name="pet" … />
+      <app-pet-avatar … [size]="32" /> Bruno
+    </label>
+  </div>
+</fieldset>
+```
+
 One of many (an owner, a patient) is chosen by typing a few letters, never by an id:
 `<app-picker inputId="owner" formControlName="owner" [find]="find.owners" />` with
 [`Finders`](../olavet-frontend/src/app/shared/components/picker/finders.ts).

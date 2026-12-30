@@ -751,8 +751,7 @@ select {
 textarea {
   resize: vertical;
 }
-input[type='checkbox'],
-input[type='radio'] {
+input:is([type='checkbox'], [type='radio']) {
   flex: none;
   width: 1.15rem;
   height: 1.15rem;
@@ -768,6 +767,47 @@ input[type='radio'] {
   }
   small {
     display: block;
+  }
+}
+/* One of a few (a pet, a time, a species): radio buttons, or checkboxes, drawn as tiles. The label is the tile. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  &:hover {
+    background: var(--wash);
+  }
+  &:has(:checked) {
+    background: var(--petrol-wash);
+    box-shadow: inset 0 0 0 2px var(--petrol);
+  }
+  &:has(:focus-visible) {
+    outline: 3px solid var(--marigold);
+    outline-offset: 2px;
+  }
+  &:has(:disabled) {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink-soft);
+    cursor: default;
   }
 }
 .hint {
