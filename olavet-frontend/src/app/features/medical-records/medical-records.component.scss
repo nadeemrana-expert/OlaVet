@@ -1,0 +1,48 @@
+.tabs a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+/* What a page for staff starts with, on a line of its own. */
+.search {
+  flex: 1 0 100%;
+  margin-top: 0.75rem;
+
+  label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: var(--text-m);
+    font-weight: 600;
+  }
+  app-picker {
+    max-width: 26rem;
+  }
+}
+/* Once a patient is there, looking for another comes second. */
+@media (min-width: 641px) {
+  .another {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 0;
+
+    label {
+      margin: 0;
+    }
+    app-picker {
+      width: 20rem;
+    }
+  }
+}
+.whose {
+  gap: 0.75rem 1.1rem;
+  margin-bottom: 0.75rem;
+
+  > div:first-of-type {
+    flex: 1;
+  }
+  @media (max-width: 640px) {
+    align-items: flex-start;
+  }
+}

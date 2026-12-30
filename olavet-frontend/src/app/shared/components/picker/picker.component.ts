@@ -28,6 +28,7 @@ export interface PickerOption<T = unknown> {
  *
  *   <label for="owner">Owner</label>
  *   <app-picker inputId="owner" formControlName="owner" [find]="find.owners" placeholder="Name or email" />
+ *   <span id="owner-error" class="error">Choose whose pet it is</span>
  */
 @Component({
   selector: 'app-picker',
@@ -49,7 +50,7 @@ export interface PickerOption<T = unknown> {
       [attr.aria-expanded]="open()"
       [attr.aria-controls]="inputId() + '-matches'"
       [attr.aria-activedescendant]="open() && matches()[active()] ? optionId(active()) : null"
-      [attr.aria-describedby]="chosen()?.detail ? inputId() + '-detail' : null"
+      [attr.aria-describedby]="inputId() + (chosen()?.detail ? '-detail' : '-error')"
       (focus)="offer()"
       (click)="offer()"
       (blur)="leave()"

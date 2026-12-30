@@ -1,93 +1,108 @@
 <div class="page-header">
-  <div>
-    <h1>{{ heading().title }}</h1>
-    <p class="subtitle">{{ heading().subtitle }}</p>
+  <h1>{{ title }}</h1>
+  @if (canAdd) {
+    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a pet</a>
+  }
+</div>
+
+@if (searchable()) {
+  <div class="toolbar">
+    @if (!isVet) {
+      <select
+        #species
+        aria-label="Species"
+        [value]="filters.value().species"
+        (change)="filters.set({ species: species.value })"
+      >
+        <option value="">Any species</option>
+        @for (option of allSpecies; track option) {
+          <option [value]="option" [selected]="option === filters.value().species">
+            {{ option }}
+          </option>
+        }
+      </select>
+    }
+    <app-search-box
+      [placeholder]="isOwner ? 'Name or breed' : 'Name, breed or owner'"
+      [value]="filters.value().search"
+      (searchChange)="filters.set({ search: $event.trim() })"
+    />
   </div>
-  @if (canCreate()) {
-    <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add pet</a>
-  }
-</div>
-
-<div class="toolbar">
-  <app-search-box placeholder="Search by name or breed…" (searchChange)="onSearch($event)" />
-  <select class="species" aria-label="Species" (change)="onSpeciesFilter($event)">
-    <option value="">All species</option>
-    @for (s of species; track s) {
-      <option [value]="s">{{ s }}</option>
-    }
-  </select>
-</div>
-
-@if (loading()) {
-  <app-loading-spinner message="Loading pets…" />
-} @else if (pets().length === 0) {
-  <app-empty-state
-    icon="paw"
-    title="No pets found"
-    [message]="filtered() ? 'Try a different search or species.' : heading().empty"
-  />
-} @else {
-  <ul class="rows">
-    @for (pet of pets(); track pet.petId) {
-      <li>
-        <app-avatar [icon]="icon(pet.species)" [size]="50" />
-        <div>
-          <p class="row-title">
-            <a [routerLink]="[pet.petId]">{{ pet.name }}</a>
-          </p>
-          <p class="row-meta">
-            <span>{{ pet.species }}{{ pet.breed ? ', ' + pet.breed : '' }}</span>
-            <span>{{ about(pet) }}</span>
-          </p>
-        </div>
-        <div class="row-end">
-          @if (canBook()) {
-            <a
-              class="btn-sm"
-              routerLink="/appointments/new"
-              [queryParams]="{ petId: pet.petId }"
-              [attr.aria-label]="'Book a visit for ' + pet.name"
-              >Book a visit</a
-            >
-          }
-          @if (canUpdate()) {
-            <a
-              [routerLink]="[pet.petId, 'edit']"
-              class="btn-icon"
-              [attr.aria-label]="'Edit ' + pet.name"
-              ><app-icon name="edit"
-            /></a>
-          }
-          @if (canDelete()) {
-            <button
-              type="button"
-              class="btn-icon danger"
-              (click)="pendingDelete.set(pet)"
-              [attr.aria-label]="'Delete ' + pet.name"
-            >
-              <app-icon name="trash" />
-            </button>
-          }
-          @if (!canBook() && !canUpdate()) {
-            <a [routerLink]="[pet.petId]" class="btn-sm" [attr.aria-label]="'Open ' + pet.name"
-              >Open</a
-            >
-          }
-        </div>
-      </li>
-    }
-  </ul>
-
-  @if (result(); as page) {
-    <app-pagination [page]="page" (pageChange)="currentPage.set($event)" />
-  }
 }
 
-<app-confirm-dialog
-  [isOpen]="pendingDelete() !== null"
-  title="Remove pet"
-  [message]="'Remove ' + (pendingDelete()?.name ?? 'this pet') + '?'"
-  confirmText="Remove"
-  (confirmed)="confirmDelete()"
-  (cancelled)="pendingDelete.set(null)"
-/>
+@if (pets.value(); as page) {
+  @if (page.items.length) {
+    @if (isAdmin) {
+      <div class="table linked stack" [class.stale]="pets.loading()">
+        <table>
+          <thead>
+            <tr>
+              <th>Pet</th>
+              <th>Species and breed</th>
+              <th>Age</th>
+              <th>Owner</th>
+              <th>Last visit</th>
+              <th>Next visit</th>
+              <th><span class="sr-only">Open</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (pet of page.items; track pet.petId) {
+              <tr>
+                <td class="row-title">
+                  <div>
+                    <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="32" />
+                    <a [routerLink]="[pet.petId]">{{ pet.name }}</a>
+                  </div>
+                </td>
+                <td data-label="Species">{{ pet.species }}{{ pet.breed && ', ' + pet.breed }}</td>
+                <td data-label="Age">{{ age(pet) }}</td>
+                <td data-label="Owner">{{ pet.ownerName }}</td>
+                <td data-label="Last visit" [class.none]="!pet.lastVisitAt">
+                  {{ pet.lastVisitAt ? (pet.lastVisitAt | when: 'day') : 'Not yet' }}
+                </td>
+                <td data-label="Next visit" [class.none]="!pet.nextVisitAt">
+                  {{ pet.nextVisitAt ? (pet.nextVisitAt | when: 'day') : 'None booked' }}
+                </td>
+                <td><app-icon class="go" name="right" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <app-pet-rows [pets]="page.items" [class.stale]="pets.loading()" />
+    }
+    <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
+  } @else if (filtered()) {
+    <app-empty-state
+      icon="search"
+      title="Nothing matches"
+      [message]="
+        isVet ? 'No patient of yours fits this search.' : 'No pet fits this search and species.'
+      "
+    >
+      <button type="button" class="btn btn-outline" (click)="clearFilters()">
+        {{ isVet ? 'Clear the search' : 'Clear the filters' }}
+      </button>
+    </app-empty-state>
+  } @else if (isOwner) {
+    <app-empty-state
+      icon="paw"
+      title="No pets yet"
+      message="Add your first one to book a visit for it. Its medical records are kept with it."
+    />
+  } @else {
+    <app-empty-state
+      icon="paw"
+      [title]="isVet ? 'No patients yet' : 'No pets yet'"
+      [message]="
+        isVet
+          ? 'A pet appears here once a visit with you is booked for it.'
+          : 'They appear here once their owners add them, or when you do.'
+      "
+    />
+  }
+} @else {
+  <app-load-state [of]="pets" [what]="isVet ? 'Your patients' : isOwner ? 'Your pets' : 'Pets'" />
+}

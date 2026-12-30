@@ -1,0 +1,90 @@
+<ng-template #add>
+  @if (canWrite && records.value()) {
+    <div class="actions">
+      <a [routerLink]="['/pets', petId()]" [queryParams]="{ record: 'new' }" class="btn btn-primary"
+        ><app-icon name="plus" /> Add a record</a
+      >
+    </div>
+  }
+</ng-template>
+
+<div class="page-header">
+  <h1>Medical records</h1>
+  @if (!isOwner) {
+    <div class="search" [class.another]="petId()">
+      <label for="patient">{{ searchLabel() }}</label>
+      <app-picker
+        inputId="patient"
+        [formControl]="search"
+        [find]="find.pets"
+        placeholder="Name, breed or owner"
+        (picked)="choose($event)"
+      />
+    </div>
+  } @else if (hasTabs()) {
+    <ng-container [ngTemplateOutlet]="add" />
+  }
+</div>
+
+@if (hasTabs()) {
+  <nav class="tabs" aria-label="Your pets">
+    @for (pet of pets.value(); track pet.petId) {
+      <a
+        [routerLink]="[]"
+        [queryParams]="{ petId: pet.petId }"
+        replaceUrl
+        [class.active]="pet.petId === petId()"
+        [attr.aria-current]="pet.petId === petId() ? 'page' : null"
+      >
+        <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="28" /> {{ pet.name }}
+      </a>
+    }
+  </nav>
+}
+@if (pet(); as pet) {
+  @if (hasTabs()) {
+    <h2 class="sr-only">{{ pet.name }}'s records</h2>
+  } @else {
+    <div class="page-header whose">
+      <app-pet-avatar [species]="pet.species" [color]="pet.color" [size]="52" />
+      <div>
+        <h2>
+          <a [routerLink]="['/pets', pet.petId]">{{ pet.name }}</a>
+        </h2>
+        <p class="meta">
+          <span>{{ facts(pet) }}</span>
+          @if (!isOwner) {
+            <span>{{ pet.ownerName }}</span>
+          }
+        </p>
+      </div>
+      <ng-container [ngTemplateOutlet]="add" />
+    </div>
+  }
+}
+
+@if (petId()) {
+  @if (records.value(); as list) {
+    @if (list.length) {
+      <app-record-rows [records]="list" [class.stale]="records.loading()" />
+    } @else {
+      <p class="empty-line">No records yet.</p>
+    }
+  } @else {
+    <app-load-state [of]="records" what="These records" />
+  }
+} @else if (isVet) {
+  <app-recent-patients />
+} @else if (isOwner) {
+  @if (pets.value()) {
+    <app-empty-state
+      icon="paw"
+      title="No pets yet"
+      message="Add your first one, and its medical records are kept here."
+    >
+      <a routerLink="/pets/new" class="btn btn-primary">Add a pet</a>
+    </app-empty-state>
+  } @else {
+    <app-load-state [of]="pets" what="Your pets" />
+  }
+}

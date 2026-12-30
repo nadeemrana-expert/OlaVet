@@ -1,79 +1,140 @@
-<div class="form-page">
-  <a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Back to Pets</a>
-  <h1>{{ petId() !== null ? 'Edit Pet' : 'Add New Pet' }}</h1>
-
-  <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
-    <div class="form-group">
-      <label for="name">Pet Name *</label>
-      <input id="name" formControlName="name" placeholder="e.g. Buddy" />
-      @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-        <span class="error">Name is required</span>
-      }
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label for="species">Species *</label>
-        <select id="species" formControlName="species">
-          <option value="">Select species</option>
-          @for (s of species; track s) {
-            <option [value]="s">{{ s }}</option>
-          }
-        </select>
-        @if (form.controls.species.touched && form.controls.species.hasError('required')) {
-          <span class="error">Species is required</span>
-        }
-      </div>
-      <div class="form-group">
-        <label for="breed">Breed</label>
-        <input id="breed" formControlName="breed" placeholder="e.g. Labrador" />
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label for="dateOfBirth">Date of birth</label>
-        <input id="dateOfBirth" formControlName="dateOfBirth" type="date" [max]="today" />
-      </div>
-      <div class="form-group">
-        <label for="petWeight">Weight (kg)</label>
-        <input id="petWeight" formControlName="petWeight" type="number" min="0" step="0.1" />
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label for="gender">Gender *</label>
-        <select id="gender" formControlName="gender">
-          <option value="">Select gender</option>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-        </select>
-        @if (form.controls.gender.touched && form.controls.gender.hasError('required')) {
-          <span class="error">Gender is required</span>
-        }
-      </div>
-      <div class="form-group">
-        <label for="color">Color</label>
-        <input id="color" formControlName="color" placeholder="e.g. Golden" />
-      </div>
-    </div>
-
-    @if (ownOwnerId() === null) {
-      <div class="form-group">
-        <label for="petOwnerId">Owner ID *</label>
-        <input id="petOwnerId" formControlName="petOwnerId" type="number" min="1" />
-        @if (form.controls.petOwnerId.touched && form.controls.petOwnerId.invalid) {
-          <span class="error">Owner is required</span>
-        }
-      </div>
-    }
-
-    <div class="form-actions">
-      <button type="submit" class="btn btn-primary" [disabled]="saving()">
-        {{ petId() !== null ? 'Update Pet' : 'Create Pet' }}
-      </button>
-      <a routerLink="/pets" class="btn btn-cancel">Cancel</a>
-    </div>
-  </form>
+<a [routerLink]="back().to" class="back-link">
+  <app-icon name="back" [size]="16" /> {{ back().name }}
+</a>
+<div class="page-header">
+  <h1>{{ pet ? 'Edit details' : 'Add a pet' }}</h1>
 </div>
+
+@if (!pet || pet.value()) {
+  <div class="with-side">
+    <form class="form-page" [formGroup]="form" (ngSubmit)="save()">
+      @if (asksOwner) {
+        <div class="form-group">
+          <label for="owner">Owner</label>
+          <app-picker
+            inputId="owner"
+            formControlName="owner"
+            [find]="find.owners"
+            placeholder="Name or email"
+          />
+          @if (f.owner.touched && f.owner.invalid) {
+            <span id="owner-error" class="error">Choose whose pet it is</span>
+          }
+        </div>
+      }
+      <div class="form-group">
+        <label for="name">Name</label>
+        <input
+          id="name"
+          formControlName="name"
+          maxlength="100"
+          autocomplete="off"
+          aria-describedby="name-error"
+        />
+        @if (f.name.touched && f.name.invalid) {
+          <span id="name-error" class="error">Enter its name</span>
+        }
+      </div>
+      <fieldset class="form-group" aria-describedby="species-error">
+        <legend>Species</legend>
+        <div class="choices">
+          @for (option of species(); track option) {
+            <label class="choice">
+              <input type="radio" formControlName="species" [value]="option" />
+              <app-pet-avatar
+                [species]="option"
+                [color]="draft().species === option ? draft().color : ''"
+                [size]="32"
+              />
+              {{ option }}
+            </label>
+          }
+        </div>
+        @if (f.species.touched && f.species.invalid) {
+          <span id="species-error" class="error">Choose what it is</span>
+        }
+      </fieldset>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="breed">{{ breedLabel() }} (optional)</label>
+          <input id="breed" formControlName="breed" maxlength="100" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="color">Colour (optional)</label>
+          <div class="coat">
+            <app-pet-avatar [species]="draft().species" [color]="draft().color" [size]="44" />
+            <input
+              id="color"
+              formControlName="color"
+              maxlength="50"
+              autocomplete="off"
+              aria-describedby="color-hint"
+            />
+          </div>
+          <span id="color-hint" class="hint">Like black and tan. The drawing follows.</span>
+        </div>
+      </div>
+      <fieldset class="form-group" aria-describedby="gender-error">
+        <legend>Sex</legend>
+        <div class="choices">
+          @for (option of sexes; track option) {
+            <label class="choice">
+              <input type="radio" formControlName="gender" [value]="option" /> {{ option }}
+            </label>
+          }
+        </div>
+        @if (f.gender.touched && f.gender.invalid) {
+          <span id="gender-error" class="error">Choose one</span>
+        }
+      </fieldset>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="dateOfBirth">Date of birth (optional)</label>
+          <input
+            id="dateOfBirth"
+            type="date"
+            formControlName="dateOfBirth"
+            [max]="today"
+            aria-describedby="dateOfBirth-hint"
+          />
+          @if (f.dateOfBirth.invalid) {
+            <span id="dateOfBirth-hint" class="error">That day is still to come</span>
+          } @else {
+            <span id="dateOfBirth-hint" class="hint">A guess is fine.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="petWeight">Weight in kg (optional)</label>
+          <input
+            id="petWeight"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            formControlName="petWeight"
+            aria-describedby="petWeight-error"
+          />
+          @if (f.petWeight.touched && f.petWeight.invalid) {
+            <span id="petWeight-error" class="error">Enter more than 0, up to 500</span>
+          }
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ pet ? 'Save' : 'Add the pet' }}
+        </button>
+        <a [routerLink]="back().to" class="btn btn-cancel">Cancel</a>
+      </div>
+    </form>
+
+    <!-- What was typed, as a picture: nothing new for a screen reader. -->
+    <div class="side" aria-hidden="true">
+      <div class="panel">
+        <app-pet-avatar [species]="draft().species" [color]="draft().color" [size]="176" />
+        <p class="name">{{ draft().name || 'No name yet' }}</p>
+        <p>{{ facts() || 'It takes shape as you type.' }}</p>
+      </div>
+    </div>
+  </div>
+} @else {
+  <app-load-state [of]="pet" what="This pet" />
+}

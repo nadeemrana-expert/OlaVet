@@ -1,0 +1,57 @@
+<ul class="rows">
+  @for (record of records(); track record.recordId) {
+    @if (form() && isOpen(record)) {
+      <li class="open">
+        <ng-container
+          [ngTemplateOutlet]="form()!"
+          [ngTemplateOutletContext]="{ $implicit: record }"
+        />
+      </li>
+    } @else {
+      <li>
+        <p class="date">{{ record.recordDate | when: 'day' }}</p>
+        <div class="text">
+          <p class="row-title">{{ record.diagnosis || record.recordType }}</p>
+          @if (record.treatmentDescription) {
+            <p class="treatment">{{ record.treatmentDescription }}</p>
+          }
+        </div>
+        <div class="source">
+          <p>
+            @if (record.diagnosis) {
+              <span>{{ record.recordType }}</span>
+            }
+            <span>{{ author(record) }}</span>
+          </p>
+          @if (record.attachment; as file) {
+            <button type="button" class="link-button" (click)="download(record)">
+              <app-icon name="clip" [size]="16" />
+              <span
+                >{{ file.fileName }} <small>({{ size(file.sizeBytes) }})</small></span
+              >
+            </button>
+          }
+        </div>
+        @if (record.canEdit && !open()) {
+          @if (form()) {
+            <button type="button" class="link-button edit" (click)="edit.emit(record.recordId)">
+              Edit<ng-container [ngTemplateOutlet]="which" />
+            </button>
+          } @else {
+            <a
+              class="link-button edit"
+              [routerLink]="['/pets', record.petId]"
+              [queryParams]="{ record: record.recordId }"
+              >Edit<ng-container [ngTemplateOutlet]="which"
+            /></a>
+          }
+        }
+        <ng-template #which
+          ><span class="sr-only">
+            the record of {{ record.recordDate | when: 'date' }}</span
+          ></ng-template
+        >
+      </li>
+    }
+  }
+</ul>

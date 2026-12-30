@@ -1,0 +1,120 @@
+// The layout follows the room the list has, not the screen, as in appointment-rows.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+li {
+  grid-template-columns: 52px minmax(0, 1fr) auto 3.9rem 1rem;
+  // The picture is taller than the two lines beside it: the last one takes the difference.
+  grid-template-rows: max-content 1fr;
+  grid-template-areas:
+    'pet title visits book go'
+    'pet about visits book go';
+  align-items: start;
+  gap: 0 1.1rem;
+
+  .patients & {
+    grid-template-columns: 52px auto minmax(0, 1fr) auto 1rem;
+    grid-template-areas:
+      'pet title owner visits go'
+      'pet about about visits go';
+  }
+}
+app-pet-avatar {
+  grid-area: pet;
+}
+.row-title {
+  grid-area: title;
+}
+.about {
+  grid-area: about;
+}
+.owner {
+  grid-area: owner;
+}
+.btn-sm {
+  grid-area: book;
+  margin-top: 0.55rem; // in the middle of the picture
+}
+.go {
+  grid-area: go;
+}
+
+// ── When it is seen: what it is above, the day below ──
+dl {
+  grid-area: visits;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 5.9rem;
+  gap: 1rem;
+  padding-top: 0.2rem;
+  font-size: var(--text-m);
+}
+dt {
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+dd {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.patients dl {
+  grid-auto-columns: auto;
+  padding-top: 0;
+
+  div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  dt {
+    font-size: inherit;
+  }
+}
+.none {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.due {
+  color: var(--warn);
+}
+
+// ── Plenty of room: columns in proportion, as in the lists of visits ──
+@container (min-width: 861px) {
+  li {
+    grid-template-columns: 52px minmax(0, 5fr) minmax(0, 4fr) 3.9rem 1rem;
+
+    .patients & {
+      grid-template-columns: 52px minmax(0, 5fr) minmax(0, 4fr) 10rem 1rem;
+      grid-template-areas:
+        'pet title owner visits go'
+        'pet about owner visits go';
+    }
+  }
+}
+
+// ── A phone ──
+@container (max-width: 520px) {
+  li {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'pet title  book'
+      'pet about  book'
+      'pet visits visits';
+
+    .patients & {
+      grid-template-columns: 52px minmax(0, 1fr) auto;
+      grid-template-areas:
+        'pet title visits'
+        'pet about about'
+        'pet owner owner';
+    }
+  }
+  .btn-sm {
+    margin-top: 0.375rem;
+  }
+  .go {
+    display: none;
+  }
+}
