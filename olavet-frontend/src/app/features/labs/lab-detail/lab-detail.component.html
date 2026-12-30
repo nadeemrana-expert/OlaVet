@@ -1,0 +1,81 @@
+@if (!isOwn) {
+  <a routerLink="/labs" class="back-link"><app-icon name="back" [size]="16" /> Labs</a>
+}
+@if (lab.value(); as lab) {
+  <div class="page-header">
+    <div>
+      <h1>{{ isOwn ? 'Tests and fees' : lab.labName }}</h1>
+      <p class="meta">
+        @if (isOwn) {
+          <span>{{ lab.labName }}</span>
+        } @else {
+          <span>{{ lab.specialization }}</span>
+        }
+        <span>{{ address(lab.labAddress) }}</span>
+        <a [href]="'tel:' + lab.contactNumber">{{ lab.contactNumber }}</a>
+        <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
+      </p>
+    </div>
+    @if (mayBook) {
+      <div class="actions">
+        <a
+          routerLink="/appointments/new"
+          [queryParams]="{ kind: 'lab', labId: lab.labId }"
+          [class]="mayEdit ? 'btn btn-outline' : 'btn btn-primary'"
+          >Book tests</a
+        >
+      </div>
+    }
+  </div>
+
+  @if (mayEdit) {
+    <section class="section">
+      @if (!isOwn) {
+        <h2>Tests and fees</h2>
+      }
+      <app-lab-tests-editor [labId]="lab.labId" [discount]="lab.discount" />
+    </section>
+    @if (!isOwn && lab.reviewCount) {
+      <section class="section">
+        <ng-container [ngTemplateOutlet]="owners" />
+      </section>
+    }
+  } @else {
+    <div class="with-side">
+      <section>
+        <div class="section-head">
+          <h2>Tests</h2>
+          @if (lab.discount) {
+            <p>{{ lab.discount }}% off every test.</p>
+          }
+        </div>
+        @if (priceList(); as lines) {
+          @if (lines.length) {
+            <app-price-rows [lines]="lines" />
+          } @else {
+            <p class="empty-line">This lab offers no tests at the moment.</p>
+          }
+        } @else {
+          <app-load-state [of]="tests" what="Tests" />
+        }
+      </section>
+      @if (lab.reviewCount) {
+        <div class="side">
+          <section class="panel">
+            <ng-container [ngTemplateOutlet]="owners" />
+          </section>
+        </div>
+      }
+    </div>
+  }
+} @else {
+  <app-load-state [of]="lab" what="This lab" />
+}
+
+<ng-template #owners>
+  @if (reviews.value(); as reviews) {
+    <app-what-owners-say [reviews]="reviews" />
+  } @else {
+    <app-load-state [of]="reviews" what="Reviews" />
+  }
+</ng-template>

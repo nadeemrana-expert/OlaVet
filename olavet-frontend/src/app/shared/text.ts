@@ -4,9 +4,9 @@
  */
 export const unbroken = (text: string): string => text.replace(/-(?=\w)/g, '-\u2060');
 
-/** For showing an address: short parts such as "Valencia Town" stay whole, a long one may still wrap. */
-export const address = (text: string): string =>
-  unbroken(text)
+/** For showing an address: lines end after a comma, not inside "5 Street 12". Only a long part may still wrap. */
+export const address = (text: string | undefined): string =>
+  unbroken(text ?? '')
     .split(', ')
     .map((part) => (part.length > 22 ? part : part.replaceAll(' ', '\u00a0')))
     .join(', ');

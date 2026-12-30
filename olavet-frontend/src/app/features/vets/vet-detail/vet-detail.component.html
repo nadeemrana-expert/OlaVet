@@ -1,138 +1,149 @@
-@if (loading()) {
-  <app-loading-spinner message="Loading vet profile…" />
-} @else if (vet(); as vet) {
-  @if (!isOwnProfile()) {
-    <a routerLink="/vets" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-  }
-  <header class="profile">
-    <app-avatar [name]="vet.vetName" [size]="76" />
-    <div class="profile-info">
-      <h1>{{ vet.vetName }}</h1>
-      <p>{{ vet.specialization }}</p>
-      <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+@if (!isOwn) {
+  <a routerLink="/vets" class="back-link"><app-icon name="back" [size]="16" /> Vets</a>
+}
+@if (vet.value(); as vet) {
+  <div class="page-header">
+    <div>
+      <h1>{{ isOwn ? 'Profile and hours' : vet.vetName }}</h1>
+      <p class="meta">
+        @if (isOwn) {
+          <span>{{ vet.vetName }}</span>
+        }
+        <span>{{ facts(vet) }}</span>
+        <app-stars [rating]="vet.averageRating" [count]="vet.reviewCount" />
+      </p>
     </div>
-    <div class="profile-actions">
-      @if (!vet.takesBookings) {
-        <span class="badge">Not taking bookings</span>
-      } @else if (canBook()) {
+    <div class="actions">
+      @if (isAdmin) {
+        <a routerLink="hours" class="btn btn-outline">Edit hours</a>
+        <a routerLink="edit" class="btn btn-outline">Edit</a>
+      } @else if (isOwn) {
+        <a routerLink="hours" class="btn btn-primary">Edit hours</a>
+      } @else if (bookable()) {
         <a
           routerLink="/appointments/new"
           [queryParams]="{ vetId: vet.vetId }"
           class="btn btn-primary"
-          >Book appointment</a
+          >Book a visit</a
         >
       }
-      @if (canEditHours()) {
-        <a
-          [routerLink]="['hours']"
-          [class]="isOwnProfile() ? 'btn btn-primary' : 'btn btn-outline'"
-        >
-          <app-icon name="clock" /> Edit hours
-        </a>
-      }
-      @if (canEdit()) {
-        <a [routerLink]="['edit']" class="btn btn-outline"><app-icon name="edit" /> Edit profile</a>
-      }
     </div>
-  </header>
+  </div>
 
-  <dl class="facts panel">
+  <div class="with-side">
     <div>
-      <dt>Fee per visit</dt>
-      <dd>{{ vet.fee | money }}</dd>
-    </div>
-    <div>
-      <dt>Phone</dt>
-      <dd>{{ vet.contactNumber }}</dd>
-    </div>
-    @if (vet.email) {
-      <div>
-        <dt>Email</dt>
-        <dd>{{ vet.email }}</dd>
-      </div>
-    }
-    @if (vet.clinicLocation) {
-      <div>
-        <dt>Clinic</dt>
-        <dd>{{ vet.clinicLocation }}</dd>
-      </div>
-    }
-    @if (vet.yearsOfExperience) {
-      <div>
-        <dt>Experience</dt>
-        <dd>{{ vet.yearsOfExperience }} years</dd>
-      </div>
-    }
-  </dl>
-
-  <div class="columns">
-    <section>
-      <h2>Weekly hours</h2>
-      <ul class="hours">
-        @for (day of week(); track day.name) {
-          <li [class.closed]="!day.windows.length">
-            <span>{{ day.name }}</span>
-            <span>{{ day.windows.length ? day.windows.join(', ') : 'Closed' }}</span>
-          </li>
-        }
-      </ul>
-
-      <h2>Services</h2>
-      @if (vet.services.length) {
-        <p class="tags">
-          @for (s of vet.services; track s) {
-            <span class="badge">{{ s.serviceType }}</span>
+      <section class="section">
+        @if (isOwn) {
+          <h2>Hours</h2>
+          @if (vet.availability.length) {
+            <app-vet-week [hours]="vet.availability" />
+          } @else {
+            <p class="empty-line">You have no hours yet, so nobody can book a visit with you.</p>
           }
-        </p>
-      } @else {
-        <p class="empty-line">No services listed.</p>
-      }
-
-      <h2>Qualifications</h2>
-      <ul class="plain-list">
-        @for (q of vet.qualifications; track q) {
-          <li>
-            <strong>{{ q.qualificationName }}</strong>
-            <small>{{ q.institute }}{{ q.yearOfDegree ? ', ' + q.yearOfDegree : '' }}</small>
-          </li>
-        } @empty {
-          <li class="empty-line">No qualifications listed.</li>
-        }
-      </ul>
-    </section>
-
-    <section>
-      <h2>Reviews</h2>
-      @if (ratingDistribution(); as distribution) {
-        @if (distribution.totalReviews) {
-          <ul class="ratings" aria-label="How many reviews gave each rating">
-            @for (item of stars; track item) {
-              <li>
-                <span>{{ item }} ★</span>
-                <span class="track" aria-hidden="true">
-                  <span
-                    [style.width.%]="(starCount(item) / distribution.totalReviews) * 100"
-                  ></span>
-                </span>
-                <span>{{ starCount(item) }}</span>
-              </li>
+        } @else if (!vet.takesBookings) {
+          <p class="notice">
+            @if (isAdmin) {
+              The account of {{ vet.vetName }} is closed, so nobody can book a visit.
+              <a routerLink="/staff">Staff accounts</a>
+            } @else {
+              {{ vet.vetName }} is no longer taking bookings.
+              <a routerLink="/vets">Find another vet</a>
             }
-          </ul>
+          </p>
+        } @else if (!vet.availability.length) {
+          <p class="notice">
+            {{ vet.vetName }} has no hours at the moment, so nobody can book a visit.
+            @if (!isAdmin) {
+              <a routerLink="/vets">Find another vet</a>
+            }
+          </p>
+        } @else if (bookable()) {
+          <app-free-times [vet]="vet" />
         }
+      </section>
+
+      <div class="rest">
+        @if (services().length) {
+          <section class="section">
+            <h2>Services</h2>
+            <app-price-rows [lines]="services()" />
+          </section>
+        }
+        @if (!isOwn && vet.reviewCount) {
+          <section class="section">
+            @if (reviews.value(); as reviews) {
+              <app-what-owners-say [reviews]="reviews" />
+            } @else {
+              <app-load-state [of]="reviews" what="Reviews" />
+            }
+          </section>
+        }
+        @if (vet.qualifications.length) {
+          <section class="section">
+            <h2>Qualifications</h2>
+            <ul class="qualifications">
+              @for (degree of vet.qualifications; track degree) {
+                <li>
+                  {{ degree.qualificationName
+                  }}{{ degree.yearOfDegree ? ', ' + degree.yearOfDegree : '' }}
+                  <small>{{ degree.institute }}</small>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        @if (isOwn) {
+          <h2>What owners see</h2>
+        }
+        <dl class="facts">
+          <div>
+            <dt>Fee per visit</dt>
+            <dd class="fee">{{ vet.fee | money }}</dd>
+          </div>
+          @if (vet.clinicLocation) {
+            <div>
+              <dt>Clinic</dt>
+              <dd class="address">{{ address(vet.clinicLocation) }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Phone</dt>
+            <dd>
+              <a [href]="'tel:' + vet.contactNumber">{{ vet.contactNumber }}</a>
+            </dd>
+          </div>
+          @if (isAdmin && vet.email) {
+            <div>
+              <dt>Email</dt>
+              <dd>
+                <a [href]="'mailto:' + vet.email">{{ vet.email }}</a>
+              </dd>
+            </div>
+          }
+          @if (isAdmin && vet.licenseNumber) {
+            <div>
+              <dt>Licence</dt>
+              <dd>{{ vet.licenseNumber }}</dd>
+            </div>
+          }
+        </dl>
+        @if (isOwn) {
+          <p class="hint">An administrator changes everything here except your hours.</p>
+        }
+      </div>
+      @if (!isOwn && vet.availability.length) {
+        <section class="panel week">
+          <h2>Hours</h2>
+          <app-vet-week [hours]="vet.availability" />
+        </section>
       }
-      <ul class="plain-list">
-        @for (review of reviews(); track review.reviewId) {
-          <li>
-            <app-stars [rating]="review.rating" />
-            <p>{{ review.comments || 'No comment.' }}</p>
-            <small>{{ review.ownerName }}, {{ review.reviewDateTime | timeAgo }}</small>
-          </li>
-        } @empty {
-          <li class="empty-line">No reviews yet.</li>
-        }
-      </ul>
-    </section>
+    </div>
   </div>
 } @else {
-  <app-empty-state icon="vet" title="This vet could not be found" />
+  <app-load-state [of]="vet" what="This vet" />
 }

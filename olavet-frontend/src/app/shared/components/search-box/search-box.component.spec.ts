@@ -23,7 +23,11 @@ describe('SearchBoxComponent', () => {
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
-    return { element, input, type, searched };
+    const setTerm = (term: string) => {
+      fixture.componentRef.setInput('value', term);
+      fixture.detectChanges();
+    };
+    return { element, input, type, searched, setTerm };
   }
 
   it('says what it looks through, and searches once the typing pauses', () => {
@@ -50,5 +54,21 @@ describe('SearchBoxComponent', () => {
     element.querySelector<HTMLElement>('[aria-label="Clear search"]')!.click();
     vi.advanceTimersByTime(400);
     expect(searched.mock.calls).toEqual([['']]);
+  });
+
+  it('follows when the page clears the filters, and leaves alone what is being typed', () => {
+    const { input, type, searched, setTerm } = show();
+    type('bruno ');
+    vi.advanceTimersByTime(400);
+    type('bruno k');
+    setTerm('bruno'); // the page has taken the first term
+    expect(input.value).toBe('bruno k');
+    vi.advanceTimersByTime(400);
+
+    setTerm('bruno k');
+    setTerm('');
+    expect(input.value).toBe('');
+    vi.advanceTimersByTime(400);
+    expect(searched.mock.calls).toEqual([['bruno '], ['bruno k']]);
   });
 });

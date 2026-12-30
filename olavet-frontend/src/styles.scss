@@ -641,6 +641,9 @@ img {
     text-decoration: none;
   }
 }
+.table .row-title small {
+  font-weight: 400;
+}
 /* The arrow stands in a narrow column of its own; phones leave it out here too. */
 .table td:has(> .go) {
   width: 1%;

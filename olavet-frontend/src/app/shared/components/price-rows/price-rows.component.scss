@@ -1,0 +1,54 @@
+/* The layout follows the room the list has, as in appointment-rows. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name  price'
+    'about note';
+  align-items: start;
+  column-gap: 1.5rem;
+  row-gap: 0;
+  line-height: 1.45rem;
+}
+.row-title {
+  grid-area: name;
+  line-height: inherit;
+}
+.price {
+  grid-area: price;
+  text-align: right;
+
+  s {
+    margin-right: 0.35rem;
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+}
+.about,
+.note {
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+}
+.about {
+  grid-area: about;
+  max-width: 70ch;
+}
+.note {
+  grid-area: note;
+  text-align: right;
+}
+
+@container (max-width: 520px) {
+  li {
+    grid-template-areas:
+      'name  price'
+      'about about'
+      'note  note';
+  }
+  .note {
+    text-align: left;
+  }
+}

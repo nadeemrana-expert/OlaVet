@@ -26,7 +26,7 @@ public class CreateOrderValidator : AbstractValidator<CreateOrderDto>
         RuleForEach(x => x.Items).SetValidator(new CreateOrderItemValidator());
 
         RuleFor(x => x.DeliveryAddress)
-            .MaximumLength(500).WithMessage("Delivery address cannot exceed 500 characters");
+            .MaximumLength(300).WithMessage("Delivery address cannot exceed 300 characters");
     }
 }
 

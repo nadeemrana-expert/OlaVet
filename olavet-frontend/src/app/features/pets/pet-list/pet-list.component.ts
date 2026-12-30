@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  linkedSignal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Permissions, RoleNames } from '../../../core/constants/permissions';
 import { pageTitle } from '../../../core/page-title.strategy';
@@ -19,13 +12,11 @@ import { PetAvatarComponent } from '../../../shared/components/pet-avatar/pet-av
 import { PetRowsComponent } from '../../../shared/components/pet-rows/pet-rows.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { load } from '../../../shared/load';
+import { isLong } from '../../../shared/paged';
 import { petAge } from '../../../shared/pet';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 import { urlFilters } from '../../../shared/url-filters';
 import { SPECIES } from '../species';
-
-/** An owner with more pets than this gets a search for them. */
-const A_HANDFUL = 8;
 
 /** An owner's pets, a vet's patients, or every pet there is for an admin. */
 @Component({
@@ -48,7 +39,6 @@ const A_HANDFUL = 8;
 export class PetListComponent {
   private readonly petService = inject(PetService);
   private readonly auth = inject(AuthService);
-  private readonly searchBox = viewChild(SearchBoxComponent);
 
   protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
   protected readonly isVet = this.auth.hasRole(RoleNames.Vet);
@@ -65,19 +55,13 @@ export class PetListComponent {
   protected readonly pets = load(this.filters.value, ({ page, ...filter }) =>
     this.petService.getAll(page, 20, filter),
   );
-  /** Once it is there it stays, also while the last letter in it is deleted. */
-  protected readonly searchable = linkedSignal<boolean, boolean>({
-    source: () =>
-      !this.isOwner || this.filtered() || (this.pets.value()?.totalCount ?? 0) > A_HANDFUL,
-    computation: (needed, before) => needed || !!before?.value,
-  });
+  protected readonly searchable = isLong(this.pets, () => !this.isOwner || this.filtered());
 
   constructor() {
     pageTitle(() => this.title);
   }
 
   protected clearFilters(): void {
-    this.searchBox()?.clear();
     this.filters.set({ search: '', species: '' });
   }
 }

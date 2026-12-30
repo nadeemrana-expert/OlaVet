@@ -7,19 +7,7 @@
   color: var(--ink-soft);
   white-space: nowrap;
 }
-/* The arrow stands in a narrow column of its own, which phones leave out. */
-.table td:last-child {
-  width: 1%;
-  padding-left: 0;
-  color: var(--ink-soft);
-}
-.go {
-  vertical-align: middle;
-}
 @media (max-width: 640px) {
-  .table.stack td:last-child {
-    display: none;
-  }
   /* Room for what it looks through. */
   .toolbar app-search-box {
     flex-basis: 16rem;

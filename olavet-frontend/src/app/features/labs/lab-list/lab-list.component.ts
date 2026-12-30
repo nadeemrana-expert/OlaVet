@@ -1,117 +1,124 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap, tap } from 'rxjs';
-import { LabService } from '../../../core/services/lab.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { map } from 'rxjs';
 import { RoleNames } from '../../../core/constants/permissions';
-import { Lab } from '../../../core/models';
-import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { AuthService } from '../../../core/services/auth.service';
+import { LabService } from '../../../core/services/lab.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
-import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
+import {
+  Place,
+  PlaceRowsComponent,
+} from '../../../shared/components/place-rows/place-rows.component';
+import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { load } from '../../../shared/load';
+import { isLong, onOnePage } from '../../../shared/paged';
+import { address } from '../../../shared/text';
+import { urlFilters } from '../../../shared/url-filters';
 
+/** For owners the labs to choose from, for admins a table to look one up in. */
 @Component({
   selector: 'app-lab-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    SearchBoxComponent,
-    LoadingSpinnerComponent,
     EmptyStateComponent,
-    AvatarComponent,
     IconComponent,
+    LoadStateComponent,
+    PaginationComponent,
+    PlaceRowsComponent,
+    SearchBoxComponent,
     StarsComponent,
   ],
   template: `
-    <div class="page-header">
-      <div>
-        <h1>Labs</h1>
-        <p class="subtitle">
-          {{ isOwner() ? 'Compare diagnostic labs and book tests' : 'All diagnostic labs' }}
-        </p>
+    <div class="page-header"><h1>Labs</h1></div>
+
+    @if (isLong()) {
+      <div class="toolbar">
+        <app-search-box
+          placeholder="Name, area or specialization"
+          [value]="filters.value().search"
+          (searchChange)="filters.set({ search: $event.trim() })"
+        />
       </div>
-    </div>
-    <div class="toolbar">
-      <app-search-box placeholder="Search labs…" (searchChange)="searchTerm.set($event)" />
-    </div>
-    @if (loading()) {
-      <app-loading-spinner />
-    } @else if (labs().length === 0) {
-      <app-empty-state icon="lab" title="No labs found" />
+    }
+
+    @if (list.value(); as page) {
+      @if (!page.items.length) {
+        <app-empty-state icon="search" title="Nothing matches" message="No lab fits this search.">
+          <button type="button" class="btn btn-outline" (click)="filters.set({ search: '' })">
+            Clear the search
+          </button>
+        </app-empty-state>
+      } @else if (isAdmin) {
+        <div class="table linked stack" [class.stale]="list.loading()">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Specialization</th>
+                <th>Address</th>
+                <th>Rating</th>
+                <th class="num">Discount</th>
+                <th><span class="sr-only">Open</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (lab of page.items; track lab.labId) {
+                <tr>
+                  <td class="row-title">
+                    <a [routerLink]="[lab.labId]">{{ lab.labName }}</a>
+                    <small>{{ lab.contactNumber }}</small>
+                  </td>
+                  <td data-label="Specialization">{{ lab.specialization }}</td>
+                  <td data-label="Address">{{ address(lab.labAddress) }}</td>
+                  <td data-label="Rating">
+                    <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
+                  </td>
+                  <td data-label="Discount" class="num">
+                    {{ lab.discount ? lab.discount + '%' : 'None' }}
+                  </td>
+                  <td><app-icon class="go" name="right" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-place-rows [class.stale]="list.loading()" [places]="places()" />
+      }
+      <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
     } @else {
-      <ul class="rows">
-        @for (lab of labs(); track lab.labId) {
-          <li>
-            <app-avatar icon="lab" [size]="50" />
-            <div>
-              <p class="row-title">
-                <a [routerLink]="[lab.labId]">{{ lab.labName }}</a>
-              </p>
-              <p class="row-meta">
-                <span>{{ lab.specialization }}</span>
-                <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
-              </p>
-              <p class="row-meta">
-                <span><app-icon name="pin" [size]="15" /> {{ lab.labAddress }}</span>
-                <span><app-icon name="phone" [size]="15" /> {{ lab.contactNumber }}</span>
-              </p>
-            </div>
-            <div class="row-end">
-              @if (lab.discount) {
-                <span class="badge badge-success">{{ lab.discount }}% off</span>
-              }
-              @if (isOwner()) {
-                <a
-                  class="btn-sm"
-                  routerLink="/appointments/new"
-                  [queryParams]="{ kind: 'lab', labId: lab.labId }"
-                  [attr.aria-label]="'Book tests at ' + lab.labName"
-                  >Book tests</a
-                >
-              } @else {
-                <a
-                  class="btn-sm"
-                  [routerLink]="[lab.labId]"
-                  [attr.aria-label]="'Open ' + lab.labName"
-                  >Open</a
-                >
-              }
-            </div>
-          </li>
-        }
-      </ul>
+      <app-load-state [of]="list" what="Labs" />
     }
   `,
 })
 export class LabListComponent {
-  private readonly labService = inject(LabService);
-  private readonly auth = inject(AuthService);
+  private readonly labs = inject(LabService);
 
-  protected readonly isOwner = computed(() => this.auth.hasRole(RoleNames.PetOwner));
+  protected readonly isAdmin = inject(AuthService).hasRole(RoleNames.Admin);
+  protected readonly address = address;
 
-  protected readonly searchTerm = signal('');
-  protected readonly labs = signal<Lab[]>([]);
-  protected readonly loading = signal(true);
+  protected readonly filters = urlFilters({ search: '', page: 1 });
+  protected readonly list = load(
+    () => this.filters.value(),
+    ({ search, page }) =>
+      search ? this.labs.search(search).pipe(map(onOnePage)) : this.labs.getAll(page, 20),
+  );
+  protected readonly isLong = isLong(this.list, () => !!this.filters.value().search);
 
-  constructor() {
-    // An empty search goes back to the full list; switchMap drops a stale request still in flight.
-    toObservable(this.searchTerm)
-      .pipe(
-        tap(() => this.loading.set(true)),
-        switchMap((term) =>
-          (term
-            ? this.labService.search(term)
-            : this.labService.getAll(1, 50).pipe(map((page) => page.items))
-          ).pipe(catchError(() => of<Lab[]>([]))),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((labs) => {
-        this.labs.set(labs);
-        this.loading.set(false);
-      });
-  }
+  protected readonly places = computed(
+    () =>
+      this.list.value()?.items.map((lab): Place => ({
+        ...lab,
+        id: lab.labId,
+        name: lab.labName,
+        about: lab.specialization,
+        address: lab.labAddress,
+        note: lab.discount ? `${lab.discount}% off` : '',
+      })) ?? [],
+  );
 }

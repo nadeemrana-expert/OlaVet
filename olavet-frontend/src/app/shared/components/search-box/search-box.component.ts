@@ -3,13 +3,14 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  effect,
   inject,
   input,
   output,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { debounceTime, filter } from 'rxjs';
 import { IconComponent } from '../icon/icon.component';
 
 @Component({
@@ -93,17 +94,35 @@ export class SearchBoxComponent implements OnInit {
 
   readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly typed = toSignal(this.searchControl.valueChanges, { initialValue: '' });
+  /** What the list searches for, as far as this box knows. */
+  private searched = '';
+
+  constructor() {
+    // The page changed the term itself ("Clear the filters", its link in the menu): the box follows. The echo of what
+    // was typed here changes nothing; the typing may have gone on.
+    effect(() => {
+      const value = this.value();
+      if (value !== this.searched.trim()) {
+        this.searched = value;
+        this.searchControl.setValue(value);
+      }
+    });
+  }
 
   ngOnInit(): void {
     // In ngOnInit, not the constructor: the inputs aren't set until then.
-    this.searchControl.setValue(this.value());
+    this.searched = this.value();
+    this.searchControl.setValue(this.searched);
     this.searchControl.valueChanges
       .pipe(
         debounceTime(this.debounce()),
-        distinctUntilChanged(),
+        filter((term) => term !== this.searched),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((value) => this.searchChange.emit(value));
+      .subscribe((term) => {
+        this.searched = term;
+        this.searchChange.emit(term);
+      });
   }
 
   clear(): void {

@@ -28,7 +28,7 @@ public class CreatePetOwnerValidator : AbstractValidator<CreatePetOwnerDto>
             .MaximumLength(20).WithMessage("Contact number cannot exceed 20 characters");
 
         RuleFor(x => x.HomeAddress)
-            .MaximumLength(500).WithMessage("Address cannot exceed 500 characters");
+            .MaximumLength(300).WithMessage("Address cannot exceed 300 characters");
 
         RuleFor(x => x.DateOfBirth)
             .Must(dob => AgeCalculator.YearsOld(dob) is >= 18 and <= 120)
