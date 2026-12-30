@@ -74,6 +74,8 @@ export class AppointmentRowsComponent {
   readonly headingLevel = input(2);
   /** On a pet's own page: lead with what the visit was for, and leave out the pet and its owner. */
   readonly onePet = input(false, { transform: booleanAttribute });
+  /** On an owner's own page: leave out their name. */
+  readonly oneOwner = input(false, { transform: booleanAttribute });
   /** The one to get ready for: it stands out from the rows around it. */
   readonly next = input<AppointmentItem>();
 
@@ -112,7 +114,8 @@ export class AppointmentRowsComponent {
       this.auth.hasRole(RoleNames.LabTechnician) ||
       (this.auth.hasRole(RoleNames.Vet) && item.kind === 'vet');
     const provider = item.byVideo ? `${item.provider}, by video` : item.provider;
-    if (this.onePet() || this.isOwner) return [provider];
+    if (this.onePet() || this.isOwner || (this.oneOwner() && !ownPractice)) return [provider];
+    if (this.oneOwner()) return item.byVideo ? ['By video'] : [];
     return ownPractice
       ? [item.byVideo ? `${item.ownerName}, by video` : item.ownerName]
       : [item.ownerName, provider];

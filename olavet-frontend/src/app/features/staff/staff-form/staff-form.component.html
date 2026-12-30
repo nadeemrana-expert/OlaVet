@@ -1,83 +1,137 @@
 <div class="form-page">
-  <a routerLink="/staff" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-  <h1>Add Staff Account</h1>
-  @if (loading()) {
-    <app-loading-spinner />
-  } @else {
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form-body">
-      <div class="form-row">
-        <div class="form-group">
-          <label for="role">Role *</label>
-          <select id="role" formControlName="role">
-            @for (r of roles; track r.value) {
-              <option [value]="r.value">{{ r.label }}</option>
+  <a routerLink="/staff" class="back-link"> <app-icon name="back" [size]="16" /> Staff accounts </a>
+  <h1>Add an account</h1>
+
+  @if (places.value()) {
+    <form [formGroup]="form" (ngSubmit)="add()">
+      <fieldset class="form-group">
+        <legend>Who is it for?</legend>
+        <div class="choices">
+          @for (role of roles; track role.value) {
+            <label class="choice">
+              <input type="radio" formControlName="role" [value]="role.value" /> {{ role.label }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      @if (choices().length) {
+        <fieldset class="form-group" aria-describedby="entityId-error">
+          <legend>{{ which() }}</legend>
+          <div class="choices places">
+            @for (place of choices(); track place.id) {
+              <label class="choice">
+                <input type="radio" formControlName="entityId" [value]="place.id" />
+                <span>
+                  {{ place.name }}
+                  @if (place.people) {
+                    <small>{{ place.people }} has one</small>
+                  }
+                </span>
+              </label>
             }
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="entityId">{{ workplaceLabel() }} *</label>
-          <select id="entityId" formControlName="entityId">
-            <option [ngValue]="null" disabled>Choose…</option>
-            @for (w of choices(); track w.id) {
-              <option [ngValue]="w.id">{{ w.name }}</option>
+          </div>
+          @if (f.entityId.touched && f.entityId.invalid) {
+            <span id="entityId-error" class="error">Choose one</span>
+          }
+        </fieldset>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="firstName">First name</label>
+            <input
+              id="firstName"
+              formControlName="firstName"
+              autocomplete="off"
+              aria-describedby="firstName-error"
+            />
+            @if (f.firstName.touched && f.firstName.invalid) {
+              <span id="firstName-error" class="error">Enter their first name</span>
             }
-          </select>
-          @if (choices().length === 0) {
-            <span class="hint">Every vet already has an account. Add the vet first.</span>
-          } @else if (f.entityId.touched && f.entityId.invalid) {
-            <span class="error">Choose who the account is for</span>
-          }
+          </div>
+          <div class="form-group">
+            <label for="lastName">Last name</label>
+            <input
+              id="lastName"
+              formControlName="lastName"
+              autocomplete="off"
+              aria-describedby="lastName-error"
+            />
+            @if (f.lastName.touched && f.lastName.invalid) {
+              <span id="lastName-error" class="error">Enter their last name</span>
+            }
+          </div>
         </div>
-      </div>
-      <div class="form-row">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              autocomplete="off"
+              aria-describedby="email-error"
+            />
+            @if (f.email.touched && f.email.invalid) {
+              <span id="email-error" class="error">
+                Enter an email address, like name&#64;example.com
+              </span>
+            }
+          </div>
+          <div class="form-group">
+            <label for="phoneNumber">Phone (optional)</label>
+            <input
+              id="phoneNumber"
+              type="tel"
+              formControlName="phoneNumber"
+              autocomplete="off"
+              aria-describedby="phoneNumber-error"
+            />
+            @if (f.phoneNumber.touched && f.phoneNumber.invalid) {
+              <span id="phoneNumber-error" class="error">
+                Enter a phone number, like +92 300 1234567
+              </span>
+            }
+          </div>
+        </div>
         <div class="form-group">
-          <label for="firstName">First name *</label>
-          <input id="firstName" formControlName="firstName" autocomplete="off" />
-          @if (f.firstName.touched && f.firstName.invalid) {
-            <span class="error">Enter at least 2 letters</span>
-          }
+          <label for="password">First password</label>
+          <!-- In plain sight: whoever types it has to pass it on. -->
+          <input
+            id="password"
+            type="text"
+            formControlName="password"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="password-parts"
+          />
+          <ul id="password-parts" [class.missing]="f.password.touched && f.password.invalid">
+            @for (part of passwordParts(); track part.label) {
+              <li [class.met]="part.met">
+                <app-icon [name]="part.met ? 'check' : 'minus'" [size]="15" />
+                {{ part.label }}
+              </li>
+            }
+          </ul>
         </div>
-        <div class="form-group">
-          <label for="lastName">Last name *</label>
-          <input id="lastName" formControlName="lastName" autocomplete="off" />
-          @if (f.lastName.touched && f.lastName.invalid) {
-            <span class="error">Enter at least 2 letters</span>
-          }
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            Add the account
+          </button>
+          <a routerLink="/staff" class="btn btn-cancel">Cancel</a>
         </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label for="email">Email *</label>
-          <input id="email" type="email" formControlName="email" autocomplete="off" />
-          @if (f.email.touched && f.email.invalid) {
-            <span class="error">Enter a valid email address</span>
-          }
-        </div>
-        <div class="form-group">
-          <label for="phoneNumber">Phone</label>
-          <input id="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="off" />
-        </div>
-      </div>
-      <div class="form-group">
-        <label for="password">First password *</label>
-        <input
-          id="password"
-          type="password"
-          formControlName="password"
-          autocomplete="new-password"
-          aria-describedby="password-hint"
-        />
-        <span
-          id="password-hint"
-          [class]="f.password.touched && f.password.invalid ? 'error' : 'hint'"
-        >
-          {{ passwordHint }}
-        </span>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">Create account</button>
-        <a routerLink="/staff" class="btn btn-cancel">Cancel</a>
-      </div>
+      } @else if (f.role.value === 'Vet') {
+        <p class="notice">
+          <span
+            >Every vet has an account. <a routerLink="/vets/new">Add the vet first</a>, then the
+            account.</span
+          >
+        </p>
+      } @else if (f.role.value) {
+        <p class="notice">There is none that an account could be for.</p>
+      }
     </form>
+  } @else {
+    <app-load-state [of]="places" what="The vets, labs and pharmacies" />
   }
 </div>

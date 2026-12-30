@@ -9,7 +9,7 @@ export const staffRoutes: Routes = [
   },
   {
     path: 'new',
-    title: 'Add staff account',
+    title: 'Add an account',
     loadComponent: () =>
       import('./staff-form/staff-form.component').then((m) => m.StaffFormComponent),
   },

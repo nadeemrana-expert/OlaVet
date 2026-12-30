@@ -1,0 +1,18 @@
+.notice {
+  margin-bottom: 1.5rem;
+}
+/* What it is, what it costs, and what else there is to say about it. */
+.part + .part {
+  margin-top: 0.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.form-actions {
+  margin-top: 0.5rem;
+}
+/* Rare, and undone as easily: away from Save. */
+.retire {
+  min-height: 40px;
+  margin-left: auto;
+  color: var(--ink-soft);
+}

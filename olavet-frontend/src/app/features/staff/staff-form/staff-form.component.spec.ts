@@ -1,60 +1,101 @@
-import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { TestPage, pageOf } from '../../../../testing';
 import { StaffFormComponent } from './staff-form.component';
 
+const TAKEN = { vetId: 1, vetName: 'Dr. Tariq Aziz', email: 'tariq@example.test' };
+const FREE = { vetId: 2, vetName: 'Dr. Omar Sheikh Khan', email: 'omar@example.test' };
+
 describe('StaffFormComponent', () => {
-  let http: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [StaffFormComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
-    });
-    http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => http.verify());
-
-  async function render() {
-    const fixture = TestBed.createComponent(StaffFormComponent);
-    http.expectOne('/api/staff').flush([{ userId: 5, role: 'Vet', entityId: 1, isActive: false }]);
-    const page = (items: unknown[]) => ({ items, totalCount: items.length });
-    http
-      .expectOne((r) => r.url === '/api/vets')
-      .flush(
-        page([
-          { vetId: 1, vetName: 'Dr. Taken' },
-          { vetId: 2, vetName: 'Dr. Free' },
-        ]),
+  async function open(vets: object[] = [TAKEN, FREE]) {
+    const page = await TestPage.open(StaffFormComponent, { role: 'Admin', at: '/staff/new' });
+    const person = { firstName: 'Farah', lastName: 'Naveed', isActive: false };
+    await page.answer('/staff', [
+      { ...person, userId: 5, role: 'Vet', entityId: 1 },
+      { ...person, userId: 6, role: 'LabTechnician', entityId: 7 },
+    ]);
+    await page.answer('/vets', pageOf(vets));
+    await page.answer(
+      '/labs',
+      pageOf([
+        { labId: 7, labName: 'City Lab' },
+        { labId: 8, labName: 'Pet Lab' },
+      ]),
+    );
+    await page.answer('/stores', pageOf([]));
+    const choose = async (text: string) => {
+      const label = [...page.screen.querySelectorAll<HTMLElement>('.choice')].find((l) =>
+        l.textContent?.includes(text),
       );
-    http.expectOne((r) => r.url === '/api/labs').flush(page([{ labId: 7, labName: 'City Lab' }]));
-    http.expectOne((r) => r.url === '/api/stores').flush(page([]));
-    await fixture.whenStable();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
+      label!.querySelector('input')!.click();
+      await page.settle();
+    };
+    const field = (id: string) => page.screen.querySelector<HTMLInputElement>('#' + id)!;
+    const type = async (id: string, value: string) => {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event('input'));
+      await page.settle();
+    };
+    return { page, choose, field, type };
   }
 
-  it('offers only the vets without an account, and the labs for a technician', async () => {
-    const { fixture, el } = await render();
-    expect(el.querySelector('#entityId')!.textContent).toContain('Dr. Free');
-    expect(el.querySelector('#entityId')!.textContent).not.toContain('Dr. Taken');
+  it('asks for the role first, then offers the vets without an account, or every lab', async () => {
+    const { page, choose } = await open();
+    expect(page.all('.choice')).toEqual(['Vet', 'Lab technician', 'Pharmacy manager']);
+    expect(page.all('button[type=submit]')).toEqual([]);
 
-    const role = el.querySelector<HTMLSelectElement>('#role')!;
-    role.value = 'LabTechnician';
-    role.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
+    await choose('Vet');
+    expect(page.all('.places .choice')).toEqual(['Dr. Omar Sheikh Khan']);
+    await choose('Lab technician'); // several people may work at one
+    expect(page.all('legend')).toEqual(['Who is it for?', 'Which lab?']);
+    expect(page.all('.places .choice')).toEqual(['City Lab Farah Naveed has one', 'Pet Lab']);
+  });
 
-    expect(el.querySelector('#entityId')!.textContent).toContain('City Lab');
-    expect(el.textContent).toContain('Lab *');
+  it('fills in what is known of the vet, and sends the rest as it was typed', async () => {
+    const { page, choose, field, type } = await open();
+    await choose('Vet'); // the only one left is chosen
+    expect(['firstName', 'lastName', 'email'].map((id) => field(id).value)).toEqual([
+      'Omar',
+      'Sheikh Khan',
+      'omar@example.test',
+    ]);
+    await type('password', 'Olavet-2027');
+    await page.press('Add the account');
+    const request = page.http.expectOne((r) => r.method === 'POST');
+    expect(request.request.body).toEqual({
+      role: 'Vet',
+      entityId: 2,
+      firstName: 'Omar',
+      lastName: 'Sheikh Khan',
+      email: 'omar@example.test',
+      phoneNumber: undefined,
+      password: 'Olavet-2027',
+    });
+    request.flush({});
+    await page.settle();
+    expect(page.url).toBe('/staff');
   });
 
   it('sends nothing until the form is complete, and says what is missing', async () => {
-    const { fixture, el } = await render();
-    el.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-    await fixture.whenStable();
+    const { page, choose, type } = await open();
+    await choose('Lab technician');
+    await type('password', 'olavet7');
+    expect(page.all('#password-parts .met')).toEqual(['a small letter', 'a number']);
+    await page.press('Add the account');
+    expect(page.all('.error')).toEqual([
+      'Choose one',
+      'Enter their first name',
+      'Enter their last name',
+      'Enter an email address, like name@example.com',
+    ]);
+    page.http.verify();
+  });
 
-    expect(el.textContent).toContain('Choose who the account is for');
-    expect(el.textContent).toContain('Enter a valid email address');
+  it('sends the reader to add the vet first when every vet has an account', async () => {
+    const { page, choose } = await open([TAKEN]);
+    await choose('Vet');
+    expect(page.all('.notice')).toEqual([
+      'Every vet has an account. Add the vet first, then the account.',
+    ]);
+    expect(page.screen.querySelector('.notice a')!.getAttribute('href')).toBe('/vets/new');
+    expect(page.all('input:not([type=radio])')).toEqual([]);
   });
 });
