@@ -961,7 +961,18 @@ input:is([type='checkbox'], [type='radio']) {
   strong {
     color: var(--petrol);
     font-size: var(--text-2xl);
+    font-weight: 720;
+    line-height: 1;
     letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  /* As in brand.component.ts. */
+  svg {
+    width: 0.859em;
+    height: 1.137em;
+    margin-right: 0.05em;
+    overflow: visible;
+    vertical-align: -0.012em;
   }
   &::after {
     content: '';

@@ -102,7 +102,7 @@ import { TabBarComponent } from '../tab-bar/tab-bar.component';
             align-items: center;
             height: 100%;
             color: inherit;
-            font-size: 1.2rem;
+            font-size: 1.4rem;
             text-decoration: none;
           }
         }

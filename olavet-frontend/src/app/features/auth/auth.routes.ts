@@ -10,7 +10,7 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'register',
-    title: 'Create account',
+    title: 'Create your account',
     canActivate: [guestGuard],
     loadComponent: () => import('./register/register.component').then((m) => m.RegisterComponent),
   },
