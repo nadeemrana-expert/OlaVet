@@ -244,7 +244,7 @@ public sealed class DemoDataSeeder(
 
         if (stories.FirstOrDefault(s => AgeFits(s, patient, 0)) is { } next && Chance(0.3))
         {
-            Visit(patient, next, Today.AddDays(_random.Next(1, 16)));
+            Visit(patient, next, Today.AddDays(next.Urgent ? 1 : _random.Next(2, 16)));
         }
     }
 
@@ -301,7 +301,7 @@ public sealed class DemoDataSeeder(
             Notes = status switch
             {
                 AppointmentStatus.Cancelled => $"Cancelled: {Pick(["We are out of town that day.", "Feeling better, thank you.", "Something came up at work."])}",
-                AppointmentStatus.Rejected => "Rejected: I am away that day. Please pick another time.",
+                AppointmentStatus.Rejected => "Declined: I am away that day. Choose another time, and I'll see you then.",
                 _ => null,
             },
             VetPayment = new VetPayment
@@ -445,10 +445,14 @@ public sealed class DemoDataSeeder(
         foreach (var vet in _vets.Take(4))
         foreach (var daysAhead in new[] { -1, 0, 0, 0, 1, 2, 3, 5 })
         {
-            // Someone without a visit coming up, for something they haven't been seen for: as far as possible.
+            // As far as possible: something else than the vet's other visits, that the pet hasn't been seen for, and a
+            // pet without a visit coming up.
+            var reasons = _patients.Select(p => p.Owner).Distinct().SelectMany(o => o.VetAppointments)
+                .Where(a => a.Vet == vet.Vet && a.AppointmentDateTime > _now.AddDays(-2)).ToLookup(a => a.Reason);
             var (patient, story) = Shuffle(_patients)
                 .SelectMany(p => DemoCare.Visits.Where(v => vet.Demo.Fields.Contains(v.Field) && Fits(v, p) && AgeFits(v, p, 0)).Select(v => (Patient: p, Story: v)))
-                .MinBy(v => (WasSeenFor(v.Patient, v.Story) ? 2 : 0) +
+                .Where(v => !v.Story.Urgent || daysAhead <= 1)
+                .MinBy(v => (reasons[v.Story.Reason].Count() * 4) + (WasSeenFor(v.Patient, v.Story) ? 2 : 0) +
                     (v.Patient.Owner.VetAppointments.Any(a => a.Pet == v.Patient.Pet && a.Status.IsActive()) ? 1 : 0));
             Visit(patient, story, Today.AddDays(daysAhead), vet);
         }
@@ -467,11 +471,12 @@ public sealed class DemoDataSeeder(
         [
             (["Complete blood count"], "Before an operation. No food since midnight."), (["Faecal examination"], "Sample from this morning."),
             (["Urinalysis"], "Sample in the fridge since 8:00."), (["Kidney function", "Complete blood count"], "Yearly check for an older pet."),
+            (["Liver function"], "Before starting a new medicine."),
         ];
-        foreach (var lab in _labs)
+        foreach (var (lab, first) in _labs.Select((l, i) => (l, i)))
         foreach (var (daysAhead, i) in new[] { -1, 0, 0, 1, 2, 4 }.Select((d, i) => (d, i)))
         {
-            var (tests, note) = routine[i % routine.Length];
+            var (tests, note) = routine[(first + i) % routine.Length]; // each lab starts elsewhere, so they differ
             var patient = Shuffle(_patients.Where(p => p.Demo.Species is "Dog" or "Cat")).MinBy(p => p.Owner.LabAppointments.Count(a => a.Status.IsActive()))!;
             Test(patient, tests.Select(t => (t, (string?)null)).ToArray(), Today.AddDays(daysAhead), lab, note);
         }

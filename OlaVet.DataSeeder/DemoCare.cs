@@ -31,6 +31,9 @@ internal sealed record DemoVisit(string Species, string Field, string Reason, st
     /// <summary>The medicines are for good, so they are ordered again every month.</summary>
     public bool Monthly { get; init; }
 
+    /// <summary>Nobody waits a week with this: it is booked for today or tomorrow.</summary>
+    public bool Urgent { get; init; }
+
     public bool ByVideo { get; init; }
     public string? Gender { get; init; }
     public double MinAge { get; init; }
@@ -110,14 +113,14 @@ internal static class DemoCare
             "DHPPi, leptospirosis and rabies boosters given. Next due in 12 months.") { Record = MedicalRecordType.Vaccination },
         new("Dog", "General", "Vomiting since last night and not eating", "Upset stomach after eating table scraps.",
             "Anti-sickness injection given. Boiled chicken and rice in small meals for 3 days. Come back if the vomiting goes on past tomorrow.")
-            { Medicines = ["Omeprazole", "Probiotic paste"] },
+            { Urgent = true, Medicines = ["Omeprazole", "Probiotic paste"] },
         new("Dog", "General", "Worms in the stool", "Roundworms.",
             "Fenbendazole once a day for 3 days, then again in two weeks. After that, every three months.")
             { Record = MedicalRecordType.Prescription, Tests = [("Faecal examination", "Roundworm eggs (Toxocara canis) seen.")], Medicines = ["Fenbendazole"] },
         new("Dog", "General", "Tired, pale gums, and we found ticks last week", "Tick fever (Ehrlichia).",
             "Doxycycline with food for 28 days. Tick treatment every month from now on, all year round.")
             {
-                Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline", "Flea and tick spot-on, dogs"],
+                Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline", "Flea and tick spot-on, dogs"],
                 Tests = [("Complete blood count", "Platelets low (92 × 10⁹/l) and mild anaemia. The rest is normal."), ("Tick-borne disease panel", "Ehrlichia canis: positive. Anaplasma and Babesia: negative.")],
                 Again = ("Blood check after tick fever", "Gums pink, energy back. Platelets normal again.", "Finish the last week of doxycycline. Keep up the monthly tick treatment.", 24),
             },
@@ -176,10 +179,10 @@ internal static class DemoCare
             },
         new("Dog", "Surgery", "Cut a paw on glass, it won't stop bleeding", "Deep cut in the pad, no glass left inside.",
             "Cleaned and stitched. Change the bandage every second day, and put a sock over it outside.")
-            { Medicines = ["Amoxicillin-clavulanate", "Self-adhesive bandage"], Again = ("Paw check and stitches", "Clean and closed.", "Stitches out. Keep to grass for another week.", 10) },
+            { Urgent = true, Medicines = ["Amoxicillin-clavulanate", "Self-adhesive bandage"], Again = ("Paw check and stitches", "Clean and closed.", "Stitches out. Keep to grass for another week.", 10) },
         new("Dog", "Eyes", "One eye is red and watering", "Small scratch on the left eye.",
             "Drops four times a day, and the cone stays on. See me again in five days, eyes can change quickly.")
-            { Record = MedicalRecordType.Prescription, Medicines = ["Tobramycin eye drops"], Again = ("Eye check", "The scratch has healed without a scar.", "Stop the drops.", 5) },
+            { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Tobramycin eye drops"], Again = ("Eye check", "The scratch has healed without a scar.", "Stop the drops.", 5) },
 
         // ---------------------------------------------------------------- cats
         new("Cat", "General", "Yearly vaccination is due", "Healthy and a good weight.",
@@ -189,12 +192,12 @@ internal static class DemoCare
         new("Cat", "Cats", "Goes to the litter tray again and again, only drops come out", "Irritated bladder with crystals.",
             "Urinary food only, wet if possible, and more water bowls. If nothing comes out for 12 hours, come in at once, day or night.")
             {
-                Record = MedicalRecordType.Prescription, Medicines = ["Meloxicam"], Tests = [("Urinalysis", "Struvite crystals and a little blood. pH 7.5.")],
+                Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Meloxicam"], Tests = [("Urinalysis", "Struvite crystals and a little blood. pH 7.5.")],
                 Again = ("Urine check on the new food", "No crystals. Bladder soft and small.", "Stay on the urinary food. Next check in six months.", 28),
             },
         new("Cat", "General", "Sneezing and runny eyes for four days", "Cat flu.",
             "Doxycycline for 7 days with food. Wipe the eyes with warm water, and warm the food so it smells stronger.")
-            { Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline"] },
+            { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline"] },
         new("Cat", "Internal", "Always hungry but losing weight", "Overactive thyroid.",
             "Methimazole twice a day. Blood test again in four weeks to get the dose right.")
             {
@@ -222,9 +225,9 @@ internal static class DemoCare
             "Neutered under general anaesthetic without complications. Paper instead of litter for three days.") { Gender = "Male", MaxAge = 4 },
         new("Cat", "Surgery", "Came home with a bitten paw", "Infected bite, front right paw.",
             "Cleaned and drained. Antibiotic twice a day for 7 days, and no going outside until it has closed.")
-            { Medicines = ["Amoxicillin-clavulanate", "Silver sulfadiazine cream"], Again = ("Paw check", "Closed and dry.", "Finish the antibiotic. May go out again.", 8) },
+            { Urgent = true, Medicines = ["Amoxicillin-clavulanate", "Silver sulfadiazine cream"], Again = ("Paw check", "Closed and dry.", "Finish the antibiotic. May go out again.", 8) },
         new("Cat", "Eyes", "Keeps one eye half closed", "Inflamed eyelids, eye itself fine.",
-            "Drops three times a day for a week, and eye gel at night.") { Record = MedicalRecordType.Prescription, Medicines = ["Tobramycin eye drops", "Lubricating eye gel"] },
+            "Drops three times a day for a week, and eye gel at night.") { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Tobramycin eye drops", "Lubricating eye gel"] },
 
         // ---------------------------------------------------------------- birds
         new("Bird", "Exotic", "Plucking feathers from the chest", "No parasites. Bored, and the air is too dry.",
@@ -232,7 +235,7 @@ internal static class DemoCare
             { Medicines = ["Bird multivitamin drops"], Again = ("Feather check", "New feathers coming in on the chest.", "Keep the routine going.", 30) },
         new("Bird", "Exotic", "Sitting fluffed up and quiet since yesterday", "Chest infection.",
             "Doxycycline in the drinking water for 14 days. Keep the cage at 28 °C, away from the kitchen.")
-            { Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline", "Bird multivitamin drops"] },
+            { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline", "Bird multivitamin drops"] },
         new("Bird", "Exotic", "The beak has grown too long", "Overgrown beak, otherwise healthy.", "Beak trimmed. Keep a cuttlebone and a mineral block in the cage."),
         new("Bird", "Exotic", "Only eats sunflower seeds", "Too much fat and too little vitamin A.",
             "Change to pellets over three weeks. Grated carrot and greens every morning, seeds only as a treat.") { ByVideo = true, Medicines = ["Bird multivitamin drops"] },
@@ -241,11 +244,11 @@ internal static class DemoCare
         // ---------------------------------------------------------------- rabbits
         new("Rabbit", "Exotic", "Not eating since this morning and no droppings", "The gut has slowed down.",
             "Fluids and metoclopramide given. Syringe food every four hours tonight, and as much hay as possible.")
-            { Medicines = ["Metoclopramide", "Probiotic paste"], Again = ("Check after the gut trouble", "Eating hay again, droppings normal.", "Hay should be most of the diet. Pellets, one spoon a day.", 3) },
+            { Urgent = true, Medicines = ["Metoclopramide", "Probiotic paste"], Again = ("Check after the gut trouble", "Eating hay again, droppings normal.", "Hay should be most of the diet. Pellets, one spoon a day.", 3) },
         new("Rabbit", "Exotic", "Dribbling, with a wet chin", "Back teeth too long.", "Teeth trimmed under sedation. More hay and fewer pellets, or they will grow back."),
         new("Rabbit", "Exotic", "Holds the head to one side", "Infection of the inner ear.",
             "Enrofloxacin for three weeks. Pad the cage so there are no falls. The tilt may take a month to go.")
-            { Record = MedicalRecordType.Prescription, Medicines = ["Enrofloxacin"], Again = ("Head tilt check", "Almost straight, and running about again.", "Finish the last days of the antibiotic.", 19) },
+            { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Enrofloxacin"], Again = ("Head tilt check", "Almost straight, and running about again.", "Finish the last days of the antibiotic.", 19) },
         new("Rabbit", "Exotic", "Check-up and nail trim", "Healthy. Teeth and weight fine.", "Nails trimmed. Again in two months."),
     ];
 
