@@ -15,7 +15,7 @@ interface ProblemDetails {
 const FAILED = "That didn't work";
 
 /** What the API says went wrong, in its own sentence; undefined when it gave no reason. */
-function reasonOf(body: unknown): string | undefined {
+export function reasonOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
   const { errors, detail } = body as ProblemDetails;
   return (errors && Object.values(errors).flat().join(' ')) || detail;

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, forkJoin, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { HANDLED_ERRORS } from '../interceptors/error.interceptor';
 import { fileForm, saveDownload } from './file-download';
 import { queryParams } from './query-params';
 import {
@@ -74,8 +75,10 @@ export class AppointmentService {
     return this.http.get<TimeSlot[]>(`${this.apiUrl}/vet/available-slots`, { params });
   }
 
+  /** 409 when someone else has just taken the time: the booking page says so beside the times. */
   createVetAppointment(request: CreateVetAppointmentRequest): Observable<VetAppointment> {
-    return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request);
+    const context = new HttpContext().set(HANDLED_ERRORS, [409]);
+    return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request, { context });
   }
 
   changeVetAppointmentStatus(

@@ -1,25 +1,25 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
-import {
-  AppointmentType,
-  CreateLabAppointmentRequest,
-  CreateVetAppointmentRequest,
-  Lab,
-  LabTestOption,
-  Pet,
-  TimeSlot,
-  Vet,
-} from '../../../core/models';
+import { Observable, map, of } from 'rxjs';
+import { RoleNames } from '../../../core/constants/permissions';
+import { AppointmentType, Pet } from '../../../core/models';
+import { pageTitle } from '../../../core/page-title.strategy';
 import { AppointmentService } from '../../../core/services/appointment.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { LabService } from '../../../core/services/lab.service';
@@ -27,309 +27,397 @@ import { NotificationService } from '../../../core/services/notification.service
 import { PetOwnerService } from '../../../core/services/pet-owner.service';
 import { PetService } from '../../../core/services/pet.service';
 import { VetService } from '../../../core/services/vet.service';
-
-type Kind = 'vet' | 'lab';
-import { MoneyPipe } from '../../../shared/pipes/money.pipe';
+import {
+  addDays,
+  clinicDay,
+  clinicInstant,
+  formatDay,
+  formatTime,
+  formatWeekday,
+} from '../../../shared/clinic-time';
+import { Clock } from '../../../shared/clock';
+import { CheckoutComponent } from '../../../shared/components/checkout/checkout.component';
+import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PetAvatarComponent } from '../../../shared/components/pet-avatar/pet-avatar.component';
+import { Finders, petOption } from '../../../shared/components/picker/finders';
+import { PickerComponent, PickerOption } from '../../../shared/components/picker/picker.component';
+import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { load } from '../../../shared/load';
+import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
+import { WhenPipe } from '../../../shared/pipes/when.pipe';
+import { unbroken } from '../../../shared/text';
+import { urlFilters } from '../../../shared/url-filters';
+import { DayTimeComponent } from './day-time.component';
 
-/** Vets can be booked up to 90 days ahead; labs up to a year (the API's limits). */
+/** The API's limits. */
 const VET_DAYS_AHEAD = 90;
+const LAB_DAYS_AHEAD = 365;
 const MAX_TESTS = 20;
-
-/** yyyy-MM-dd in the browser's time zone, as a date input uses. */
-function localDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** yyyy-MM-ddTHH:mm in the browser's time zone, as a datetime-local input uses. */
-function localDateTime(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${localDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function addDays(d: Date, days: number): Date {
-  const copy = new Date(d);
-  copy.setDate(copy.getDate() + days);
-  return copy;
-}
-
-/** A datetime-local value that is in the future and at most a year ahead. */
-function futureWithinAYear(control: AbstractControl<string>): ValidationErrors | null {
-  if (!control.value) return null;
-  const when = new Date(control.value).getTime();
-  const now = Date.now();
-  if (Number.isNaN(when) || when <= now) return { past: true };
-  return when > addDays(new Date(now), 365).getTime() ? { tooFar: true } : null;
-}
-
-const id = (value: string | null): number | null => {
-  const n = Number(value);
-  return value && Number.isInteger(n) && n > 0 ? n : null;
-};
+/** Labs keep no timetable in OlaVet: owners ask for a half hour from 8:00 AM to 7:30 PM, and the lab confirms it. */
+const LAB_TIMES = Array.from(
+  { length: 24 },
+  (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+);
+/** With more vets than this, people look for a specialization first. */
+const SHORT_LIST = 8;
 
 /**
- * Books a vet visit (pick a pet, a vet, a day, then one of the vet's free slots) or lab tests (a pet, a lab,
- * its tests at the lab's prices, and a time). The price is paid from the owner's wallet at booking.
- * Query parameters prefill it: kind=vet|lab, petId, vetId, labId.
+ * Books a vet visit or lab tests on one page, in the order people think: for whom, with whom, when, what about, and
+ * the bill beside it. An address can bring some of it along: kind, petId, vetId, labId, and `at`, a time. What it
+ * names but nobody can book is ignored.
  */
 @Component({
   selector: 'app-appointment-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, RouterLink, MoneyPipe, DatePipe, IconComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    CheckoutComponent,
+    DayTimeComponent,
+    EmptyStateComponent,
+    IconComponent,
+    LoadStateComponent,
+    PetAvatarComponent,
+    PickerComponent,
+    StarsComponent,
+    MoneyPipe,
+    WhenPipe,
+  ],
   templateUrl: './appointment-form.component.html',
   styleUrl: './appointment-form.component.scss',
 })
 export class AppointmentFormComponent {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
-  private readonly notify = inject(NotificationService);
   private readonly appointments = inject(AppointmentService);
   private readonly petService = inject(PetService);
   private readonly vetService = inject(VetService);
   private readonly labService = inject(LabService);
   private readonly ownerService = inject(PetOwnerService);
+  private readonly notify = inject(NotificationService);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly now = inject(Clock).now;
+  private readonly injector = inject(Injector);
+  private readonly given = inject(ActivatedRoute).snapshot.queryParamMap;
 
+  protected readonly filters = urlFilters({ kind: 'vet' });
+  protected readonly isLab = computed(() => this.filters.value().kind === 'lab');
+
+  // ── Which pet? ────────────────────────────────────────────
+  /** Who may book for any owner finds the pet by typing; the owner comes with it. */
+  protected readonly isAdmin = this.auth.hasRole(RoleNames.Admin);
+  protected readonly find = inject(Finders);
+  protected readonly petField = new FormControl<PickerOption<Pet> | null>(null);
+  private readonly found = toSignal(this.petField.valueChanges);
+
+  protected readonly pets = load(() =>
+    this.isAdmin ? of<Pet[]>([]) : this.petService.getAll(1, 100).pipe(map((page) => page.items)),
+  );
+  /** An owner who has nobody to book for yet. */
+  protected readonly petless = computed(() => !this.isAdmin && this.pets.value()?.length === 0);
+  protected readonly petId = signal(this.givenId('petId'));
+  protected readonly pet = computed(() => {
+    if (this.isAdmin) return this.found()?.item;
+    const pets = this.pets.value() ?? [];
+    return pets.length === 1 ? pets[0] : pets.find(({ petId }) => petId === this.petId());
+  });
+
+  // ── Which vet? Which lab? ─────────────────────────────────
+  protected readonly vets = load(() =>
+    this.vetService.getAll({ pageSize: 100 }).pipe(
+      map(({ items }) =>
+        items
+          .filter((vet) => vet.takesBookings)
+          // The soonest first; those without a free time last.
+          .sort((a, b) => (a.nextAvailableAt ?? '9').localeCompare(b.nextAvailableAt ?? '9')),
+      ),
+    ),
+  );
+  protected readonly vetId = signal(this.givenId('vetId'));
+  protected readonly vet = computed(() =>
+    this.vets.value()?.find(({ vetId }) => vetId === this.vetId()),
+  );
+  protected readonly specialization = signal('');
+  protected readonly specializations = computed(() => {
+    const vets = this.vets.value() ?? [];
+    return vets.length > SHORT_LIST ? [...new Set(vets.map((v) => v.specialization))].sort() : [];
+  });
+
+  protected readonly labs = load(() =>
+    this.labService.getAll(1, 100).pipe(map((page) => page.items)),
+  );
+  protected readonly labId = signal(this.givenId('labId'));
+  protected readonly lab = computed(() =>
+    this.labs.value()?.find(({ labId }) => labId === this.labId()),
+  );
+
+  /** The whole list is open, until someone has picked from it or when the address brought a vet or lab along. */
+  protected readonly comparing = linkedSignal(() => {
+    const id = this.isLab() ? this.labId : this.vetId;
+    return untracked(id) === null;
+  });
+  protected readonly offeredVets = computed(() => {
+    const vet = this.vet();
+    if (vet && !this.comparing()) return [vet];
+    const wanted = this.specialization();
+    return this.vets.value()?.filter((v) => !wanted || v.specialization === wanted) ?? [];
+  });
+  protected readonly offeredLabs = computed(() => {
+    const lab = this.lab();
+    return lab && !this.comparing() ? [lab] : (this.labs.value() ?? []);
+  });
+
+  // ── Which tests? ──────────────────────────────────────────
+  protected readonly tests = load(
+    () => this.lab()?.labId,
+    (labId) => (labId ? this.labService.getTests(labId) : of(undefined)),
+  );
+  /** They stay chosen when the lab changes, to compare what each would charge. */
+  protected readonly testIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly chosenTests = computed(
+    () => this.tests.value()?.filter((test) => this.testIds().has(test.labTestId)) ?? [],
+  );
   protected readonly maxTests = MAX_TESTS;
-  protected readonly today = localDate(new Date());
-  protected readonly lastVetDay = localDate(addDays(new Date(), VET_DAYS_AHEAD));
-  protected readonly labMin = localDateTime(new Date());
-  protected readonly labMax = localDateTime(addDays(new Date(), 365));
 
-  protected readonly kind = signal<Kind>('vet');
+  // ── When? ─────────────────────────────────────────────────
+  protected readonly daysAhead = computed(() => (this.isLab() ? LAB_DAYS_AHEAD : VET_DAYS_AHEAD));
+  /** The time in the address, if it lies within reach. */
+  private readonly wish = this.givenTime();
+  /** Proposes the first day there is a time. Empty for a vet who is full for two weeks. */
+  protected readonly day = linkedSignal(() => {
+    const vet = this.isLab() ? undefined : this.vet();
+    if (this.wish && (this.isLab() || vet?.vetId === this.givenId('vetId'))) {
+      return clinicDay(this.wish);
+    }
+    if (this.isLab()) return this.firstLabDay();
+    return vet?.nextAvailableAt ? clinicDay(vet.nextAvailableAt) : '';
+  });
+  /** What was chosen on that day; it counts as long as it is free, see `at`. */
+  protected readonly time = linkedSignal(() => {
+    this.isLab(); // another kind of visit starts afresh
+    return this.wish && clinicDay(this.wish) === this.day() ? this.wish : undefined;
+  });
+
+  private readonly details = load(
+    () => this.vet()?.vetId,
+    (vetId) => (vetId ? this.vetService.getDetails(vetId) : of(undefined)),
+  );
+  /** Until the vet's hours are known, every day may be one. */
+  protected readonly worksOn = computed(() => {
+    const details = this.details.value();
+    const hours = details?.vetId === this.vet()?.vetId ? details?.availability : undefined;
+    return (day: string) =>
+      hours?.some(({ dayOfWeek }) => dayOfWeek.startsWith(formatWeekday(day).slice(0, 3))) ?? true;
+  });
+  /** Neither a day off nor one before the first free time. */
+  protected readonly canChoose = computed(() => {
+    const [works, next] = [this.worksOn(), this.vet()?.nextAvailableAt];
+    if (this.isLab()) return () => true;
+    return (day: string) => !!next && clinicDay(next) <= day && works(day);
+  });
+  protected readonly slots = load(
+    () => ({ vetId: this.isLab() ? undefined : this.vet()?.vetId, day: this.day() }),
+    ({ vetId, day }) =>
+      vetId && day ? this.appointments.getAvailableSlots(vetId, day) : of(undefined),
+  );
+  /** What can be booked on that day and hasn't passed. */
+  protected readonly times = computed(() => {
+    const day = this.day();
+    const times = this.isLab()
+      ? LAB_TIMES.map((time) => (day ? clinicInstant(day, time) : ''))
+      : (this.slots.value() ?? []).filter((s) => s.isAvailable).map((s) => s.startTime);
+    return times.filter((time) => Date.parse(time) > this.now().getTime());
+  });
+  protected readonly at = computed(() => {
+    const time = Date.parse(this.time() ?? '');
+    return this.times().find((t) => Date.parse(t) === time);
+  });
+
+  // ── The rest ──────────────────────────────────────────────
+  protected readonly place = signal<AppointmentType>('Clinic');
+  protected readonly reason = new FormControl('', { nonNullable: true });
+  protected readonly labNotes = new FormControl('', { nonNullable: true });
+
+  // ── The bill ──────────────────────────────────────────────
+  protected readonly heading = computed(() => {
+    const name = this.pet()?.name;
+    return name ? `${name}'s visit` : 'The visit';
+  });
+  protected readonly owner = load(
+    () => this.auth.currentUser()?.petOwnerId ?? this.pet()?.petOwnerId,
+    (ownerId) => (ownerId ? this.ownerService.getById(ownerId) : of(undefined)),
+  );
+  protected readonly bill = computed(() =>
+    this.isLab()
+      ? this.chosenTests().map((test) => ({ name: unbroken(test.labTestName), amount: test.price }))
+      : [],
+  );
+  protected readonly price = computed(() =>
+    this.isLab() ? this.bill().reduce((sum, line) => sum + line.amount, 0) : (this.vet()?.fee ?? 0),
+  );
+  /** The next question without an answer. */
+  protected readonly missing = computed(() => {
+    if (!this.pet()) return 'Choose a pet';
+    if (this.isLab()) {
+      if (!this.lab()) return 'Choose a lab';
+      if (!this.chosenTests().length) return 'Choose at least one test';
+    } else if (!this.vet()) return 'Choose a vet';
+    return this.at() ? '' : 'Choose a time';
+  });
   protected readonly saving = signal(false);
 
-  // ── The choices ───────────────────────────────────────────
-  protected readonly petId = this.fb.control<number | null>(null, Validators.required);
-  protected readonly vetForm = this.fb.group({
-    vetId: this.fb.control<number | null>(null, Validators.required),
-    date: this.fb.control('', Validators.required),
-    appointmentType: this.fb.control<AppointmentType>('Clinic'),
-    reason: this.fb.control('', Validators.maxLength(500)),
-    notes: this.fb.control('', Validators.maxLength(1000)),
+  /** The time for which the API just answered that someone else has it. */
+  private readonly refused = signal<string | undefined>(undefined);
+  protected readonly trouble = computed(() => {
+    const time = this.refused();
+    if (!time || time !== this.time() || this.slots.loading()) return '';
+    return this.at()
+      ? "That didn't go through. Try once more."
+      : `${formatTime(time)} has just been taken. Choose another time.`;
   });
-  protected readonly labForm = this.fb.group({
-    labId: this.fb.control<number | null>(null, Validators.required),
-    dateTime: this.fb.control('', [Validators.required, futureWithinAYear]),
-    notes: this.fb.control('', Validators.maxLength(1000)),
-  });
-  /** One form for the template; each kind's part is checked on its own (see canSubmit). */
-  protected readonly form = this.fb.group({
-    petId: this.petId,
-    vet: this.vetForm,
-    lab: this.labForm,
-  });
-  protected readonly selectedSlot = signal<TimeSlot | null>(null);
-  protected readonly selectedTests = signal<ReadonlySet<number>>(new Set());
+  private readonly troubleLine = viewChild<ElementRef<HTMLElement>>('troubleLine');
 
-  // ── What the API gave us ──────────────────────────────────
-  protected readonly pets = signal<Pet[]>([]);
-  protected readonly vets = signal<Vet[]>([]);
-  protected readonly labs = signal<Lab[]>([]);
-  /** Null until a vet and a day are chosen. */
-  protected readonly slots = signal<TimeSlot[] | null>(null);
-  protected readonly slotsLoading = signal(false);
-  protected readonly tests = signal<LabTestOption[]>([]);
-  protected readonly testsLoading = signal(false);
-  /** The signed-in owner's balance; null for staff booking on an owner's behalf. */
-  protected readonly wallet = signal<number | null>(null);
-
-  // ── Form state as signals, so the template and computed values follow it ──
-  private readonly petIdValue = toSignal(this.petId.valueChanges, { initialValue: null });
-  private readonly vetIdValue = toSignal(this.vetForm.controls.vetId.valueChanges, {
-    initialValue: null,
-  });
-  private readonly dateValue = toSignal(this.vetForm.controls.date.valueChanges, {
-    initialValue: '',
-  });
-  private readonly labIdValue = toSignal(this.labForm.controls.labId.valueChanges, {
-    initialValue: null,
-  });
-  private readonly petValid = this.validity(this.petId);
-  private readonly vetFormValid = this.validity(this.vetForm);
-  private readonly labFormValid = this.validity(this.labForm);
-
-  protected readonly pet = computed(() => this.pets().find((p) => p.petId === this.petIdValue()));
-  protected readonly vet = computed(() => this.vets().find((v) => v.vetId === this.vetIdValue()));
-  protected readonly lab = computed(() => this.labs().find((l) => l.labId === this.labIdValue()));
-  protected readonly testsTotal = computed(() =>
-    this.tests()
-      .filter((t) => this.selectedTests().has(t.labTestId))
-      .reduce((sum, t) => sum + t.price, 0),
-  );
-  /** What will be taken from the wallet, once there is something to pay for. */
-  protected readonly price = computed(() =>
-    this.kind() === 'vet'
-      ? (this.vet()?.fee ?? null)
-      : this.selectedTests().size
-        ? this.testsTotal()
-        : null,
-  );
-  protected readonly short = computed(() => {
-    const wallet = this.wallet();
-    const price = this.price();
-    return wallet !== null && price !== null && wallet < price;
-  });
-  // A known shortfall blocks booking: the API would refuse it anyway (it checks the balance itself).
-  protected readonly canSubmit = computed(
-    () =>
-      !this.saving() &&
-      !this.short() &&
-      this.petValid() &&
-      !!this.pet() &&
-      (this.kind() === 'vet'
-        ? this.vetFormValid() && !!this.selectedSlot()
-        : this.labFormValid() &&
-          this.selectedTests().size > 0 &&
-          this.selectedTests().size <= MAX_TESTS),
-  );
+  protected readonly unbroken = unbroken;
 
   constructor() {
-    this.prefill();
-    this.load(this.petService.getAll(1, 100), (page) => this.pets.set(page.items));
-    this.load(this.vetService.getAll({ pageSize: 100 }), (page) => this.vets.set(page.items));
-    this.load(this.labService.getAll(1, 100), (page) => this.labs.set(page.items));
+    pageTitle(() => (this.isLab() ? 'Book tests' : 'Book a visit'));
+    // The button is far from the times on a phone.
+    effect(() => this.troubleLine()?.nativeElement.focus());
 
-    const ownerId = this.auth.currentUser()?.petOwnerId;
-    if (ownerId) {
-      this.load(this.ownerService.getById(ownerId), (owner) =>
-        this.wallet.set(owner.wallet ?? null),
-      );
+    const petId = this.petId();
+    if (this.isAdmin && petId) {
+      const pet = load(() => this.petService.getById(petId));
+      effect(() => {
+        const found = pet.value();
+        if (found) this.petField.setValue(petOption(found));
+      });
     }
-
-    // The vet's free slots for the chosen day. A new vet or day drops the chosen slot, and switchMap drops
-    // the answer for the previous choice if it arrives late.
-    toObservable(computed(() => ({ vetId: this.vetIdValue(), date: this.dateValue() })))
-      .pipe(
-        tap(() => {
-          this.selectedSlot.set(null);
-          this.slots.set(null);
-        }),
-        switchMap(({ vetId, date }) => {
-          if (!vetId || !date) return of(null);
-          this.slotsLoading.set(true);
-          return this.appointments
-            .getAvailableSlots(vetId, date)
-            .pipe(catchError(() => of<TimeSlot[]>([])));
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((slots) => {
-        this.slots.set(slots);
-        this.slotsLoading.set(false);
-      });
-
-    // The chosen lab's tests at its prices; a different lab starts the ticks afresh.
-    toObservable(this.labIdValue)
-      .pipe(
-        tap(() => {
-          this.selectedTests.set(new Set());
-          this.tests.set([]);
-        }),
-        switchMap((labId) => {
-          if (!labId) return of<LabTestOption[]>([]);
-          this.testsLoading.set(true);
-          return this.labService.getTests(labId).pipe(catchError(() => of<LabTestOption[]>([])));
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe((tests) => {
-        this.tests.set(tests);
-        this.testsLoading.set(false);
-      });
   }
 
-  protected setKind(kind: Kind): void {
-    this.kind.set(kind);
+  /** "on Fri 1 Jan", "today" */
+  protected on(day: string): string {
+    const name = formatDay(day, this.now());
+    return name.startsWith('To') ? name.toLowerCase() : `on ${name}`;
   }
 
-  protected chooseSlot(slot: TimeSlot): void {
-    if (slot.isAvailable) this.selectedSlot.set(slot);
+  /** Whoever points at a row has decided, and the others make room for the times. The arrow keys only pass by. */
+  protected pointed = false;
+  protected pick(row: HTMLElement): void {
+    if (!this.pointed) return;
+    this.pointed = false;
+    const before = row.getBoundingClientRect().top;
+    this.comparing.set(false);
+    this.afterRender(() => {
+      const moved = row.getBoundingClientRect().top - before;
+      if (moved) scrollBy(0, moved); // stays under the finger, as far as the page allows
+    });
+  }
+  protected compare(section: HTMLElement): void {
+    this.comparing.set(true);
+    // The button that was pressed is gone; the keyboard goes on from what stands there now.
+    this.afterRender(() =>
+      section.querySelector<HTMLElement>('select, input:checked')?.focus({ preventScroll: true }),
+    );
   }
 
-  protected toggleTest(testId: number, event: Event): void {
-    const ticked = (event.target as HTMLInputElement).checked;
-    this.selectedTests.update((current) => {
-      const next = new Set(current);
-      if (ticked) next.add(testId);
-      else next.delete(testId);
+  /** To a time that is known to be free. */
+  protected goTo(at: string): void {
+    this.day.set(clinicDay(at));
+    this.time.set(at);
+  }
+
+  protected toggle(testId: number): void {
+    this.testIds.update((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(testId)) next.add(testId);
       return next;
     });
   }
 
-  protected submit(): void {
-    const pet = this.pet();
-    if (!this.canSubmit() || !pet) return;
+  protected book(): void {
+    const request = this.request();
+    if (!request || this.missing() || this.saving()) return;
     this.saving.set(true);
+    this.refused.set(undefined);
+    request.subscribe({
+      next: ({ link, paid = this.price() }) => {
+        this.notify.success(
+          this.isLab() ? 'Tests booked' : 'Visit booked',
+          `${formatMoney(paid)} was paid from the wallet.`,
+        );
+        // Back leads to where they came from, not to an empty form.
+        void this.router.navigate(link, { replaceUrl: true });
+      },
+      error: ({ status }: HttpErrorResponse) => {
+        this.saving.set(false);
+        if (status !== 400 && status !== 409) return;
+        if (status === 409 && !this.isLab()) this.refused.set(this.time());
+        this.slots.reload();
+        this.owner.reload();
+      },
+    });
+  }
 
-    const vet = this.vet();
-    const slot = this.selectedSlot();
-    const lab = this.lab();
-    if (this.kind() === 'vet' && vet && slot) {
-      const v = this.vetForm.getRawValue();
-      const request: CreateVetAppointmentRequest = {
-        petId: pet.petId,
-        petOwnerId: pet.petOwnerId,
-        vetId: vet.vetId,
-        appointmentType: v.appointmentType,
-        appointmentDateTime: slot.startTime,
-        reason: v.reason.trim() || undefined,
-        notes: v.notes.trim() || undefined,
-      };
-      this.appointments.createVetAppointment(request).subscribe({
-        next: (created) => this.done(['/appointments', created.vetAppointmentId]),
-        error: () => this.saving.set(false),
-      });
-    } else if (this.kind() === 'lab' && lab) {
-      const l = this.labForm.getRawValue();
-      const request: CreateLabAppointmentRequest = {
-        petId: pet.petId,
-        petOwnerId: pet.petOwnerId,
-        labId: lab.labId,
-        appointmentDateTime: new Date(l.dateTime).toISOString(),
-        notes: l.notes.trim() || undefined,
-        testIds: [...this.selectedTests()],
-      };
-      this.appointments.createLabAppointment(request).subscribe({
-        next: (created) => this.done(['/appointments', 'lab', created.labAppointmentId]),
-        error: () => this.saving.set(false),
-      });
-    } else {
-      this.saving.set(false);
+  /** Books what was chosen; answers with the address of the visit's page and what it cost. */
+  private request(): Observable<{ link: (string | number)[]; paid?: number }> | undefined {
+    const [pet, vet, lab, at] = [this.pet(), this.vet(), this.lab(), this.at()];
+    if (!pet || !at) return undefined;
+    const visit = { petId: pet.petId, petOwnerId: pet.petOwnerId, appointmentDateTime: at };
+    if (this.isLab()) {
+      return (
+        lab &&
+        this.appointments
+          .createLabAppointment({
+            ...visit,
+            labId: lab.labId,
+            notes: this.labNotes.value.trim() || undefined,
+            testIds: this.chosenTests().map((test) => test.labTestId),
+          })
+          .pipe(
+            map(({ labAppointmentId, payment }) => ({
+              link: ['/appointments', 'lab', labAppointmentId],
+              paid: payment?.amount,
+            })),
+          )
+      );
     }
-  }
-
-  private done(commands: (string | number)[]): void {
-    this.saving.set(false);
-    this.notify.success('Appointment booked', 'The fee was paid from the wallet.');
-    this.router.navigate(commands);
-  }
-
-  private prefill(): void {
-    const query = this.route.snapshot.queryParamMap;
-    if (query.get('kind') === 'lab') this.kind.set('lab');
-    const petId = id(query.get('petId'));
-    const vetId = id(query.get('vetId'));
-    const labId = id(query.get('labId'));
-    if (petId) this.petId.setValue(petId);
-    if (vetId) this.vetForm.controls.vetId.setValue(vetId);
-    if (labId) this.labForm.controls.labId.setValue(labId);
-  }
-
-  /** Loads a list for a picker; a failure leaves it empty (the interceptor has shown a toast). */
-  private load<T>(request: Observable<T>, set: (value: T) => void): void {
-    request.subscribe({ next: set, error: () => undefined });
-  }
-
-  private validity(control: AbstractControl) {
-    return toSignal(
-      control.statusChanges.pipe(
-        startWith(control.status),
-        map(() => control.valid),
-      ),
-      { initialValue: control.valid },
+    return (
+      vet &&
+      this.appointments
+        .createVetAppointment({
+          ...visit,
+          vetId: vet.vetId,
+          appointmentType: this.place(),
+          reason: this.reason.value.trim() || undefined,
+        })
+        .pipe(
+          map(({ vetAppointmentId, payment }) => ({
+            link: ['/appointments', vetAppointmentId],
+            paid: payment?.amount,
+          })),
+        )
     );
+  }
+
+  private givenId(name: string): number | null {
+    return Number(this.given.get(name)) || null;
+  }
+  private givenTime(): string | undefined {
+    const at = Date.parse(this.given.get('at') ?? '');
+    const now = this.now();
+    const last = addDays(clinicDay(now), this.isLab() ? LAB_DAYS_AHEAD : VET_DAYS_AHEAD);
+    if (!(at > now.getTime()) || clinicDay(new Date(at)) > last) return undefined;
+    return new Date(at).toISOString();
+  }
+  /** Today, until it is too late for today. */
+  private firstLabDay(): string {
+    const now = untracked(this.now);
+    const today = clinicDay(now);
+    const last = clinicInstant(today, LAB_TIMES[LAB_TIMES.length - 1]);
+    return Date.parse(last) > now.getTime() ? today : addDays(today, 1);
+  }
+  private afterRender(task: () => void): void {
+    afterNextRender(task, { injector: this.injector });
   }
 }

@@ -1,210 +1,323 @@
-<div class="form-page">
-  <a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-  <h1>Book an appointment</h1>
-
-  <div class="kind-switch" role="group" aria-label="What to book">
-    <button
-      type="button"
-      [class.active]="kind() === 'vet'"
-      [attr.aria-pressed]="kind() === 'vet'"
-      (click)="setKind('vet')"
-    >
-      <app-icon name="vet" /> Vet visit
-    </button>
-    <button
-      type="button"
-      [class.active]="kind() === 'lab'"
-      [attr.aria-pressed]="kind() === 'lab'"
-      (click)="setKind('lab')"
-    >
-      <app-icon name="lab" /> Lab tests
-    </button>
-  </div>
-
-  <form class="form-body" [formGroup]="form" (ngSubmit)="submit()">
-    <div class="form-group">
-      <label for="petId">Pet *</label>
-      <select id="petId" formControlName="petId">
-        <option [ngValue]="null" disabled>Choose a pet…</option>
-        @for (p of pets(); track p.petId) {
-          <option [ngValue]="p.petId">{{ p.name }} ({{ p.species }})</option>
-        }
-      </select>
-      @if (!pets().length) {
-        <span class="hint">No pets to book for yet.</span>
-      }
+<a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Visits</a>
+<div class="page-header">
+  <h1>{{ isLab() ? 'Book tests' : 'Book a visit' }}</h1>
+  @if (!petless()) {
+    <div class="segmented" role="group" aria-label="What to book">
+      <button
+        type="button"
+        [class.active]="!isLab()"
+        [attr.aria-pressed]="!isLab()"
+        (click)="filters.set({ kind: 'vet' })"
+      >
+        Vet visit
+      </button>
+      <button
+        type="button"
+        [class.active]="isLab()"
+        [attr.aria-pressed]="isLab()"
+        (click)="filters.set({ kind: 'lab' })"
+      >
+        Lab tests
+      </button>
     </div>
+  }
+</div>
 
-    @if (kind() === 'vet') {
-      <ng-container formGroupName="vet">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="vetId">Vet *</label>
-            <select id="vetId" formControlName="vetId">
-              <option [ngValue]="null" disabled>Choose a vet…</option>
-              @for (v of vets(); track v.vetId) {
-                <option [ngValue]="v.vetId">
-                  {{ v.vetName }}{{ v.specialization ? ', ' + v.specialization : '' }},
-                  {{ v.fee | money }}
-                </option>
-              }
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="date">Day *</label>
-            <input id="date" type="date" formControlName="date" [min]="today" [max]="lastVetDay" />
-          </div>
-        </div>
-
-        <fieldset class="form-group slots">
-          <legend>Time *</legend>
-          @if (slotsLoading()) {
-            <span class="hint">Finding free times…</span>
-          } @else if (slots(); as list) {
-            @if (list.length) {
-              <div class="slot-grid">
-                @for (s of list; track s.startTime) {
-                  <button
-                    type="button"
-                    class="slot"
-                    [class.selected]="selectedSlot() === s"
-                    [attr.aria-pressed]="selectedSlot() === s"
-                    [disabled]="!s.isAvailable"
-                    (click)="chooseSlot(s)"
-                  >
-                    {{ s.startTime | date: 'shortTime' }}
-                  </button>
-                }
-              </div>
-              <span class="hint">Times are in your time zone.</span>
-            } @else {
-              <span class="hint">No free slots that day.</span>
-            }
-          } @else {
-            <span class="hint">Choose a vet and a day to see the free times.</span>
+@if (!pets.value()) {
+  <app-load-state [of]="pets" what="Your pets" />
+} @else if (petless()) {
+  <app-empty-state
+    icon="paw"
+    title="Add your pet first"
+    message="Vets and labs need to know who is coming."
+  >
+    <a routerLink="/pets/new" class="btn btn-primary">Add a pet</a>
+  </app-empty-state>
+} @else {
+  <app-checkout
+    verb="Book"
+    [heading]="heading()"
+    [lines]="bill()"
+    [total]="price()"
+    [payer]="owner.value()"
+    [missing]="missing()"
+    [saving]="saving()"
+    (pay)="book()"
+  >
+    <section class="section">
+      @if (isAdmin) {
+        <h2><label for="pet">Which pet?</label></h2>
+        <app-picker
+          inputId="pet"
+          placeholder="Pet, breed or owner"
+          [formControl]="petField"
+          [find]="find.pets"
+        />
+      } @else {
+        <h2 id="which-pet">Which pet?</h2>
+        <div class="choices" role="radiogroup" aria-labelledby="which-pet">
+          @for (p of pets.value(); track p.petId) {
+            <label class="choice">
+              <input
+                type="radio"
+                name="pet"
+                [checked]="p === pet()"
+                (change)="petId.set(p.petId)"
+              />
+              <app-pet-avatar [species]="p.species" [color]="p.color" [size]="32" />
+              {{ p.name }}
+            </label>
           }
-        </fieldset>
-
-        <fieldset class="form-group">
-          <legend>Visit</legend>
-          <div class="radio-row">
-            <label class="check"
-              ><input type="radio" formControlName="appointmentType" value="Clinic" /> At the
-              clinic</label
-            >
-            <label class="check"
-              ><input type="radio" formControlName="appointmentType" value="Video" /> Video
-              call</label
-            >
-          </div>
-        </fieldset>
-
-        <div class="form-group">
-          <label for="reason">Reason</label>
-          <textarea id="reason" formControlName="reason" rows="2" maxlength="500"></textarea>
         </div>
-        <div class="form-group">
-          <label for="vetNotes">Notes</label>
-          <textarea id="vetNotes" formControlName="notes" rows="2" maxlength="1000"></textarea>
-        </div>
-      </ng-container>
-    } @else {
-      <ng-container formGroupName="lab">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="labId">Lab *</label>
-            <select id="labId" formControlName="labId">
-              <option [ngValue]="null" disabled>Choose a lab…</option>
-              @for (l of labs(); track l.labId) {
-                <option [ngValue]="l.labId">
-                  {{ l.labName }}{{ l.discount ? ', ' + l.discount + '% off' : '' }}
-                </option>
-              }
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="dateTime">When *</label>
-            <input
-              id="dateTime"
-              type="datetime-local"
-              formControlName="dateTime"
-              [min]="labMin"
-              [max]="labMax"
-            />
-            @if (labForm.controls.dateTime.touched && labForm.controls.dateTime.errors; as e) {
-              <span class="error">
-                @if (e['past']) {
-                  Choose a time in the future.
-                } @else if (e['tooFar']) {
-                  Labs take bookings up to a year ahead.
-                }
-              </span>
+      }
+    </section>
+
+    <section class="section" #choice>
+      <div class="section-head">
+        <h2 id="with-whom">{{ isLab() ? 'Which lab?' : 'Which vet?' }}</h2>
+        @if (!comparing() && (isLab() ? lab() : vet())) {
+          <button type="button" class="link-button" (click)="compare(choice)">
+            {{ isLab() ? 'Choose another lab' : 'Choose another vet' }}
+          </button>
+        } @else if (!isLab() && specializations().length) {
+          <select
+            #special
+            aria-label="Specialization"
+            [value]="specialization()"
+            (change)="specialization.set(special.value)"
+          >
+            <option value="">Any specialization</option>
+            @for (name of specializations(); track name) {
+              <option [value]="name">{{ name }}</option>
             }
-          </div>
-        </div>
-
-        <fieldset class="form-group">
-          <legend>Tests *</legend>
-          @if (testsLoading()) {
-            <span class="hint">Loading the lab's tests…</span>
-          } @else if (!lab()) {
-            <span class="hint">Choose a lab to see its tests and prices.</span>
-          } @else if (!tests().length) {
-            <span class="hint">This lab has no tests listed.</span>
-          } @else {
-            <ul class="test-list">
-              @for (t of tests(); track t.labTestId) {
-                <li>
-                  <label>
+          </select>
+        }
+      </div>
+      <div class="compare" role="radiogroup" aria-labelledby="with-whom">
+        @if (isLab()) {
+          @if (labs.value()) {
+            <ul class="rows labs">
+              @for (l of offeredLabs(); track l.labId) {
+                <li class="pick" #row>
+                  <label (pointerdown)="pointed = true">
                     <input
-                      type="checkbox"
-                      [checked]="selectedTests().has(t.labTestId)"
-                      (change)="toggleTest(t.labTestId, $event)"
+                      type="radio"
+                      name="lab"
+                      [checked]="l === lab()"
+                      (click)="pick(row)"
+                      (change)="labId.set(l.labId)"
                     />
-                    <span class="test-name">{{ t.labTestName }}</span>
-                    @if (t.turnaroundTimeHours) {
-                      <span class="hint">results in ~{{ t.turnaroundTimeHours }} h</span>
-                    }
-                    <span class="test-price">
-                      @if (t.price < t.listPrice) {
-                        <s>{{ t.listPrice | money }}</s>
-                      }
-                      {{ t.price | money }}
-                    </span>
+                    <span class="row-title">{{ l.labName }}</span>
+                    <span class="row-meta">{{ unbroken(l.labAddress ?? '') }}</span>
+                    <app-stars [rating]="l.averageRating" [count]="l.reviewCount" />
+                    <span class="price">{{ l.discount ? l.discount + '% off' : '' }}</span>
                   </label>
                 </li>
               }
             </ul>
-            @if (selectedTests().size > maxTests) {
-              <span class="error">No more than {{ maxTests }} tests per appointment.</span>
-            }
+          } @else {
+            <app-load-state [of]="labs" what="The labs" />
           }
-        </fieldset>
-
-        <div class="form-group">
-          <label for="labNotes">Notes</label>
-          <textarea id="labNotes" formControlName="notes" rows="2" maxlength="1000"></textarea>
-        </div>
-      </ng-container>
-    }
-
-    @if (price() !== null) {
-      <div class="notice" [class.warn]="short()" aria-live="polite">
-        <strong>{{ price() | money }}</strong> will be paid from the wallet when you book.
-        @if (wallet() !== null) {
-          <span>Your balance: {{ wallet() | money }}.</span>
-        }
-        @if (short()) {
-          <span>That isn't enough to book; ask the clinic to top up the wallet.</span>
+        } @else {
+          @if (vets.value()) {
+            @if (!vet() || comparing()) {
+              <p class="heads" aria-hidden="true"><span>Next free time</span><span>Fee</span></p>
+            }
+            <ul class="rows vets">
+              @for (v of offeredVets(); track v.vetId) {
+                <li class="pick" #row>
+                  <label (pointerdown)="pointed = true">
+                    <input
+                      type="radio"
+                      name="vet"
+                      [checked]="v === vet()"
+                      (click)="pick(row)"
+                      (change)="vetId.set(v.vetId)"
+                    />
+                    <span class="row-title">{{ v.vetName }}</span>
+                    <span class="row-meta">{{ v.specialization }}</span>
+                    @if (!vet() || comparing()) {
+                      <span class="free">
+                        @if (v.nextAvailableAt) {
+                          <small>Next free</small> {{ v.nextAvailableAt | when }}
+                        } @else {
+                          Full for two weeks
+                        }
+                      </span>
+                    }
+                    <app-stars [rating]="v.averageRating" [count]="v.reviewCount" />
+                    <span class="price">{{ v.fee | money }}</span>
+                  </label>
+                </li>
+              }
+            </ul>
+          } @else {
+            <app-load-state [of]="vets" what="The vets" />
+          }
         }
       </div>
+    </section>
+
+    @if (isLab()) {
+      <section class="section">
+        <h2 id="which-tests">Which tests?</h2>
+        @if (!lab()) {
+          <p class="hint">Choose a lab to see its tests and prices.</p>
+        } @else if (tests.value(); as offered) {
+          <ul
+            class="rows tests compare"
+            role="group"
+            aria-labelledby="which-tests"
+            [class.stale]="tests.loading()"
+          >
+            @for (test of offered; track test.labTestId) {
+              <li class="pick">
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="testIds().has(test.labTestId)"
+                    [disabled]="chosenTests().length >= maxTests && !testIds().has(test.labTestId)"
+                    (change)="toggle(test.labTestId)"
+                  />
+                  <span class="row-title">{{ unbroken(test.labTestName) }}</span>
+                  <span class="price">
+                    @if (test.price < test.listPrice) {
+                      <s>{{ test.listPrice | money }}</s>
+                    }
+                    {{ test.price | money }}
+                  </span>
+                  <span class="row-meta">{{ test.labTestDescription }}</span>
+                  @if (test.turnaroundTimeHours; as hours) {
+                    <span class="aside">Results in about {{ hours }} hours</span>
+                  }
+                </label>
+              </li>
+            } @empty {
+              <li class="empty-line">This lab has no tests listed at the moment.</li>
+            }
+          </ul>
+          @if (chosenTests().length >= maxTests) {
+            <p class="hint">{{ maxTests }} tests are the most for one visit.</p>
+          }
+        } @else {
+          <app-load-state [of]="tests" what="The tests" />
+        }
+      </section>
     }
 
-    <div class="form-actions">
-      <button type="submit" class="btn btn-primary" [disabled]="!canSubmit()">
-        {{ saving() ? 'Booking…' : 'Book' }}
-      </button>
-      <a routerLink="/appointments" class="btn btn-cancel">Cancel</a>
-    </div>
-  </form>
-</div>
+    @if (isLab() || vet()) {
+      <section class="section">
+        <app-day-time
+          [(day)]="day"
+          [time]="at()"
+          (timeChange)="time.set($event)"
+          [times]="times()"
+          [canChoose]="canChoose()"
+          [ahead]="daysAhead()"
+          [loading]="!isLab() && slots.loading()"
+        >
+          @if (trouble(); as sentence) {
+            <p #troubleLine class="notice warn" role="alert" tabindex="-1">{{ sentence }}</p>
+          }
+          @if (isLab()) {
+            <p class="hint">
+              {{ times().length ? 'The lab confirms the time.' : 'It is too late for today.' }}
+            </p>
+          } @else if (day() && !slots.value()) {
+            <app-load-state [of]="slots" what="The free times" />
+          } @else if (day() && !times().length && !slots.loading()) {
+            <p class="hint">
+              @if (worksOn()(day())) {
+                Nothing is free {{ on(day()) }}.
+              } @else {
+                {{ vet()?.vetName }} doesn't work {{ on(day()) }}.
+              }
+              @if (vet()?.nextAvailableAt; as next) {
+                <button type="button" class="link-button" (click)="goTo(next)">
+                  Next free: {{ next | when }}
+                </button>
+              }
+            </p>
+          }
+        </app-day-time>
+      </section>
+    } @else {
+      <section class="section">
+        <h2>When?</h2>
+        <p class="hint">Choose a vet to see the free times.</p>
+      </section>
+    }
+
+    @if (!isLab()) {
+      <section class="section">
+        <h2 id="where">At the clinic or by video?</h2>
+        <div class="choices places" role="radiogroup" aria-labelledby="where">
+          <label class="choice">
+            <input
+              type="radio"
+              name="place"
+              [checked]="place() === 'Clinic'"
+              (change)="place.set('Clinic')"
+            />
+            <span>
+              At the clinic
+              @if (vet()?.clinicLocation; as address) {
+                <small>{{ unbroken(address) }}</small>
+              }
+            </span>
+          </label>
+          <label class="choice">
+            <input
+              type="radio"
+              name="place"
+              [checked]="place() === 'Video'"
+              (change)="place.set('Video')"
+            />
+            By video
+          </label>
+        </div>
+      </section>
+      <section class="section form-group">
+        <h2><label for="reason">What is it about?</label> <small>(optional)</small></h2>
+        <textarea
+          id="reason"
+          [formControl]="reason"
+          rows="3"
+          maxlength="500"
+          placeholder="Limping on the left hind leg since Monday"
+          aria-describedby="reason-hint"
+        ></textarea>
+        <p class="hint" id="reason-hint">The vet reads it before the visit.</p>
+      </section>
+    } @else {
+      <section class="section form-group">
+        <h2>
+          <label for="lab-notes">Anything the lab should know?</label>
+          <small>(optional)</small>
+        </h2>
+        <textarea id="lab-notes" [formControl]="labNotes" rows="3" maxlength="1000"></textarea>
+      </section>
+    }
+    <ng-container summary>
+      @if (at()) {
+        <p class="at">{{ at() | when }}</p>
+      }
+      @if (isLab() ? lab()?.labName : vet()?.vetName; as name) {
+        <p>
+          <strong>{{ name }}</strong>
+        </p>
+      }
+      <p class="hint">
+        @if (isLab()) {
+          {{ unbroken(lab()?.labAddress ?? '') }}
+        } @else if (vet()) {
+          {{ place() === 'Video' ? 'By video' : unbroken(vet()?.clinicLocation ?? '') }}
+        }
+      </p>
+    </ng-container>
+    <ng-container bar>
+      {{ missing() || (at() | when) }}
+      <span class="cost">{{ price() | money }}</span>
+    </ng-container>
+  </app-checkout>
+}
