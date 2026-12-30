@@ -50,6 +50,8 @@ export class PetOwnerDetailComponent {
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
   protected readonly listTitle = ownersTitle();
+  /** Who reads only of the visits with them. */
+  protected readonly isVet = this.auth.hasRole(RoleNames.Vet);
   protected readonly canEdit = this.auth.hasPermission(Permissions.PetOwnersUpdate);
   protected readonly canAddPets = this.auth.hasPermission(Permissions.PetsCreate);
 

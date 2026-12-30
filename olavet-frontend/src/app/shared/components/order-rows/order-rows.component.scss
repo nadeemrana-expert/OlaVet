@@ -70,10 +70,13 @@ li {
   grid-area: go;
 }
 
-/* An address goes to the next line as a whole. */
+/* The address has a line of its own. */
 @container (min-width: 521px) {
   .place {
-    display: inline-block;
+    display: block;
+  }
+  .who:has(+ .place)::after {
+    content: none;
   }
 }
 
@@ -91,10 +94,6 @@ li {
   .who {
     grid-area: who;
     font-size: var(--text-m);
-
-    &:has(+ .place)::after {
-      content: none;
-    }
   }
   .place {
     grid-area: place;

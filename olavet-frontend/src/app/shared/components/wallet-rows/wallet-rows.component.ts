@@ -23,7 +23,7 @@ import { WhenPipe } from '../../pipes/when.pipe';
           @for (line of lines(); track line.walletTransactionId) {
             <tr>
               <td class="at">{{ line.createdAt | when: 'day' }}</td>
-              <td class="what">{{ line.reference || names[line.type] }}</td>
+              <td class="what">{{ whole(line.reference) || names[line.type] }}</td>
               <td class="num" [class.in]="line.amount > 0">
                 {{ line.amount > 0 ? '+' : '' }}{{ line.amount | money }}
               </td>
@@ -93,6 +93,9 @@ import { WhenPipe } from '../../pipes/when.pipe';
 })
 export class WalletRowsComponent {
   readonly lines = input.required<WalletTransaction[]>();
+  /** A date at the end of a line isn't cut in two: "31 Dec 2026". */
+  protected readonly whole = (text?: string | null): string | undefined =>
+    text?.replace(/(\d{1,2}) (\w{3}) (\d{4})/, '$1\u00a0$2\u00a0$3');
   protected readonly names: Record<WalletTransaction['type'], string> = {
     TopUp: 'Top-up',
     Payment: 'Payment',

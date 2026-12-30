@@ -188,7 +188,7 @@
                   </span>
                   <span class="row-meta">{{ test.labTestDescription }}</span>
                   @if (test.turnaroundTimeHours; as hours) {
-                    <span class="aside">Results in about {{ hours }} hours</span>
+                    <span class="aside">Results in about {{ inPeoplesTime(hours) }}</span>
                   }
                 </label>
               </li>

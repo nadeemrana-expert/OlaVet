@@ -75,7 +75,9 @@ describe('VetDetailComponent', () => {
     await page.answer('/vets/3/reviews', [review]);
 
     expect(page.all('h1')).toEqual(['Dr. Sana Malik']);
-    expect(page.all('.meta')).toEqual(['Dermatology, 9 years ★ 4.0 out of 5, 1 review']);
+    expect(page.all('.meta')).toEqual([
+      "Dermatology, 9 years' experience ★ 4.0 out of 5, 1 review",
+    ]);
     expect(page.all('h2')).toEqual([
       'Free tomorrow',
       'Services',

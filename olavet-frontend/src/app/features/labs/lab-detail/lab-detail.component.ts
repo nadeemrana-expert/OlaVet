@@ -15,8 +15,7 @@ import {
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
 import { WhatOwnersSayComponent } from '../../../shared/components/what-owners-say/what-owners-say.component';
 import { load } from '../../../shared/load';
-import { plural } from '../../../shared/pipes/plural.pipe';
-import { address } from '../../../shared/text';
+import { address, inPeoplesTime } from '../../../shared/text';
 import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.component';
 
 /** A lab: owners read what it tests and for how much, its technicians and an admin change that. */
@@ -70,7 +69,3 @@ export class LabDetailComponent {
     pageTitle(() => (this.isOwn ? 'Tests and fees' : this.lab.value()?.labName));
   }
 }
-
-/** "4 hours", "24 hours", and "3 days" rather than 72 hours. */
-const inPeoplesTime = (hours: number): string =>
-  hours > 24 && hours % 24 === 0 ? plural(hours / 24, 'day') : plural(hours, 'hour');

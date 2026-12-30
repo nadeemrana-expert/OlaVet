@@ -40,6 +40,10 @@ import { DecimalPipe } from '@angular/common';
       .average {
         white-space: nowrap;
 
+        strong {
+          margin-right: 0.2em;
+        }
+
         .on {
           margin-right: 0.2em;
         }

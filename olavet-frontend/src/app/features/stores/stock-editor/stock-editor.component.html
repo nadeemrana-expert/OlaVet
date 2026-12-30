@@ -43,6 +43,10 @@
 
 <form (submit)="save($event)">
   @if (shown().length) {
+    <p class="hint">
+      Leave a price empty to charge what the catalogue does. Orders already placed keep their
+      prices.
+    </p>
     <div class="table">
       <table>
         <thead>
@@ -119,10 +123,6 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">
-      Leave a price empty to charge what the catalogue does. Orders already placed keep their
-      prices.
-    </p>
   } @else {
     <p class="empty-line">
       @if (!items().length) {

@@ -476,7 +476,7 @@ public sealed class DemoDataSeeder(
         (string[] Tests, string Note)[] routine =
         [
             (["Complete blood count"], "Before an operation. No food since midnight."), (["Faecal examination"], "Sample from this morning."),
-            (["Urinalysis"], "Sample in the fridge since 8:00."), (["Kidney function", "Complete blood count"], "Yearly check for an older pet."),
+            (["Urinalysis"], "Sample in the fridge since 8:00."), (["Kidney function", "Complete blood count"], "Yearly check."),
             (["Liver function"], "Before starting a new medicine."),
         ];
         foreach (var (lab, first) in _labs.Select((l, i) => (l, i)))

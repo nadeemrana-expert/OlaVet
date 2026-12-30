@@ -44,6 +44,8 @@ export class RecordFormComponent implements OnInit {
   /** The reader is done here; true when the list has changed. */
   readonly closed = output<boolean>();
 
+  /** Who mostly puts in papers from elsewhere, and isn't asked for a diagnosis. */
+  protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
   protected readonly types = MEDICAL_RECORD_TYPES;
   protected readonly size = fileSize;
   protected readonly today = clinicDay();
@@ -67,8 +69,7 @@ export class RecordFormComponent implements OnInit {
   /** Owners delete what they wrote; what a vet wrote is corrected instead. */
   protected readonly canDelete = computed(() => {
     const record = this.record();
-    const isOwner = this.auth.hasRole(RoleNames.PetOwner);
-    return !!record && (this.auth.hasRole(RoleNames.Admin) || (isOwner && !record.vetId));
+    return !!record && (this.auth.hasRole(RoleNames.Admin) || (this.isOwner && !record.vetId));
   });
 
   constructor() {

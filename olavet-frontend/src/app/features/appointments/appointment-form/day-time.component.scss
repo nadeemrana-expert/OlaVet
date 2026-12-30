@@ -64,6 +64,9 @@
   .times {
     gap: 0.35rem;
   }
+  .days .choice {
+    font-size: var(--text-m);
+  }
   /* Seven to a row leave no room for a month on every day: it stands on the first, as calendars have it. */
   .month:not(.new) {
     position: absolute;

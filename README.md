@@ -168,7 +168,7 @@ start the API first. Same-origin calls are what let the refresh-token cookie be 
 - **Lists** take `page` and `pageSize` (1 to 100) and answer with `items` and `totalCount`. A filter narrows
   what the caller may see and never widens it. Every appointment is either `when=upcoming` or
   `when=history`; `when=fromToday` is an agenda, which also keeps what is already done today.
-- **Rate limits:** 100 requests a minute per client. Login and registration are limited to 10
+- **Rate limits:** 300 requests a minute per client. Login and registration are limited to 10
   every 5 minutes per IP address. When you exceed a limit you get a `429` with a `Retry-After` header.
 - **Enums** are sent and accepted as names, for example `"Pending"`. **Timestamps** are UTC
   ISO-8601 values ending in `Z`.
@@ -203,7 +203,7 @@ for a section separator:
 | JWT signing key (32 characters or more) | `JwtSettings__SecretKey` |
 | Access token lifetime, minutes (default 15) | `JwtSettings__AccessTokenExpiryMinutes` |
 | Refresh token lifetime, days (default 7) | `JwtSettings__RefreshTokenExpiryDays` |
-| Rate limits (defaults 100 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
+| Rate limits (defaults 300 a minute globally, 10 per 5 minutes for login and registration) | `RateLimiting__GlobalPermitLimit`, `RateLimiting__AuthPermitLimit` |
 | Clinic time zone: an IANA id, used for opening hours and vet availability (default `Asia/Karachi`) | `Clinic__TimeZone` |
 | Seeder: admin account | `Seed__AdminEmail`, `Seed__AdminPassword` |
 | Seeder: demo account password | `Seed__DemoUserPassword` |

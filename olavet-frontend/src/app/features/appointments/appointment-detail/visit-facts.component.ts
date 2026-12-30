@@ -71,6 +71,10 @@ export class VisitFactsComponent {
         ? { name: visit.vetName, link: ['/vets', visit.vetId] }
         : { name: visit.labName, link: this.isVet ? undefined : ['/labs', visit.labId] };
     if (this.isOwner) return [provider];
+    if (this.isAdmin) {
+      const pet = { name: `${visit.petName}'s page`, link: ['/pets', visit.petId] };
+      return [pet, owner, provider];
+    }
     return this.isLab || (this.isVet && 'vetId' in visit) ? [owner] : [owner, provider];
   });
 

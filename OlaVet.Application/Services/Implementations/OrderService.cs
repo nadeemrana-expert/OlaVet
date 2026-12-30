@@ -111,7 +111,9 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
             }
             else if (line.Quantity < quantity)
             {
-                problems.Add($"Only {line.Quantity} of {line.Medicine.MedicineName} in stock.");
+                problems.Add(line.Quantity == 0
+                    ? $"{line.Medicine.MedicineName} has sold out."
+                    : $"Only {line.Quantity} of {line.Medicine.MedicineName} left.");
             }
             else
             {

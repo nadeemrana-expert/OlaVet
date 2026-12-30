@@ -43,7 +43,7 @@ describe('VetListComponent', () => {
     });
     expect(page.all('h1')).toEqual(['Find a vet']);
     expect(page.all('li')).toEqual([
-      'Dr. Bilal Ahmed Surgery, 12 years The Cat Clinic, 5 Street 12, Lahore ' +
+      "Dr. Bilal Ahmed Surgery, 12 years' experience The Cat Clinic, 5 Street 12, Lahore " +
         '★ 4.5 out of 5, 2 reviews Fee per visit: Rs 2,500 ' +
         'Next free time Book Dr. Bilal Ahmed, next free time: Today, 3:30 PM',
     ]);

@@ -290,7 +290,7 @@ internal static class DemoCare
     public static readonly (int Stars, string Text)[] VetReviews =
     [
         (5, "Patient with {pet} and explained every medicine before we left."),
-        (5, "Found the problem in ten minutes, after two other clinics had missed it."),
+        (5, "Took the time to answer all my questions, even the silly ones."),
         (5, "{pet} usually hides from vets. Not this time."),
         (4, "Very good advice. Parking is difficult after five."),
         (5, "Called the next day to ask how {pet} was doing."),

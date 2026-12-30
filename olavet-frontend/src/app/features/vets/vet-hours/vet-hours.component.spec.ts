@@ -63,8 +63,8 @@ describe('VetHoursComponent', () => {
     await open([...MONDAY, hours('Tuesday', '10:00', '14:00')]);
 
     expect(page.all('.day')).toEqual([
-      'Monday 14 visits',
-      'Tuesday 8 visits',
+      'Monday Room for 14 visits',
+      'Tuesday Room for 8 visits',
       ...['Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => `${day} Closed`),
     ]);
     expect(page.text).toContain('Room for 22 visits a week');
@@ -157,7 +157,7 @@ describe('VetHoursComponent', () => {
   it('has one length for every visit', async () => {
     await open(MONDAY);
     await choose('45 min');
-    expect(page.all('.day')[0]).toBe('Monday 9 visits');
+    expect(page.all('.day')[0]).toBe('Monday Room for 9 visits');
 
     await choose('Other');
     const minutes = page.screen.querySelector<HTMLInputElement>('#otherLength')!;

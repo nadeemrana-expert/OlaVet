@@ -16,11 +16,7 @@
       @for (group of groups(); track group.title) {
         <section class="section">
           <h2>{{ group.title }}</h2>
-          <app-order-rows
-            [orders]="group.orders"
-            [inFull]="group.status !== 'Dispatched'"
-            [class.stale]="orders.loading()"
-          >
+          <app-order-rows [orders]="group.orders" inFull [class.stale]="orders.loading()">
             <ng-template #end let-order>
               <app-order-step [order]="order" (done)="orders.reload()" />
             </ng-template>

@@ -47,7 +47,7 @@ import { StarsComponent } from '../../../shared/components/stars/stars.component
 import { load } from '../../../shared/load';
 import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
-import { address, unbroken } from '../../../shared/text';
+import { address, inPeoplesTime, unbroken } from '../../../shared/text';
 import { urlFilters } from '../../../shared/url-filters';
 import { DayTimeComponent } from './day-time.component';
 
@@ -242,7 +242,8 @@ export class AppointmentFormComponent {
   // ── The bill ──────────────────────────────────────────────
   protected readonly heading = computed(() => {
     const name = this.pet()?.name;
-    return name ? `${name}'s visit` : 'The visit';
+    const what = this.isLab() ? 'tests' : 'visit';
+    return name ? `${name}'s ${what}` : `The ${what}`;
   });
   protected readonly owner = load(
     () => this.auth.currentUser()?.petOwnerId ?? this.pet()?.petOwnerId,
@@ -280,6 +281,7 @@ export class AppointmentFormComponent {
 
   protected readonly unbroken = unbroken;
   protected readonly address = address;
+  protected readonly inPeoplesTime = inPeoplesTime;
 
   constructor() {
     pageTitle(() => (this.isLab() ? 'Book tests' : 'Book a visit'));

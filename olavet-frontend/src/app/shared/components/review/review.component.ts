@@ -43,7 +43,9 @@ import { ReviewRowsComponent } from '../review-rows/review-rows.component';
         </fieldset>
         @if (form.controls.rating.value) {
           <div class="form-group">
-            <label for="review-comments">What was good, or could be better? (optional)</label>
+            <label for="review-comments"
+              >What was good, or could be better? <small>(optional)</small></label
+            >
             <textarea
               id="review-comments"
               formControlName="comments"

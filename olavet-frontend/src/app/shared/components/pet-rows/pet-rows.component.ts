@@ -53,10 +53,6 @@ export class PetRowsComponent {
     if (this.ofOne()) return [next, last];
     return [pet.nextVisitAt ? next : last];
   }
-  /** Most patients have a visit coming up: only the others need a word beside the day. */
-  protected isPlain(pet: Pet): boolean {
-    return !this.ofOne() && !!pet.nextVisitAt;
-  }
 }
 
 /** Nothing booked, and not seen for a year: time for a check-up. */

@@ -76,7 +76,7 @@ export class CatalogueListComponent {
 const medicineRow = (m: CatalogueMedicine): Row => ({
   id: m.medicineId,
   name: medicineLabel(m),
-  cells: [m.medicineType ?? '', m.manufacturer ?? '', m.requiresPrescription ? 'Needed' : ''],
+  cells: [m.medicineType ?? '', m.manufacturer ?? '', m.requiresPrescription ? 'Yes' : ''],
   price: m.price,
   isActive: m.isActive,
 });

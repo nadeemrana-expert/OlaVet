@@ -34,7 +34,7 @@ describe('StoreHomeComponent', () => {
   it('groups the open orders by what is next, and moves one on', async () => {
     const page = await open([order(7, 'Dispatched'), order(5, 'Pending'), order(6, 'Confirmed')]);
     expect(page.text).toContain('3 orders to deliver');
-    expect(page.all('.section h2')).toEqual(['To confirm', 'To pack', 'On the way']);
+    expect(page.all('.section h2')).toEqual(['To confirm', 'To pack', 'On its way']);
     expect(page.all('.end')).toEqual([
       'Confirm order 5',
       'Dispatch order 6',
@@ -47,18 +47,18 @@ describe('StoreHomeComponent', () => {
     change.flush({});
     await page.settle();
     await page.answer('/orders', pageOf([order(6, 'Dispatched')]));
-    expect(page.all('.section h2')).toEqual(['On the way']);
+    expect(page.all('.section h2')).toEqual(['On its way']);
     expect(page.all('.end')).toEqual(['Mark delivered order 6']);
   });
 
-  it('says how many have waited too long, and lists every medicine that is still in the shop', async () => {
+  it('says how many have waited too long, and lists every medicine of each', async () => {
     const page = await open([
       order(5, 'Pending', 4),
       order(6, 'Confirmed'),
       order(7, 'Dispatched'),
     ]);
     expect(page.text).toContain('3 orders to deliver 1 late');
-    expect(page.all('.item')).toEqual(['2 × Doxycycline 100 mg', '2 × Doxycycline 100 mg']);
+    expect(page.all('.item')).toEqual(Array(3).fill('2 × Doxycycline 100 mg'));
   });
 
   it('lists what runs low, the emptiest first', async () => {

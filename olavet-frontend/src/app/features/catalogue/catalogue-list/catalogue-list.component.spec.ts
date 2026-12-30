@@ -19,7 +19,7 @@ describe('CatalogueListComponent', () => {
     const page = await open('/catalogue/medicines');
     const query = await page.answer('/catalogue/medicines', pageOf([MEDICINE]));
     expect(query).not.toHaveProperty('includeRetired');
-    expect(page.all('tbody tr')).toEqual(['Amoxicillin 250 mg Capsule Ravi Pharma Needed Rs 320']);
+    expect(page.all('tbody tr')).toEqual(['Amoxicillin 250 mg Capsule Ravi Pharma Yes Rs 320']);
 
     page.screen.querySelector<HTMLInputElement>('.toolbar input[type=checkbox]')!.click();
     await page.settle();
@@ -27,7 +27,7 @@ describe('CatalogueListComponent', () => {
     await page.answer('/catalogue/medicines', pageOf([retired]), { includeRetired: 'true' });
     expect(page.url).toBe('/catalogue/medicines?retired=yes');
     expect(page.all('tbody tr')[0]).toContain('Amoxicillin 250 mg Retired');
-    expect(page.all('tbody tr')[0]).not.toContain('Needed');
+    expect(page.all('tbody tr')[0]).not.toContain('Yes');
   });
 
   it('lists lab tests with their fee on the other tab', async () => {

@@ -175,7 +175,7 @@ public static class ApiServiceCollectionExtensions
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // Every request: 100 per minute per client (by default).
+            // Every request: 300 per minute per client (by default). A page makes up to ten, a long list one for each changed row.
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
                 {

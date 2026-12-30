@@ -118,6 +118,10 @@ ol {
 small {
   font-size: var(--text-s);
   color: var(--ink-soft);
+
+  label > & {
+    font-weight: 400;
+  }
 }
 img {
   max-width: 100%;

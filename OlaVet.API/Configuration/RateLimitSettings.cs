@@ -9,7 +9,7 @@ public sealed class RateLimitSettings
     public const string SectionName = "RateLimiting";
 
     /// <summary>Requests per minute per client, across the whole API.</summary>
-    public int GlobalPermitLimit { get; set; } = 100;
+    public int GlobalPermitLimit { get; set; } = 300;
 
     /// <summary>Login/registration attempts per IP address in <see cref="AuthWindowMinutes"/>.</summary>
     public int AuthPermitLimit { get; set; } = 10;

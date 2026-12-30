@@ -27,6 +27,7 @@ import { load } from '../../../shared/load';
 import { medicineLabel } from '../../../shared/medicine';
 import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
+import { address } from '../../../shared/text';
 import { OrderProgressComponent } from './order-progress.component';
 
 /** One order: how far it is, what is in it, and for the pharmacy the next step. */
@@ -55,6 +56,7 @@ export class OrderDetailComponent {
   private readonly now = inject(Clock).now;
   protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
   protected readonly isAdmin = this.auth.hasRole(RoleNames.Admin);
+  protected readonly address = address;
 
   private readonly id = toSignal(
     inject(ActivatedRoute).paramMap.pipe(map((params) => Number(params.get('id')))),
@@ -64,14 +66,15 @@ export class OrderDetailComponent {
   /** As it was loaded, or as the API answered to a change since. */
   protected readonly order = linkedSignal(() => this.loaded.value());
 
-  /** Whom an owner can call about it, and until when. The API gives a pharmacy no owner's number. */
+  /** Whom an owner can call about it, and until when, as long as it is on its way. The API gives a pharmacy no owner's number. */
   private readonly storeId = computed(() => this.order()?.store?.storeId);
   protected readonly pharmacy = load(this.storeId, (id): Observable<Store | null> =>
     this.isOwner && id ? this.stores.getById(id) : of(null),
   );
   protected readonly opening = computed(() => {
     const pharmacy = this.pharmacy.value();
-    return pharmacy ? formatOpening(pharmacy, this.now()) : '';
+    const isOver = ['Delivered', 'Cancelled'].includes(this.order()?.status ?? '');
+    return pharmacy && !isOver ? formatOpening(pharmacy, this.now()) : '';
   });
 
   protected readonly saving = signal(false);

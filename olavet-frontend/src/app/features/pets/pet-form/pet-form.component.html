@@ -56,11 +56,11 @@
       </fieldset>
       <div class="form-row">
         <div class="form-group">
-          <label for="breed">{{ breedLabel() }} (optional)</label>
+          <label for="breed">{{ breedLabel() }} <small>(optional)</small></label>
           <input id="breed" formControlName="breed" maxlength="100" autocomplete="off" />
         </div>
         <div class="form-group">
-          <label for="color">Colour (optional)</label>
+          <label for="color">Colour <small>(optional)</small></label>
           <div class="coat">
             <app-pet-avatar [species]="draft().species" [color]="draft().color" [size]="44" />
             <input
@@ -89,7 +89,7 @@
       </fieldset>
       <div class="form-row">
         <div class="form-group">
-          <label for="dateOfBirth">Date of birth (optional)</label>
+          <label for="dateOfBirth">Date of birth <small>(optional)</small></label>
           <input
             id="dateOfBirth"
             type="date"
@@ -104,7 +104,7 @@
           }
         </div>
         <div class="form-group">
-          <label for="petWeight">Weight in kg (optional)</label>
+          <label for="petWeight">Weight in kg <small>(optional)</small></label>
           <input
             id="petWeight"
             type="number"

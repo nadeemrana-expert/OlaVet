@@ -43,8 +43,8 @@
             <ng-template #note let-pet>
               @if (waitingFor(pet); as tests) {
                 <p class="results">
-                  <a [routerLink]="tests.link">{{ tests.what }}</a>,
-                  {{ tests.at | when: 'weekday' }}: results not in yet
+                  <a [routerLink]="tests.link">{{ tests.what }}</a>, {{ tests.at | when: 'day' }}:
+                  no results yet
                 </p>
               }
             </ng-template>

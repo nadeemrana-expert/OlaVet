@@ -23,7 +23,7 @@
     </div>
   </div>
   <div class="form-group">
-    <label for="diagnosis">Diagnosis</label>
+    <label for="diagnosis">{{ isOwner ? 'What was found or done' : 'Diagnosis' }}</label>
     <textarea
       id="diagnosis"
       formControlName="diagnosis"
@@ -32,14 +32,14 @@
     ></textarea>
   </div>
   <div class="form-group">
-    <label for="treatment">Treatment</label>
+    <label for="treatment">{{ isOwner ? 'Details' : 'Treatment' }}</label>
     <textarea
       id="treatment"
       formControlName="treatment"
       maxlength="2000"
       aria-describedby="record-hint"
     ></textarea>
-    <span id="record-hint" class="hint">One of the two is enough.</span>
+    <span id="record-hint" class="hint">Fill in at least one of the two.</span>
   </div>
   <div class="form-group">
     @if (record()?.attachment; as attached) {

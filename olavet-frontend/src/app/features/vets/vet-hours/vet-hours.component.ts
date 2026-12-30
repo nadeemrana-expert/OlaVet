@@ -134,7 +134,7 @@ export class VetHoursComponent {
         /** The problem, once it is time to say so. */
         complaint: this.typingIn() === name ? '' : problem,
         visits,
-        summary: open ? (visits ? plural(visits, 'visit') : '') : 'Closed',
+        summary: open ? (visits ? 'Room for ' + plural(visits, 'visit') : '') : 'Closed',
         withBreak: problem || hours.length >= HOURS_A_DAY ? undefined : withBreak(hours, length),
       };
     });

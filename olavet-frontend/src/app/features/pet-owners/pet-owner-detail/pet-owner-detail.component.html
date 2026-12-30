@@ -57,7 +57,7 @@
       }
       @if (past().length) {
         <section class="section">
-          <h2>Past visits</h2>
+          <h2>{{ isVet ? 'Past visits with you' : 'Past visits' }}</h2>
           <app-appointment-rows [items]="past()" oneOwner past [class.stale]="visits.loading()">
             <ng-template #end let-item>
               <app-visit-step [item]="item" (done)="visits.reload()" />

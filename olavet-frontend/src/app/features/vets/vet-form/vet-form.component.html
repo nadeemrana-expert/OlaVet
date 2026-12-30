@@ -36,7 +36,7 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label for="yearsOfExperience">Years of experience (optional)</label>
+          <label for="yearsOfExperience">Years of experience <small>(optional)</small></label>
           <input
             id="yearsOfExperience"
             type="number"
@@ -49,7 +49,7 @@
           }
         </div>
         <div class="form-group">
-          <label for="licenseNumber">Licence number (optional)</label>
+          <label for="licenseNumber">Licence number <small>(optional)</small></label>
           <input
             id="licenseNumber"
             formControlName="licenseNumber"
@@ -114,7 +114,7 @@
           }
         </div>
         <div class="form-group">
-          <label for="email">Email (optional)</label>
+          <label for="email">Email <small>(optional)</small></label>
           <input id="email" type="email" formControlName="email" aria-describedby="email-error" />
           @if (f.email.touched && f.email.invalid) {
             <span id="email-error" class="error">

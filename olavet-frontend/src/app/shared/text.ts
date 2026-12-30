@@ -1,3 +1,5 @@
+import { plural } from './pipes/plural.pipe';
+
 /**
  * For showing a name or an address: browsers may end a line after any hyphen, which tears "Omega-3" and "8-C Block"
  * apart. A word joiner, which nobody sees, keeps them whole.
@@ -18,3 +20,7 @@ export function fileSize(bytes: number): string {
     ? `${Math.max(1, Math.round(bytes / 1024))}\u00a0kB`
     : `${Number(mb.toFixed(1))}\u00a0MB`;
 }
+
+/** "4 hours", "24 hours", and "3 days" rather than 72 hours. */
+export const inPeoplesTime = (hours: number): string =>
+  hours > 24 && hours % 24 === 0 ? plural(hours / 24, 'day') : plural(hours, 'hour');

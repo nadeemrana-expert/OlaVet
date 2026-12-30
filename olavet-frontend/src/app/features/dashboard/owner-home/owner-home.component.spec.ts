@@ -111,7 +111,7 @@ describe('OwnerHomeComponent', () => {
     const page = await open();
     const taken = { ...labVisit, petId: 1, appointmentDateTime: '2026-12-28T06:00:00Z' };
     await answerAll(page, [], [], [pet, { ...pet, petId: 2 }], [taken]);
-    expect(page.all('.results')).toEqual(['Urinalysis, Mon 28 Dec: results not in yet']);
+    expect(page.all('.results')).toEqual(['Urinalysis, Mon 28 Dec: no results yet']);
     expect(page.screen.querySelector('.results a')!.getAttribute('href')).toBe(
       '/appointments/lab/3',
     );

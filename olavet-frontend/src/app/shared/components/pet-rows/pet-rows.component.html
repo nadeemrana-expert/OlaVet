@@ -12,7 +12,7 @@
       <dl>
         @for (visit of visits(pet); track visit.label) {
           <div>
-            <dt [class.sr-only]="isPlain(pet)">{{ visit.label }}</dt>
+            <dt>{{ visit.label }}</dt>
             <dd [class.none]="!visit.at" [class.due]="visit.due">
               {{ visit.at ? (visit.at | when: 'day') : visit.none }}
             </dd>

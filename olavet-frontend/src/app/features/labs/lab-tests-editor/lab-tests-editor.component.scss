@@ -70,6 +70,9 @@
   th {
     display: block;
   }
+  th {
+    border-radius: var(--radius);
+  }
   tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -104,14 +107,21 @@
   }
   .fee {
     display: grid;
-    justify-items: end;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 0.5rem;
     align-content: start;
     align-self: start;
     grid-row: span 2;
 
     input,
     .unused {
+      grid-column: 2;
       margin: 0;
+    }
+    small {
+      grid-column: 1 / -1;
+      justify-self: end;
     }
     .unused {
       line-height: 44px;

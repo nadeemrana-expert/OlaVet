@@ -80,8 +80,6 @@ describe('PetRowsComponent', () => {
       'Bruno Dog, Beagle, male, 4 years, 12.5 kg Ann Owner Last visit Yesterday',
       'Mano Cat Ann Owner Last visit Not yet',
     ]);
-    // Most have a visit coming up, so only the others show what the day is.
-    expect(texts('dt.sr-only')).toEqual(['Next visit']);
     expect(element.querySelector('.btn-sm')).toBeNull();
   });
 

@@ -73,7 +73,7 @@ const CANCEL: Action = { to: 'Cancelled', label: 'Cancel the visit', look: 'btn 
     >
       @if (question().readers; as readers) {
         <div class="form-group">
-          <label for="why">Why? (optional)</label>
+          <label for="why">Why? <small>(optional)</small></label>
           <textarea
             #field
             id="why"

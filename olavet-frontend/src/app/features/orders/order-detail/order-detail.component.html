@@ -116,7 +116,7 @@
     <aside class="side">
       <section class="panel">
         <h2>Delivery address</h2>
-        <p class="address">{{ order.deliveryAddress || 'None given' }}</p>
+        <p class="address">{{ address(order.deliveryAddress) || 'None given' }}</p>
       </section>
       <section class="panel">
         <h2>Payment</h2>

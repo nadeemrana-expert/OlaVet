@@ -17,7 +17,7 @@ import { WhenPipe } from '../../../shared/pipes/when.pipe';
 const GROUPS: { title: string; status: OrderStatus }[] = [
   { title: 'To confirm', status: 'Pending' },
   { title: 'To pack', status: 'Confirmed' },
-  { title: 'On the way', status: 'Dispatched' },
+  { title: 'On its way', status: 'Dispatched' },
 ];
 
 /** A pharmacy's day: its open orders, the longest waiting first, each with its next step; and what runs low. */
