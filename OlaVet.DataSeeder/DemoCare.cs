@@ -201,7 +201,7 @@ internal static class DemoCare
         new("Dog", "Surgery", "Tore a nail, and it catches on everything", "Nail split down to the quick.",
             "The broken part came off under sedation. Keep the paw dry for five days.")
             { Urgent = true, Medicines = ["Meloxicam", "Self-adhesive bandage"] },
-        new("Dog", "Surgery", "Cut a paw on glass, it won't stop bleeding", "Deep cut in the pad, no glass left inside.",
+        new("Dog", "Surgery", "Cut a paw on glass", "Deep cut in the pad, no glass left inside.",
             "Cleaned and stitched. Change the bandage every second day, and put a sock over it outside.")
             { Urgent = true, Medicines = ["Amoxicillin-clavulanate", "Self-adhesive bandage"], Again = ("Paw check and stitches", "Clean and closed.", "Stitches out. Keep to grass for another week.", 10) },
         new("Dog", "Eyes", "One eye is red and watering", "Small scratch on the left eye.",

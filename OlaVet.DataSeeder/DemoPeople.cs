@@ -89,7 +89,7 @@ internal static class DemoPeople
     public static readonly DemoLab[] Labs =
     [
         new("Gulberg Vet Diagnostics", "Blood tests and pathology", "31 Main Boulevard, Gulberg III, Lahore", 10, 2, 12, "Nadia Rehman", [], []),
-        new("DHA Animal Imaging", "X-ray and ultrasound", "9 Y Block Commercial, DHA Phase 3, Lahore", 0, 1, 8, "Tariq Mehmood",
+        new("DHA Animal Diagnostics", "X-ray, ultrasound and blood tests", "9 Y Block Commercial, DHA Phase 3, Lahore", 0, 1, 8, "Tariq Mehmood",
             ["Culture and sensitivity", "Thyroid panel (T4)", "Needle sample (cytology)"], [("Chest X-ray", 4500), ("Limb X-ray", 3600), ("Abdominal ultrasound", 5500)]),
         new("Johar Town Pet Lab", "General diagnostics", "204-R1, Johar Town, Lahore", 5, 3, 5, "Farah Naveed",
             ["Chest X-ray", "Limb X-ray", "Abdominal ultrasound"], [("Complete blood count", 2200)]),

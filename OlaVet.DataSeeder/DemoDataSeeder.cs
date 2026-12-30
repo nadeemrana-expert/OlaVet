@@ -107,6 +107,9 @@ public sealed class DemoDataSeeder(
         SettleWallets(owners);
         await CreateAccountsAsync(owners);
 
+        // In the order they were placed, or a later order would have a lower number.
+        db.MedicineOrders.AddRange(owners.SelectMany(o => o.MedicineOrders).OrderBy(o => o.OrderDateTime));
+
         // One SaveChanges = one database transaction: either all demo data is written or none is.
         // (An explicit BeginTransaction isn't allowed with the retrying execution strategy, and isn't needed.)
         await db.SaveChangesAsync();
