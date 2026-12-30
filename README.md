@@ -12,6 +12,10 @@ pay providers, and leave reviews.
 It is a learning project that aims to follow standard practice end to end: a layered
 architecture, tests, CI, configuration kept out of source control, and cloud deployment.
 
+| A pet owner's home | A pharmacy's home |
+|---|---|
+| ![The next visit, the pets, the medicine ordered and the wallet](docs/images/owner-home.png) | ![Open orders grouped by what to do next, and what runs low](docs/images/pharmacy-home.png) |
+
 The original requirements and ERDs are in [docs/design](docs/design/README.md).
 
 ## Tech stack

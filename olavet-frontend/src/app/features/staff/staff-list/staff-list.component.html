@@ -61,8 +61,10 @@
                   [disabled]="saving()"
                   (click)="chosen.set(account)"
                 >
-                  {{ account.isActive ? 'Close' : 'Reopen'
-                  }}<span class="sr-only"> {{ account.name }}'s</span> account
+                  <span
+                    >{{ account.isActive ? 'Close' : 'Reopen'
+                    }}<span class="sr-only"> {{ account.name }}'s</span> account</span
+                  >
                 </button>
               </td>
             </tr>

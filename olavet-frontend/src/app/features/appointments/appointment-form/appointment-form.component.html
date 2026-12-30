@@ -317,7 +317,9 @@
     </ng-container>
     <ng-container bar>
       {{ missing() || (at() | when) }}
-      <span class="cost">{{ price() | money }}</span>
+      @if (price()) {
+        <span class="cost">{{ price() | money }}</span>
+      }
     </ng-container>
   </app-checkout>
 }
