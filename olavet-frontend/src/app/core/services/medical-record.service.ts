@@ -1,24 +1,18 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CreateMedicalRecordRequest, MedicalRecord, UpdateMedicalRecordRequest } from '../models';
 import { fileForm, saveDownload } from './file-download';
-import { HANDLED_ERRORS } from '../interceptors/error.interceptor';
 
 @Injectable({ providedIn: 'root' })
 export class MedicalRecordService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/medical-records`;
 
-  /**
-   * A pet's records, newest first. 404 unless you are its owner, an admin, or a vet who has seen it; that is
-   * an expected answer the caller explains, so it doesn't raise an error toast.
-   */
+  /** A pet's records, newest first. 404 unless you are its owner, an admin, or a vet who has seen it. */
   getByPet(petId: number): Observable<MedicalRecord[]> {
-    return this.http.get<MedicalRecord[]>(`${this.apiUrl}/pet/${petId}`, {
-      context: new HttpContext().set(HANDLED_ERRORS, [404]),
-    });
+    return this.http.get<MedicalRecord[]>(`${this.apiUrl}/pet/${petId}`);
   }
 
   create(request: CreateMedicalRecordRequest): Observable<MedicalRecord> {

@@ -168,8 +168,12 @@ protected readonly pets = load(() => this.filters.value(), (query) => this.petSe
 @if (pets.value(); as page) { … } @else { <app-load-state [of]="pets" what="Your pets" /> }
 ```
 
-`<app-load-state>` shows placeholder lines, or a way to try again. `<app-empty-state>` says why there is nothing and what
-to do about it; inside a section, a plain `<p class="empty-line">` is enough.
+`<app-load-state>` shows placeholder lines, a way to try again, or that there is no such thing (404). `<app-empty-state>`
+says why there is nothing and what to do about it; inside a section, a plain `<p class="empty-line">` is enough.
+
+What the API refuses appears as a toast in the API's own words. Where the page can say it better (a time somebody else has
+just taken, beside the times), the request takes that status on itself with
+[`HANDLED_ERRORS`](../olavet-frontend/src/app/core/interceptors/error.interceptor.ts).
 
 ## Filters
 

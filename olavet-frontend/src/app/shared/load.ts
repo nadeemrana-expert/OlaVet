@@ -1,4 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 
@@ -6,8 +7,10 @@ export interface Loaded<T> {
   /** The latest answer. It stays while the next one loads, so a list doesn't blink when a filter changes. */
   readonly value: Signal<T | undefined>;
   readonly loading: Signal<boolean>;
-  /** The last request failed (the error interceptor has already said so in a toast). */
+  /** The last request failed. `<app-load-state>` says so and offers another try. */
   readonly failed: Signal<boolean>;
+  /** It failed because there is no such thing, or because it isn't this reader's to see: trying again is no use. */
+  readonly missing: Signal<boolean>;
   reload(): void;
 }
 
@@ -29,6 +32,7 @@ export function load<T>(
   const value = signal<T | undefined>(undefined);
   const loading = signal(true);
   const failed = signal(false);
+  const missing = signal(false);
   const attempt = signal(0);
 
   toObservable(computed(() => ({ attempt: attempt(), query: query() })))
@@ -36,8 +40,14 @@ export function load<T>(
       tap(() => loading.set(true)),
       switchMap(({ query }) =>
         fetch(query).pipe(
-          map((answer) => ({ answer, failed: false })),
-          catchError(() => of({ answer: undefined, failed: true })),
+          map((answer) => ({ answer, failed: false, missing: false })),
+          catchError((error: unknown) =>
+            of({
+              answer: undefined,
+              failed: true,
+              missing: error instanceof HttpErrorResponse && error.status === 404,
+            }),
+          ),
         ),
       ),
       takeUntilDestroyed(),
@@ -45,6 +55,7 @@ export function load<T>(
     .subscribe((result) => {
       value.set(result.answer);
       failed.set(result.failed);
+      missing.set(result.missing);
       loading.set(false);
     });
 
@@ -52,6 +63,7 @@ export function load<T>(
     value: value.asReadonly(),
     loading: loading.asReadonly(),
     failed: failed.asReadonly(),
+    missing: missing.asReadonly(),
     reload: () => attempt.update((n) => n + 1),
   };
 }
