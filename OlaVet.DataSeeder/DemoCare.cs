@@ -126,6 +126,10 @@ internal static class DemoCare
             },
         new("Dog", "General", "Needs a certificate to fly to Karachi", "Fit to travel.",
             "Health certificate issued, valid for 10 days. Rabies vaccination is up to date.") { Record = MedicalRecordType.Other },
+        new("Dog", "General", "A honking cough since the weekend at the kennels", "Kennel cough.",
+            "Two weeks of rest, a harness instead of a collar, and no meeting other dogs. It goes by itself."),
+        new("Dog", "General", "Slides along the carpet on the bottom", "Full anal glands.",
+            "Emptied at the clinic. A spoon of pumpkin with every meal helps to keep them empty."),
         new("Dog", "Skin", "Scratching all the time, with red patches on the belly", "Flea allergy with a skin infection on top.",
             "Cephalexin twice a day for 14 days and a medicated bath twice a week. Treat every pet in the house for fleas, every month.")
             {
@@ -136,6 +140,17 @@ internal static class DemoCare
         new("Dog", "Skin", "Shaking the head, and one ear smells", "Yeast infection in the right ear.",
             "Ear cleaned at the clinic. Drops twice a day for 10 days. Dry the ears well after every bath.")
             { Record = MedicalRecordType.Prescription, Medicines = ["Clotrimazole ear drops"] },
+        new("Dog", "Skin", "A wet, sore patch on the hip that gets bigger by the hour", "Hot spot.",
+            "Hair clipped and the sore cleaned. Cream twice a day, and the cone stays on until the skin is dry.")
+            { Urgent = true, Medicines = ["Silver sulfadiazine cream", "Cetirizine"] },
+        new("Dog", "Skin", "Round bald spots on the face and front legs", "Ringworm.",
+            "Medicated bath twice a week for six weeks. People can catch it: wash your hands, and no sleeping on the beds for now.")
+            {
+                Medicines = ["Chlorhexidine shampoo"], Tests = [("Skin scraping", "Ringworm (Microsporum canis) seen. No mites.")],
+                Again = ("Ringworm check", "The hair is growing back, and nothing glows under the lamp.", "Stop the baths. The beds are allowed again.", 42),
+            },
+        new("Dog", "Skin", "Dull coat and dandruff since it got cold", "Dry skin, nothing serious.",
+            "Fish oil with the food every day, and a bath once a month at most.") { ByVideo = true, Medicines = ["Omega-3 fish oil"] },
         new("Dog", "Bones", "Limping on a back leg after a run in the park", "Strained knee ligament.",
             "Lead walks only for 6 weeks. Carprofen with food for 10 days. If the knee isn't stable by then, we talk about surgery.")
             {
@@ -177,6 +192,15 @@ internal static class DemoCare
                 Gender = "Female", MaxAge = 4, Medicines = ["Meloxicam"], Tests = [("Complete blood count", null)],
                 Again = ("Stitches out", "The wound has healed well.", "Stitches removed. Back to normal walks.", 11),
             },
+        new("Dog", "Surgery", "We would like to have him neutered", "Healthy and fit for surgery.",
+            "Neutered under general anaesthetic without complications. Cone for 10 days, and only short walks on the lead.")
+            {
+                Gender = "Male", MaxAge = 4, Medicines = ["Meloxicam"], Tests = [("Complete blood count", null)],
+                Again = ("Stitches out", "The wound has healed well.", "Stitches removed. Back to normal walks.", 11),
+            },
+        new("Dog", "Surgery", "Tore a nail, and it catches on everything", "Nail split down to the quick.",
+            "The broken part came off under sedation. Keep the paw dry for five days.")
+            { Urgent = true, Medicines = ["Meloxicam", "Self-adhesive bandage"] },
         new("Dog", "Surgery", "Cut a paw on glass, it won't stop bleeding", "Deep cut in the pad, no glass left inside.",
             "Cleaned and stitched. Change the bandage every second day, and put a sock over it outside.")
             { Urgent = true, Medicines = ["Amoxicillin-clavulanate", "Self-adhesive bandage"], Again = ("Paw check and stitches", "Clean and closed.", "Stitches out. Keep to grass for another week.", 10) },
@@ -198,6 +222,10 @@ internal static class DemoCare
         new("Cat", "General", "Sneezing and runny eyes for four days", "Cat flu.",
             "Doxycycline for 7 days with food. Wipe the eyes with warm water, and warm the food so it smells stronger.")
             { Urgent = true, Record = MedicalRecordType.Prescription, Medicines = ["Doxycycline"] },
+        new("Cat", "General", "Strains for a long time in the litter tray", "Constipation, from dry food only.",
+            "Lactulose with the food for a week. Wet food from now on, and a second water bowl.") { Urgent = true, Medicines = ["Lactulose"] },
+        new("Cat", "General", "Needs a microchip before we move abroad", "Healthy and fit to travel.",
+            "Microchip placed and registered, its number is on the certificate. Rabies booster given.") { Record = MedicalRecordType.Other },
         new("Cat", "Internal", "Always hungry but losing weight", "Overactive thyroid.",
             "Methimazole twice a day. Blood test again in four weeks to get the dose right.")
             {
@@ -213,6 +241,12 @@ internal static class DemoCare
         new("Cat", "Skin", "Losing hair around the neck", "Flea allergy.",
             "Spot-on treatment today and every month. Wash the bedding at 60 °C.")
             { Medicines = ["Flea and tick spot-on, cats", "Cetirizine"], Tests = [("Skin scraping", "No mites. Flea dirt seen.")] },
+        new("Cat", "Skin", "Small scabs all along the back", "Allergic to something in the food.",
+            "One kind of meat for eight weeks and no treats. After that we add one thing at a time.")
+            { Again = ("How the new food is going", "No new scabs for three weeks.", "Stay on this food. It was probably the fish.", 56) },
+        new("Cat", "Surgery", "A small lump between the shoulders", "A reaction to the last vaccination.",
+            "It should be gone in four weeks. Come back if it isn't, or if it grows past 2 cm.")
+            { Tests = [("Needle sample (cytology)", "Inflamed cells only. Nothing that points to a tumour.")] },
         new("Cat", "Behaviour", "Stopped using the litter tray since we moved house", "Stress after the move. No illness.",
             "A second tray in a quiet corner, the old litter, and one room that stays the same for a month.") { ByVideo = true },
         new("Cat", "Teeth", "Eats on one side only", "Infected tooth, lower left.",

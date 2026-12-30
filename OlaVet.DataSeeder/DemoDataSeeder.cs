@@ -51,6 +51,7 @@ public sealed class DemoDataSeeder(
     private List<OpenLab> _labs = [];
     private List<Store> _stores = [];
     private List<Patient> _patients = [];
+    private readonly HashSet<string> _ahead = []; // what pets are coming in for
     private Dictionary<string, LabTest> _tests = [];
     private Dictionary<string, Medicine> _medicines = [];
     private readonly List<(PetOwner By, Pet Pet, VetReview Review)> _vetReviews = [];
@@ -242,8 +243,10 @@ public sealed class DemoDataSeeder(
             }
         }
 
-        if (stories.FirstOrDefault(s => AgeFits(s, patient, 0)) is { } next && Chance(0.3))
+        // Something nobody else is coming in for: the same words twice on one page look like a mistake.
+        if (stories.FirstOrDefault(s => AgeFits(s, patient, 0) && !_ahead.Contains(s.Reason)) is { } next && Chance(0.3))
         {
+            _ahead.Add(next.Reason);
             Visit(patient, next, Today.AddDays(next.Urgent ? 1 : _random.Next(2, 16)));
         }
     }
