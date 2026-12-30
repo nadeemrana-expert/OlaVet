@@ -261,7 +261,7 @@ public sealed class DemoDataSeeder(
             Test(patient, story.Tests, ClinicTime.LocalDate(visit.AppointmentDateTime, _zone).AddDays(_random.Next(1, 3)), after: visit.CompletedDate);
         }
 
-        for (var orderAt = visit.CompletedDate!.Value.AddHours(_random.Next(1, 20)); orderAt < _now; orderAt = orderAt.AddDays(_random.Next(27, 32)))
+        for (var orderAt = Awake(visit.CompletedDate!.Value.AddMinutes(_random.Next(30, 1200))); orderAt < _now; orderAt = orderAt.AddDays(_random.Next(27, 32)))
         {
             Order(patient.Owner, story.Medicines, orderAt);
             if (!story.Monthly)
@@ -486,7 +486,8 @@ public sealed class DemoDataSeeder(
         foreach (var (species, items) in baskets)
         {
             var patient = Shuffle(_patients.Where(p => p.Demo.Species == species)).MinBy(p => p.Owner.MedicineOrders.Count(o => o.DeliveredDate is null))!;
-            Order(patient.Owner, items, _now.AddHours(-_random.Next(1, 47)), store); // under two days old: none delivered yet
+            var placed = AtLocal(Today.AddDays(-_random.Next(0, 2)), _random.Next(9, 21), _random.Next(60));
+            Order(patient.Owner, items, placed > _now ? placed.AddDays(-1) : placed, store); // under two days old: none delivered yet
         }
     }
 
@@ -624,7 +625,7 @@ public sealed class DemoDataSeeder(
     /// <param name="after">What it follows from: nobody books a check-up before the visit it is for.</param>
     private (DateTime Booked, AppointmentStatus Status, DateTime Closed) Outcome(DateTime at, TimeSpan takes, DateTime? after)
     {
-        var booked = Earlier(at, _now).AddMinutes(-_random.Next(180, 7800));
+        var booked = Earlier(at, _now).AddMinutes(-_random.Next(180, 30_000)); // hours to three weeks ahead
         booked = Local(booked).Hour < 8 ? booked.AddHours(-9) : booked; // the evening before, not in the middle of the night
         booked = after is { } earliest ? Later(booked, earliest.AddMinutes(_random.Next(5, 60))) : booked;
         if (at > _now)
@@ -660,6 +661,15 @@ public sealed class DemoDataSeeder(
         return comments.TryDequeue(out var comment)
             ? (comment.Stars, comment.Text.Replace("{pet}", pet.Name), at)
             : (Pick([5, 5, 5, 4, 4, 3]), null, at);
+    }
+
+    /// <summary>The same moment, or the next morning when most people are asleep.</summary>
+    private DateTime Awake(DateTime utc)
+    {
+        var local = Local(utc);
+        return local.Hour is >= 9 and < 22
+            ? utc
+            : AtLocal(DateOnly.FromDateTime(local).AddDays(local.Hour < 9 ? 0 : 1), _random.Next(9, 12), _random.Next(60));
     }
 
     private DateTime AtLocal(DateOnly day, int hour, int minute = 0) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), _zone);
