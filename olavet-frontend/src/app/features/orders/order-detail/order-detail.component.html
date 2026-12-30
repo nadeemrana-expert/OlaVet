@@ -1,173 +1,140 @@
-@if (loading()) {
-  <app-loading-spinner message="Loading order…" />
-} @else if (order(); as order) {
-  <a routerLink="/orders" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-  <div>
-    <div class="card-header">
+<a routerLink="/orders" class="back-link"><app-icon name="back" [size]="16" /> Orders</a>
+
+@if (order(); as order) {
+  <div class="page-header">
+    <div>
       <h1>Order #{{ order.medicineOrderId }}</h1>
-      <span [class]="order.status | statusBadge">{{ order.status }}</span>
-    </div>
-
-    <dl class="facts panel">
-      <div>
-        <dt>Pharmacy</dt>
-        <dd>{{ order.store?.storeName }}</dd>
-      </div>
-      <div>
-        <dt>Owner</dt>
-        <dd>{{ order.owner?.ownerName }}</dd>
-      </div>
-      <div>
-        <dt>Ordered</dt>
-        <dd>{{ order.orderDateTime | date: 'MMM d, y, h:mm a' }}</dd>
-      </div>
-      @if (order.deliveredDate) {
-        <div>
-          <dt>Delivered</dt>
-          <dd>{{ order.deliveredDate | date: 'MMM d, y, h:mm a' }}</dd>
-        </div>
-      }
-      <div>
-        <dt>Delivery address</dt>
-        <dd>{{ order.deliveryAddress || 'None' }}</dd>
-      </div>
-    </dl>
-
-    <h2 class="section-title">Items</h2>
-    <div class="table">
-      <table class="items">
-        <thead>
-          <tr>
-            <th>Medicine</th>
-            <th class="num">Qty</th>
-            <th class="num">Unit price</th>
-            <th class="num">Subtotal</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of order.items; track item.orderDetailId) {
-            <tr>
-              <td>{{ item.medicineName }}</td>
-              <td class="num">{{ item.quantity }}</td>
-              <td class="num">{{ item.unitPrice | money }}</td>
-              <td class="num">{{ item.subtotal | money }}</td>
-            </tr>
+      <p class="meta">
+        <span>{{ order.orderDateTime | when }}</span>
+        @if (!isOwner) {
+          @if (isAdmin && order.owner) {
+            <a [routerLink]="['/pet-owners', order.owner.petOwnerId]">{{
+              order.owner.ownerName
+            }}</a>
+          } @else {
+            <span>{{ order.owner?.ownerName }}</span>
           }
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" colspan="3">Total</th>
-            <td class="num total">{{ order.totalAmount | money }}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-
-    @if (order.payment; as payment) {
-      <p class="payment">
-        Paid {{ payment.amount | money }} from the wallet on
-        {{ payment.paidAt | date: 'MMM d, y, h:mm a' }}.
-        @if (paymentRefunded()) {
-          <strong>Refunded on {{ payment.refundedAt | date: 'MMM d, y, h:mm a' }}.</strong>
+        }
+        @if ((isOwner || isAdmin) && order.store) {
+          <a [routerLink]="['/stores', order.store.storeId]">{{ order.store.storeName }}</a>
+        }
+        @if (pharmacy.value(); as pharmacy) {
+          @if (pharmacy.contactNumber) {
+            <a [href]="'tel:' + pharmacy.contactNumber.replaceAll(' ', '')">{{
+              pharmacy.contactNumber
+            }}</a>
+          }
+          @if (opening()) {
+            <span>{{ opening() }}</span>
+          }
         }
       </p>
-    }
-
-    @if (actions().length) {
-      <div class="actions buttons">
-        @for (action of actions(); track action.status) {
+    </div>
+    @if (canCancel() || step()) {
+      <div class="actions">
+        @if (canCancel()) {
           <button
             type="button"
-            [class]="'btn btn-' + action.style"
+            class="btn btn-outline"
             [disabled]="saving()"
-            (click)="act(action)"
+            (click)="cancelling.set(true)"
           >
-            {{ action.label }}
+            Cancel the order
           </button>
         }
-      </div>
-    }
-
-    @if (order.status === 'Delivered' && (order.review || isOwner())) {
-      <div class="review">
-        <h2 class="section-title">Review</h2>
-        @if (isOwner() && (editingReview() || !order.review)) {
-          <div class="stars" role="radiogroup" aria-label="Rating">
-            @for (star of [1, 2, 3, 4, 5]; track star) {
-              <button
-                type="button"
-                role="radio"
-                [attr.aria-checked]="rating() === star"
-                [attr.aria-label]="star + (star === 1 ? ' star' : ' stars')"
-                [class.on]="star <= rating()"
-                (click)="rating.set(star)"
-              >
-                ★
-              </button>
-            }
-          </div>
-          <textarea
-            #commentsBox
-            rows="2"
-            maxlength="1000"
-            placeholder="How was the order? (optional)"
-            aria-label="Review comments"
-            [value]="reviewComments()"
-            (input)="reviewComments.set(commentsBox.value)"
-          ></textarea>
-          <div class="buttons">
-            <button
-              type="button"
-              class="btn btn-primary"
-              [disabled]="saving() || !rating()"
-              (click)="saveReview(!!order.review)"
-            >
-              {{ order.review ? 'Save changes' : 'Post review' }}
-            </button>
-            @if (order.review) {
-              <button type="button" class="btn btn-muted" (click)="editingReview.set(false)">
-                Cancel
-              </button>
-            }
-          </div>
-        } @else if (order.review; as review) {
-          <app-stars [rating]="review.rating" />
-          @if (review.comments) {
-            <p>{{ review.comments }}</p>
-          }
-          @if (isOwner()) {
-            <div class="buttons">
-              <button type="button" class="btn btn-muted" (click)="editReview(review)">Edit</button>
-              <button
-                type="button"
-                class="btn btn-danger"
-                [disabled]="saving()"
-                (click)="deleteReview()"
-              >
-                Delete
-              </button>
-            </div>
-          }
+        @if (step(); as step) {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="saving()"
+            (click)="take(step.to)"
+          >
+            {{ step.label }}
+          </button>
         }
       </div>
     }
   </div>
 
+  <div class="with-side">
+    <div>
+      @if (order.status === 'Cancelled') {
+        <p class="notice">
+          This order was cancelled{{
+            order.payment?.refundedAt
+              ? ', and the money went back to ' + (isOwner ? 'your' : 'the') + ' wallet'
+              : ''
+          }}.
+        </p>
+      } @else {
+        <app-order-progress [order]="order" />
+      }
+
+      <section class="section items">
+        <h2>Medicine</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th class="num">Quantity</th>
+                <th class="num">Price each</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of order.items; track item.orderDetailId) {
+                <tr>
+                  <th scope="row">{{ label(item) }}</th>
+                  <td class="num quantity">{{ item.quantity }}</td>
+                  <td class="num each">{{ item.unitPrice | money }}</td>
+                  <td class="num amount">{{ item.subtotal | money }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="3">Total</th>
+                <td class="num">{{ order.totalAmount | money }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      @if (order.status === 'Delivered' && (isOwner || order.review)) {
+        <app-review
+          class="section"
+          of="order"
+          [id]="order.medicineOrderId"
+          [review]="order.review"
+          [about]="order.store?.storeName ?? 'the pharmacy'"
+        />
+      }
+    </div>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Delivery address</h2>
+        <p class="address">{{ order.deliveryAddress || 'None given' }}</p>
+      </section>
+      <section class="panel">
+        <h2>Payment</h2>
+        <app-payment [payment]="order.payment" [price]="order.totalAmount" />
+      </section>
+    </aside>
+  </div>
+
   <app-confirm-dialog
-    [isOpen]="confirmingCancel()"
+    [isOpen]="cancelling()"
     title="Cancel this order?"
-    [message]="
-      order.payment
-        ? 'The ' +
-          (order.totalAmount | money) +
-          ' paid goes back to the wallet, and the stock to the shelf.'
-        : 'The stock goes back to the shelf.'
-    "
-    confirmText="Cancel order"
-    (confirmed)="confirmCancel()"
-    (cancelled)="confirmingCancel.set(false)"
+    [message]="refund()"
+    confirmText="Cancel the order"
+    cancelText="Keep it"
+    (confirmed)="take('Cancelled')"
+    (cancelled)="cancelling.set(false)"
   />
 } @else {
-  <a routerLink="/orders" class="back-link"><app-icon name="back" [size]="16" /> Back</a>
-  <app-empty-state icon="receipt" title="This order could not be found" />
+  <h1 class="sr-only">Order</h1>
+  <app-load-state [of]="loaded" what="This order" />
 }

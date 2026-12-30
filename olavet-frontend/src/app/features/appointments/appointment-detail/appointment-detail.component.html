@@ -1,0 +1,161 @@
+<a routerLink="/appointments" class="back-link"><app-icon name="back" [size]="16" /> Visits</a>
+
+@if (visit(); as visit) {
+  <div class="page-header">
+    <div class="subject">
+      <app-pet-avatar [species]="visit.petSpecies" [color]="visit.petColor" [size]="72" />
+      <div>
+        <h1>{{ visit.title }}</h1>
+        <p class="at" [class.ahead]="visit.ahead">
+          <strong>{{ visit.at | when }}</strong> <app-visit-status [item]="visit" />
+        </p>
+        <app-visit-facts [visit]="visit.data" />
+      </div>
+    </div>
+    @if (isOwner && visit.calledOff) {
+      <div class="actions">
+        <a routerLink="/appointments/new" [queryParams]="visit.again" class="btn btn-primary"
+          >Book another time</a
+        >
+      </div>
+    } @else if (visit.kind === 'vet' || !visit.began) {
+      <app-visit-actions [visit]="visit.data" (changed)="latest.set($event)" />
+    }
+  </div>
+  @if (visit.neverAnswered) {
+    <p class="notice warn">
+      @if (isOwner) {
+        {{ visit.provider }} never answered this request. Call them to get your money back.
+      } @else {
+        Nobody answered this request in time. Confirm it if {{ visit.petName }} came all the same;
+        if not, decline it, and the money goes back to {{ visit.ownerName }}.
+      }
+    </p>
+  }
+
+  <div class="with-side">
+    <div>
+      @if (visit.why) {
+        <section class="section">
+          <h2>
+            {{ visit.status === 'Rejected' ? 'Why it was declined' : 'Why it was cancelled' }}
+          </h2>
+          <p class="said">{{ visit.why }}</p>
+        </section>
+      }
+
+      @if (visit.kind === 'lab') {
+        <section class="section">
+          <h2>{{ visit.began ? 'Results' : 'Tests' }}</h2>
+          <ul class="tests">
+            @for (test of visit.tests; track test.labAppointmentTestId) {
+              <li>
+                @if (visit.began) {
+                  <app-lab-result [visitId]="visit.id" [test]="test" (saved)="latest.set($event)" />
+                } @else {
+                  {{ test.testName }}
+                }
+              </li>
+            }
+          </ul>
+          @if (visit.began) {
+            <div class="closing">
+              <app-visit-actions [visit]="visit.data" (changed)="latest.set($event)" />
+            </div>
+          }
+        </section>
+        @if (visit.notes) {
+          <section class="section">
+            <h2>{{ isOwner ? 'Your note' : visit.ownerName + ' says' }}</h2>
+            <p class="said">{{ visit.notes }}</p>
+          </section>
+        }
+      } @else {
+        <section class="section">
+          <h2>What it {{ visit.ahead || visit.status === 'Confirmed' ? 'is' : 'was' }} about</h2>
+          @if (visit.reason) {
+            <p class="said">{{ visit.reason }}</p>
+          } @else if (!visit.notes) {
+            <p class="none">No reason given</p>
+          }
+          @if (visit.notes) {
+            <p class="said">{{ visit.notes }}</p>
+          }
+          @if (isVet && visit.began) {
+            <a
+              [routerLink]="['/pets', visit.petId]"
+              [queryParams]="{ record: 'new' }"
+              class="btn btn-outline record"
+              ><app-icon name="plus" [size]="18" /> Add a record</a
+            >
+          }
+        </section>
+      }
+
+      @if (written.value()?.length) {
+        <section class="section">
+          <div class="section-head">
+            <h2>What {{ visit.provider }} wrote</h2>
+            <a routerLink="/medical-records" [queryParams]="{ petId: visit.petId }">All records</a>
+          </div>
+          @for (record of written.value(); track record.recordId) {
+            <div class="written">
+              @if (record.diagnosis) {
+                <p>
+                  <strong>{{ record.diagnosis }}</strong>
+                </p>
+              }
+              @if (record.treatmentDescription) {
+                <p class="said">{{ record.treatmentDescription }}</p>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (visit.status === 'Completed' && (isOwner || visit.data.review)) {
+        <app-review
+          class="section"
+          [of]="visit.kind"
+          [id]="visit.id"
+          [review]="visit.data.review"
+          [about]="visit.provider"
+        />
+      }
+    </div>
+
+    <aside class="side">
+      @if (isVet) {
+        <section class="panel">
+          <h2>
+            <a [routerLink]="['/pets', visit.petId]">{{ visit.petName }}</a>
+          </h2>
+          <app-patient-summary [petId]="visit.petId" />
+        </section>
+      }
+      <section class="panel">
+        <h2>Payment</h2>
+        @if (visit.tests.length > 1) {
+          <ul class="fees">
+            @for (test of visit.tests; track test.labAppointmentTestId) {
+              <li>
+                {{ test.testName }} <span>{{ test.fee | money }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <app-payment [payment]="visit.data.payment" [price]="visit.price">
+          @if (visit.tests.length > 1) {
+            Total
+          }
+        </app-payment>
+        @if (visit.status === 'NoShow') {
+          <p class="hint">A missed visit isn't refunded.</p>
+        }
+      </section>
+    </aside>
+  </div>
+} @else {
+  <h1 class="sr-only">Visit</h1>
+  <app-load-state [of]="loaded" what="This visit" />
+}
