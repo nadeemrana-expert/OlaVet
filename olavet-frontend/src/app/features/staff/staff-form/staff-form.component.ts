@@ -178,7 +178,7 @@ export class StaffFormComponent {
       .subscribe({
         next: () => {
           this.notify.success(
-            'Account added',
+            this.what === 'person' ? 'Person added' : 'Account added',
             `Give ${firstName} the email and the password. They can change it once signed in.`,
           );
           void this.router.navigate(this.back);
