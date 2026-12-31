@@ -51,7 +51,7 @@ describe('clinic time', () => {
     const says = (openingTime: string, closingTime: string) =>
       plain(formatOpening({ openingTime, closingTime }, now)); // 11:00 PM
     expect(says('09:00', '23:30')).toBe('Open until 11:30 PM');
-    expect(says('09:00', '23:00')).toBe('Closed, opens at 9:00 AM');
+    expect(says('09:00', '23:00')).toBe('Opens at 9:00 AM');
     expect(says('20:00', '02:00')).toBe('Open until 2:00 AM');
     expect(says('01:00', '00:30')).toBe('Open until 12:30 AM');
     expect(formatOpening({}, now)).toBe('');

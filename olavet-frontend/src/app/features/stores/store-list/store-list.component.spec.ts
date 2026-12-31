@@ -36,7 +36,7 @@ describe('StoreListComponent', () => {
       ),
     ).toEqual({ page: '1', pageSize: '20' });
     expect(page.all('h1')).toEqual(['Pharmacies']);
-    expect(page.all('.about')).toEqual(['Open until 10:00 PM', 'Closed, opens at 11:00 AM', '']);
+    expect(page.all('.about')).toEqual(['Open until 10:00 PM', 'Opens at 11:00 AM', '']);
     expect(page.all('li')[0]).toBe(
       'Pharmacy 1 Open until 10:00 PM Shop 14, G1 Market, Lahore ★ 4.5 out of 5, 2 reviews',
     );
