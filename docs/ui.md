@@ -156,14 +156,14 @@ day.
 Always in the clinic's time zone, whatever the reader's ([`clinic-time.ts`](../olavet-frontend/src/app/shared/clinic-time.ts)).
 Angular's `date` pipe is not used: it would show the reader's own time zone.
 
-| Pipe                                        | Shows                                                                      |
-| ------------------------------------------- | -------------------------------------------------------------------------- |
-| `at \| when`                                | Today, 6:30 PM                                                             |
-| `at \| when: 'day'`                         | Today, Fri 1 Jan, 12 Nov 2025                                              |
-| `at \| when: 'time'`, `'weekday'`, `'date'` | 6:30 PM, Wed 30 Dec, 30 Dec 2026                                           |
-| `'09:00' \| clock`                          | 9:00 AM (opening hours); `formatOpening(store)` says "Open until 10:00 PM" |
-| `amount \| money`                           | Rs 2,500, and Rs 1,234.50 only when there are paisa                        |
-| `count \| plural: 'visit'`                  | 3 visits                                                                   |
+| Pipe                                        | Shows                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `at \| when`                                | Today, 6:30 PM                                                                                   |
+| `at \| when: 'day'`                         | Today, Fri 1 Jan, 12 Nov 2025                                                                    |
+| `at \| when: 'time'`, `'weekday'`, `'date'` | 6:30 PM, Wed 30 Dec, 30 Dec 2026                                                                 |
+| `'09:00' \| clock`                          | 9:00 AM (opening hours); `formatOpening(store)` says "Open until 10:00 PM" or "Opens at 9:00 AM" |
+| `amount \| money`                           | Rs 2,500, and Rs 1,234.50 only when there are paisa                                              |
+| `count \| plural: 'visit'`                  | 3 visits                                                                                         |
 
 ## Words
 

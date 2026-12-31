@@ -106,7 +106,7 @@ export function formatClock(time: string): string {
   return `${hour % 12 || 12}:${String(minute).padStart(2, '0')}\u00a0${hour < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "Open until 10:00 PM" or "Closed, opens at 9:00 AM"; empty when a pharmacy didn't say. */
+/** "Open until 10:00 PM" or "Opens at 9:00 AM"; empty when a pharmacy didn't say. */
 export function formatOpening(
   { openingTime, closingTime }: { openingTime?: string; closingTime?: string },
   now: Moment = new Date(),
@@ -117,7 +117,5 @@ export function formatOpening(
     openingTime < closingTime
       ? openingTime <= time && time < closingTime
       : openingTime <= time || time < closingTime; // past midnight
-  return open
-    ? `Open until ${formatClock(closingTime)}`
-    : `Closed, opens at ${formatClock(openingTime)}`;
+  return open ? `Open until ${formatClock(closingTime)}` : `Opens at ${formatClock(openingTime)}`;
 }
