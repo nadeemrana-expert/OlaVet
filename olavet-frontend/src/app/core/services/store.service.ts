@@ -7,6 +7,7 @@ import { queryParams } from './query-params';
 import {
   InventoryItem,
   MedicineOption,
+  SaveStoreRequest,
   Store,
   StoreWithInventory,
   UpdateInventoryRequest,
@@ -38,6 +39,14 @@ export class StoreService {
 
   getById(id: number): Observable<Store> {
     return this.http.get<Store>(`${this.apiUrl}/${id}`);
+  }
+
+  /** Adds one, or with an id changes it (admins only). A number that is taken (409) is said at the field. */
+  save(id: number | null, request: SaveStoreRequest): Observable<Store> {
+    const context = new HttpContext().set(HANDLED_ERRORS, [409]);
+    return id === null
+      ? this.http.post<Store>(this.apiUrl, request, { context })
+      : this.http.put<Store>(`${this.apiUrl}/${id}`, request, { context });
   }
 
   getWithInventory(id: number): Observable<StoreWithInventory> {

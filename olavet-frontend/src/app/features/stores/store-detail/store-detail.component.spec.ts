@@ -229,7 +229,12 @@ describe('StoreDetailComponent', () => {
     await page.answer('/stores/3/inventory', pharmacy([amoxicillin]));
     expect(page.all('h1')).toEqual(['Care Pharmacy']);
     expect(page.all('.back-link')).toEqual(['Pharmacies']);
+    await page.answer('/staff', []);
+    expect(page.text).toContain('Nobody can sign in for Care Pharmacy yet.');
+    expect(page.all('.actions a')).toEqual(['Edit']);
     expect(page.screen.querySelector('app-stock-editor')).not.toBeNull();
     expect(page.screen.querySelector('app-shop')).toBeNull();
+    await page.press('Add a person');
+    expect(page.url).toBe('/staff/new?role=StoreManager&at=3');
   });
 });

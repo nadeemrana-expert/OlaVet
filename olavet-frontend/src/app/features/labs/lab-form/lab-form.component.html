@@ -1,0 +1,87 @@
+<div class="form-page">
+  <a [routerLink]="back" class="back-link">
+    <app-icon name="back" [size]="16" /> {{ lab ? (lab.value()?.labName ?? 'Lab') : 'Labs' }}
+  </a>
+  <h1>{{ lab ? 'Edit details' : 'Add a lab' }}</h1>
+
+  @if (!lab || lab.value()) {
+    <form [formGroup]="form" (ngSubmit)="save()" autocomplete="off">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="labName">Name</label>
+          <input id="labName" formControlName="labName" aria-describedby="labName-error" />
+          @if (f.labName.touched && f.labName.invalid) {
+            <span id="labName-error" class="error">Enter a name, up to 100 characters</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="specialization">Specialization</label>
+          <input
+            id="specialization"
+            formControlName="specialization"
+            aria-describedby="specialization-error"
+          />
+          @if (f.specialization.touched && f.specialization.invalid) {
+            <span id="specialization-error" class="error"
+              >Enter what it is known for, like Blood tests</span
+            >
+          }
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="labAddress">Address</label>
+        <input id="labAddress" formControlName="labAddress" aria-describedby="labAddress-error" />
+        @if (f.labAddress.touched && f.labAddress.invalid) {
+          <span id="labAddress-error" class="error">Enter an address, up to 300 characters</span>
+        }
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="contactNumber">Phone</label>
+          <input
+            id="contactNumber"
+            type="tel"
+            formControlName="contactNumber"
+            aria-describedby="contactNumber-error"
+          />
+          @if (f.contactNumber.hasError('taken')) {
+            <span id="contactNumber-error" class="error">Another lab has this number already</span>
+          } @else if (f.contactNumber.touched && f.contactNumber.invalid) {
+            <span id="contactNumber-error" class="error"
+              >Enter a phone number, like +92 300 1234567</span
+            >
+          } @else {
+            <span id="contactNumber-error" class="hint">Owners see this number.</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="discount">Discount on every test (%)</label>
+          <input
+            id="discount"
+            type="number"
+            inputmode="decimal"
+            formControlName="discount"
+            aria-describedby="discount-error"
+          />
+          @if (f.discount.touched && f.discount.invalid) {
+            <span id="discount-error" class="error">Enter 0 to 90</span>
+          } @else if (lab) {
+            <span id="discount-error" class="hint"
+              >Visits already booked keep the fee they had.</span
+            >
+          } @else {
+            <span id="discount-error" class="hint">0 for none.</span>
+          }
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ lab ? 'Save' : 'Add the lab' }}
+        </button>
+        <a [routerLink]="back" class="btn btn-cancel">Cancel</a>
+      </div>
+    </form>
+  } @else {
+    <app-load-state [of]="lab" what="This lab" />
+  }
+</div>

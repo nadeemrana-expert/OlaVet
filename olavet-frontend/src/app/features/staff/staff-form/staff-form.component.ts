@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { forkJoin, map } from 'rxjs';
 import { StaffRole, Vet } from '../../../core/models';
 import { LabService } from '../../../core/services/lab.service';
@@ -113,8 +113,22 @@ export class StaffFormComponent {
     PASSWORD_PARTS.map(({ text, isIn }) => ({ text, met: isIn(this.password()) })),
   );
 
-  /** The vet an admin has just added, from the address. */
-  private readonly vetId = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('vetId'));
+  /** From the address: the vet just added, or the lab or pharmacy whose page this was opened from. */
+  private readonly asked = askedFor(inject(ActivatedRoute).snapshot.queryParamMap);
+  /** Where this was opened from: back there, too. */
+  protected readonly back =
+    this.asked?.role === 'LabTechnician'
+      ? ['/labs', this.asked.id]
+      : this.asked?.role === 'StoreManager'
+        ? ['/stores', this.asked.id]
+        : ['/staff'];
+  /** From a lab's or a pharmacy's page the link said "a person", so the page does too. */
+  protected readonly what = this.back[0] === '/staff' ? 'account' : 'person';
+  protected readonly backTo = computed(() => {
+    const { role, id } = this.asked ?? {};
+    if (!role || role === 'Vet') return 'Staff accounts';
+    return this.places.value()?.[role].find((place) => place.id === id)?.name ?? 'Back';
+  });
 
   constructor() {
     const { role, entityId, firstName, lastName, email } = this.f;
@@ -134,10 +148,11 @@ export class StaffFormComponent {
       email.setValue(vet.email ?? '');
     });
     effect(() => {
-      if (!this.places.value()?.Vet.some((vet) => vet.id === this.vetId)) return;
+      const asked = this.asked;
+      if (!asked || !this.places.value()?.[asked.role].some(({ id }) => id === asked.id)) return;
       untracked(() => {
-        role.setValue('Vet');
-        entityId.setValue(this.vetId);
+        role.setValue(asked.role);
+        entityId.setValue(asked.id);
       });
     });
   }
@@ -166,9 +181,18 @@ export class StaffFormComponent {
             'Account added',
             `Give ${firstName} the email and the password. They can change it once signed in.`,
           );
-          void this.router.navigate(['/staff']);
+          void this.router.navigate(this.back);
         },
         error: () => this.saving.set(false), // the error interceptor has said why
       });
   }
+}
+
+/** `?vetId=3`, or `?role=LabTechnician&at=7`. */
+function askedFor(query: ParamMap): { role: StaffRole; id: number } | null {
+  const role = query.has('vetId')
+    ? 'Vet'
+    : STAFF_ROLES.find(({ value }) => value === query.get('role'))?.value;
+  const id = Number(query.get('vetId') ?? query.get('at'));
+  return role && id ? { role, id } : null;
 }

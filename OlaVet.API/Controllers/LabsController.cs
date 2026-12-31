@@ -30,6 +30,25 @@ public class LabsController(ILabService labs) : ControllerBase
     public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
         this.ToActionResult(await labs.GetByIdAsync(id, ct));
 
+    [HttpPost]
+    [HasPermission(Permissions.LabsCreate)]
+    [ProducesResponseType<LabDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(SaveLabDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labs.CreateAsync(dto, ct), lab => CreatedAtAction(nameof(GetById), new { id = lab.LabId }, lab));
+
+    /// <summary>Changes the lab's details (admins). Its tests and fees: test-settings.</summary>
+    [HttpPut("{id:int}")]
+    [HasPermission(Permissions.LabsUpdate)]
+    [ProducesResponseType<LabDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(int id, SaveLabDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labs.UpdateAsync(id, dto, ct));
+
     /// <summary>The lab with recent appointments: all for admins and the lab's technicians, only yours for a pet owner.</summary>
     [HttpGet("{id:int}/appointments")]
     [ProducesResponseType<LabDetailsDto>(StatusCodes.Status200OK)]

@@ -208,6 +208,47 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
         }
     }
 
+    // ------------------------------------------------------------------ new labs and pharmacies
+
+    [PostgresFact]
+    public async Task An_admin_opens_a_lab_and_its_technician_starts_work()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        object Lab(string phone) => new { labName = "New Lab", specialization = "Blood tests", labAddress = "1 Mall Road", contactNumber = phone, discount = 10 };
+        var created = await admin.Http.PostAsJsonAsync("/api/labs", Lab("0301-0000001"));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var labId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("labId").GetInt32();
+        (await admin.Http.PostAsJsonAsync("/api/labs", Lab("0301-0000001"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var tech = await NewStaffAsync(admin, "LabTechnician", labId);
+        tech.Id("labId").Should().Be(labId);
+        (await tech.Http.GetAsync($"/api/labs/{labId}/test-settings")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await tech.Http.PutAsJsonAsync($"/api/labs/{labId}", Lab("0301-0000002"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await tech.Http.PostAsJsonAsync("/api/labs", Lab("0301-0000003"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.Http.PutAsJsonAsync($"/api/labs/{labId}", Lab("0301-0000002"))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [PostgresFact]
+    public async Task An_admin_opens_a_pharmacy_and_its_manager_fills_the_shelves()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        object Store(string closes) => new { storeName = "Night Pharmacy", storeAddress = "1 Mall Road", contactNumber = "0302-0000001", openingTime = "18:00", closingTime = closes };
+        (await admin.Http.PostAsJsonAsync("/api/stores", Store("18:00"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var created = await admin.Http.PostAsJsonAsync("/api/stores", Store("02:00"));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var store = await created.Content.ReadFromJsonAsync<JsonElement>();
+        store.GetProperty("closingTime").GetString().Should().Be("02:00");
+        var storeId = store.GetProperty("storeId").GetInt32();
+        (await admin.Http.GetAsync("/api/stores/open")).StatusCode.Should().Be(HttpStatusCode.OK, "the query runs on PostgreSQL");
+
+        var manager = await NewStaffAsync(admin, "StoreManager", storeId);
+        var options = await manager.Http.GetFromJsonAsync<JsonElement>($"/api/stores/{storeId}/medicines-to-add");
+        var medicineId = options.EnumerateArray().First().GetProperty("medicineId").GetInt32();
+        (await PutStockAsync(manager, storeId, medicineId, quantity: 10, expected: null, price: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await manager.Http.PutAsJsonAsync($"/api/stores/{storeId}", Store("03:00"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.Http.PutAsJsonAsync($"/api/stores/{storeId}", Store("03:00"))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     // ------------------------------------------------------------------ staff accounts
 
     [PostgresFact]
@@ -332,6 +373,16 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private async Task<SignedInClient> NewStaffAsync(SignedInClient admin, string role, int entityId)
+    {
+        var email = $"staff-{Guid.NewGuid():N}@integration.test";
+        (await admin.Http.PostAsJsonAsync("/api/auth/create-staff-account", new
+        {
+            email, password = PostgresDatabase.Password, firstName = "New", lastName = "Colleague", role, entityId,
+        })).EnsureSuccessStatusCode();
+        return await _api.SignInAsync(email);
+    }
 
     private static IEnumerable<JsonElement> Items(JsonElement json) =>
         json.ValueKind == JsonValueKind.Array ? json.EnumerateArray() : json.GetProperty("items").EnumerateArray();

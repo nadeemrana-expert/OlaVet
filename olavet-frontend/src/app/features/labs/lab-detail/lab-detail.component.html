@@ -16,19 +16,32 @@
         <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
       </p>
     </div>
-    @if (mayBook) {
+    @if (mayBook || isAdmin) {
       <div class="actions">
-        <a
-          routerLink="/appointments/new"
-          [queryParams]="{ kind: 'lab', labId: lab.labId }"
-          [class]="mayEdit ? 'btn btn-outline' : 'btn btn-primary'"
-          >Book tests</a
-        >
+        @if (isAdmin) {
+          <a routerLink="edit" class="btn btn-outline">Edit</a>
+        }
+        @if (mayBook) {
+          <a
+            routerLink="/appointments/new"
+            [queryParams]="{ kind: 'lab', labId: lab.labId }"
+            [class]="mayEdit ? 'btn btn-outline' : 'btn btn-primary'"
+            >Book tests</a
+          >
+        }
       </div>
     }
   </div>
 
   @if (mayEdit) {
+    @if (isAdmin) {
+      <app-place-people
+        class="section"
+        role="LabTechnician"
+        [placeId]="lab.labId"
+        [name]="lab.labName"
+      />
+    }
     <section class="section">
       @if (!isOwn) {
         <h2>Tests and fees</h2>

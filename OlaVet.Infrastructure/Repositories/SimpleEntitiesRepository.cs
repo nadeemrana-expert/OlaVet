@@ -239,7 +239,9 @@ public class StoreRepository : Repository<Store>, IStoreRepository
     {
         return await _context.Stores
             .Where(s => s.IsActive && s.OpeningTime.HasValue && s.ClosingTime.HasValue &&
-                       s.OpeningTime.Value <= localTime && s.ClosingTime.Value >= localTime)
+                       (s.OpeningTime.Value <= s.ClosingTime.Value
+                           ? s.OpeningTime.Value <= localTime && s.ClosingTime.Value >= localTime
+                           : s.OpeningTime.Value <= localTime || s.ClosingTime.Value >= localTime)) // past midnight
             .OrderBy(s => s.StoreName)
             .AsNoTracking()
             .ToListAsync();

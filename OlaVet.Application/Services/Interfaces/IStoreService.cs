@@ -10,6 +10,12 @@ public interface IStoreService
     Task<Result<PagedResult<StoreDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default);
     Task<Result<IReadOnlyList<StoreDto>>> GetAllAsync(CancellationToken ct = default);
     Task<Result<StoreDto>> GetByIdAsync(int id, CancellationToken ct = default);
+
+    /// <summary>A new pharmacy starts with empty shelves.</summary>
+    Task<Result<StoreDto>> CreateAsync(SaveStoreDto dto, CancellationToken ct = default);
+
+    /// <summary>Admins only.</summary>
+    Task<Result<StoreDto>> UpdateAsync(int id, SaveStoreDto dto, CancellationToken ct = default);
     Task<Result<StoreWithInventoryDto>> GetWithInventoryAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<StoreDto>>> GetTopRatedAsync(int count, CancellationToken ct = default);
     Task<Result<IReadOnlyList<StoreDto>>> SearchAsync(string term, CancellationToken ct = default);

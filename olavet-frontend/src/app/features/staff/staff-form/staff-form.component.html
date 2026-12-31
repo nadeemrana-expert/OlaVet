@@ -1,6 +1,6 @@
 <div class="form-page">
-  <a routerLink="/staff" class="back-link"> <app-icon name="back" [size]="16" /> Staff accounts </a>
-  <h1>Add an account</h1>
+  <a [routerLink]="back" class="back-link"> <app-icon name="back" [size]="16" /> {{ backTo() }} </a>
+  <h1>{{ what === 'person' ? 'Add a person' : 'Add an account' }}</h1>
 
   @if (places.value()) {
     <form [formGroup]="form" (ngSubmit)="add()">
@@ -116,9 +116,9 @@
         </div>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            Add the account
+            Add the {{ what }}
           </button>
-          <a routerLink="/staff" class="btn btn-cancel">Cancel</a>
+          <a [routerLink]="back" class="btn btn-cancel">Cancel</a>
         </div>
       } @else if (f.role.value === 'Vet') {
         <p class="notice">
@@ -128,7 +128,16 @@
           >
         </p>
       } @else if (f.role.value) {
-        <p class="notice">There is none that an account could be for.</p>
+        <p class="notice">
+          @if (f.role.value === 'LabTechnician') {
+            <span>There are no labs yet. <a routerLink="/labs/new">Add the lab first</a>.</span>
+          } @else {
+            <span
+              >There are no pharmacies yet.
+              <a routerLink="/stores/new">Add the pharmacy first</a>.</span
+            >
+          }
+        </p>
       }
     </form>
   } @else {

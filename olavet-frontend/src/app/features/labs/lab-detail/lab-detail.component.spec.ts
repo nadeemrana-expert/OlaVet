@@ -86,6 +86,8 @@ describe('LabDetailComponent', () => {
     const page = await open('LabTechnician', { permissions: ['labs.update'], labId: 7 });
     expect(page.all('h1')).toEqual(['Tests and fees']);
     expect(page.screen.querySelector('.back-link')).toBeNull();
+    expect(page.screen.querySelector('app-place-people')).toBeNull();
+    expect(page.all('.actions a')).toEqual([]);
     expect(page.screen.querySelector('app-lab-tests-editor')).not.toBeNull();
     expect(page.text).not.toContain('Book tests');
     page.http.expectNone('/api/labs/7/tests');
@@ -101,10 +103,21 @@ describe('LabDetailComponent', () => {
   it('gives an admin the editor and the reviews', async () => {
     const page = await open('Admin', { permissions: ['labs.update', 'appointments.create'] });
     await page.answer('/labs/7/reviews', []);
+    const person = { firstName: 'Farah', email: 'f@example.test', isActive: true };
+    await page.answer('/staff', [
+      { ...person, userId: 1, lastName: 'Naveed', role: 'LabTechnician', entityId: 7 },
+      { ...person, userId: 2, lastName: 'Elsewhere', role: 'LabTechnician', entityId: 8 },
+      { ...person, userId: 3, lastName: 'Manager', role: 'StoreManager', entityId: 7 },
+    ]);
+    expect(page.all('app-place-people li')).toEqual([
+      'Farah Naveed f@example.test Never signed in',
+    ]);
     expect(page.all('h1')).toEqual(['Gulberg Vet Diagnostics']);
     expect(page.screen.querySelector('app-lab-tests-editor')).not.toBeNull();
     expect(page.all('h2')).toContain('What owners say');
-    expect(page.all('.actions a')).toEqual(['Book tests']);
+    expect(page.all('.actions a')).toEqual(['Edit', 'Book tests']);
+    await page.press('Add a person');
+    expect(page.url).toBe('/staff/new?role=LabTechnician&at=7');
   });
 
   it('says so when there is no such lab', async () => {

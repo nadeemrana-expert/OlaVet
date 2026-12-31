@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { LabService } from '../../../core/services/lab.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PlacePeopleComponent } from '../../../shared/components/place-people/place-people.component';
 import {
   PriceLine,
   PriceRowsComponent,
@@ -28,6 +29,7 @@ import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.co
     IconComponent,
     LabTestsEditorComponent,
     LoadStateComponent,
+    PlacePeopleComponent,
     PriceRowsComponent,
     StarsComponent,
     WhatOwnersSayComponent,

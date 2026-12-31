@@ -19,6 +19,15 @@ export interface Lab {
   reviewCount: number;
 }
 
+/** POST /labs, PUT /labs/{id} (admins only). */
+export interface SaveLabRequest {
+  labName: string;
+  specialization: string;
+  labAddress: string;
+  contactNumber: string;
+  discount: number;
+}
+
 /** GET /labs/{id}/test-settings: a catalogue test and what the lab decided about it. */
 export interface LabTestSetting {
   labTestId: number;

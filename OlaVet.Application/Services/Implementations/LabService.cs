@@ -30,6 +30,51 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
         return lab is { IsActive: true } ? (await WithRatings([lab]))[0] : NotFound<LabDto>(id);
     }
 
+    public async Task<Result<LabDto>> CreateAsync(SaveLabDto dto, CancellationToken ct = default)
+    {
+        if (await NumberTakenAsync(dto.ContactNumber, exceptLabId: null, ct))
+        {
+            return Result<LabDto>.Conflict("Another lab has this phone number already.");
+        }
+
+        var lab = new Lab();
+        lab.Apply(dto);
+        await unitOfWork.Labs.AddAsync(lab, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        return lab.ToDto(rating: null);
+    }
+
+    public async Task<Result<LabDto>> UpdateAsync(int id, SaveLabDto dto, CancellationToken ct = default)
+    {
+        // Its own staff hold LabsUpdate too, for what they offer and charge.
+        if (!currentUser.IsAdmin())
+        {
+            return Result<LabDto>.Forbidden("Only an administrator can change a lab's details.");
+        }
+
+        var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+        if (lab is not { IsActive: true })
+        {
+            return NotFound<LabDto>(id);
+        }
+
+        if (await NumberTakenAsync(dto.ContactNumber, exceptLabId: id, ct))
+        {
+            return Result<LabDto>.Conflict("Another lab has this phone number already.");
+        }
+
+        lab.Apply(dto);
+        await unitOfWork.SaveChangesAsync(ct);
+        return (await WithRatings([lab]))[0];
+    }
+
+    /// <summary>The database refuses it as well, but can't say what is taken.</summary>
+    private async Task<bool> NumberTakenAsync(string number, int? exceptLabId, CancellationToken ct)
+    {
+        var trimmed = number.Trim();
+        return await unitOfWork.Labs.AnyAsync(x => x.ContactNumber == trimmed && x.LabId != exceptLabId, ct);
+    }
+
     public async Task<Result<LabDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default)
     {
         var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);

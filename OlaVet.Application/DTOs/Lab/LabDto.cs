@@ -79,6 +79,18 @@ public record LabTestSettingDto
     public decimal Price { get; init; }
 }
 
+/// <summary>POST /labs and PUT /labs/{id}: what an admin says about a lab.</summary>
+public record SaveLabDto
+{
+    public string LabName { get; init; } = string.Empty;
+    public string Specialization { get; init; } = string.Empty;
+    public string LabAddress { get; init; } = string.Empty;
+    public string ContactNumber { get; init; } = string.Empty;
+
+    /// <summary>Discount on test fees, in percent.</summary>
+    public decimal Discount { get; init; }
+}
+
 /// <summary>PUT /labs/{id}/test-settings/{testId}</summary>
 public record UpdateLabTestSettingDto
 {

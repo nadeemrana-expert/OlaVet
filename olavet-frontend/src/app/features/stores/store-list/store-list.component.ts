@@ -38,7 +38,12 @@ import { urlFilters } from '../../../shared/url-filters';
     StarsComponent,
   ],
   template: `
-    <div class="page-header"><h1>Pharmacies</h1></div>
+    <div class="page-header">
+      <h1>Pharmacies</h1>
+      @if (isAdmin) {
+        <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a pharmacy</a>
+      }
+    </div>
 
     @if (isLong()) {
       <div class="toolbar">
@@ -51,7 +56,13 @@ import { urlFilters } from '../../../shared/url-filters';
     }
 
     @if (list.value(); as page) {
-      @if (!page.items.length) {
+      @if (!page.items.length && !filters.value().search) {
+        <app-empty-state
+          icon="pill"
+          title="No pharmacies yet"
+          message="They appear here once the clinic has added one."
+        />
+      } @else if (!page.items.length) {
         <app-empty-state
           icon="search"
           title="Nothing matches"

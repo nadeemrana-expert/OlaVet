@@ -1,0 +1,86 @@
+<div class="form-page">
+  <a [routerLink]="back" class="back-link">
+    <app-icon name="back" [size]="16" />
+    {{ store ? (store.value()?.storeName ?? 'Pharmacy') : 'Pharmacies' }}
+  </a>
+  <h1>{{ store ? 'Edit details' : 'Add a pharmacy' }}</h1>
+
+  @if (!store || store.value()) {
+    <form [formGroup]="form" (ngSubmit)="save()" autocomplete="off">
+      <div class="form-group">
+        <label for="storeName">Name</label>
+        <input id="storeName" formControlName="storeName" aria-describedby="storeName-error" />
+        @if (f.storeName.touched && f.storeName.invalid) {
+          <span id="storeName-error" class="error">Enter a name, up to 150 characters</span>
+        }
+      </div>
+      <div class="form-group">
+        <label for="storeAddress">Address</label>
+        <input
+          id="storeAddress"
+          formControlName="storeAddress"
+          aria-describedby="storeAddress-error"
+        />
+        @if (f.storeAddress.touched && f.storeAddress.invalid) {
+          <span id="storeAddress-error" class="error">Enter an address, up to 300 characters</span>
+        }
+      </div>
+      <div class="form-group">
+        <label for="contactNumber">Phone</label>
+        <input
+          id="contactNumber"
+          type="tel"
+          formControlName="contactNumber"
+          aria-describedby="contactNumber-error"
+        />
+        @if (f.contactNumber.hasError('taken')) {
+          <span id="contactNumber-error" class="error"
+            >Another pharmacy has this number already</span
+          >
+        } @else if (f.contactNumber.touched && f.contactNumber.invalid) {
+          <span id="contactNumber-error" class="error"
+            >Enter a phone number, like +92 300 1234567</span
+          >
+        } @else {
+          <span id="contactNumber-error" class="hint">Owners see this number.</span>
+        }
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="openingTime">Opens at</label>
+          <input
+            id="openingTime"
+            type="time"
+            formControlName="openingTime"
+            aria-describedby="openingTime-error"
+          />
+          @if (f.openingTime.touched && f.openingTime.invalid) {
+            <span id="openingTime-error" class="error">Say when it opens</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="closingTime">Closes at</label>
+          <input
+            id="closingTime"
+            type="time"
+            formControlName="closingTime"
+            aria-describedby="closingTime-error"
+          />
+          @if (f.closingTime.touched && f.closingTime.invalid) {
+            <span id="closingTime-error" class="error">Say when it closes</span>
+          } @else if (form.hasError('sameTime')) {
+            <span id="closingTime-error" class="error">It can't close at the time it opens</span>
+          }
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          {{ store ? 'Save' : 'Add the pharmacy' }}
+        </button>
+        <a [routerLink]="back" class="btn btn-cancel">Cancel</a>
+      </div>
+    </form>
+  } @else {
+    <app-load-state [of]="store" what="This pharmacy" />
+  }
+</div>

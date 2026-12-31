@@ -23,6 +23,7 @@ describe('LabListComponent', () => {
     const page = await open();
     await page.answer('/labs', pageOf([lab(1, { discount: 10 }), lab(2, { reviewCount: 0 })]));
     expect(page.all('h1')).toEqual(['Labs']);
+    expect(page.text).not.toContain('Add a lab');
     expect(page.all('li')).toEqual([
       'Lab 1 Blood tests 204-R1, Johar Town, Lahore ★ 4.5 out of 5, 2 reviews 10% off',
       'Lab 2 Blood tests 204-R1, Johar Town, Lahore No reviews yet',
@@ -59,5 +60,7 @@ describe('LabListComponent', () => {
     );
     expect(page.all('[data-label=Discount]')).toEqual(['10%', 'None']);
     expect(page.screen.querySelector('tbody a')!.getAttribute('href')).toBe('/labs/1');
+    await page.press('Add a lab');
+    expect(page.url).toBe('/labs/new');
   });
 });

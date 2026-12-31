@@ -11,6 +11,12 @@ public interface ILabService
     Task<Result<IReadOnlyList<LabDto>>> GetAllAsync(CancellationToken ct = default);
     Task<Result<LabDto>> GetByIdAsync(int id, CancellationToken ct = default);
 
+    /// <summary>A new lab offers the whole catalogue at list prices until someone says otherwise.</summary>
+    Task<Result<LabDto>> CreateAsync(SaveLabDto dto, CancellationToken ct = default);
+
+    /// <summary>Admins only. Visits already booked keep the fee they had.</summary>
+    Task<Result<LabDto>> UpdateAsync(int id, SaveLabDto dto, CancellationToken ct = default);
+
     /// <summary>The lab with its recent appointments, limited to those the caller may see.</summary>
     Task<Result<LabDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default);
 
