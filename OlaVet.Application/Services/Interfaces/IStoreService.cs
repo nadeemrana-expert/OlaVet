@@ -16,6 +16,13 @@ public interface IStoreService
 
     /// <summary>Admins only.</summary>
     Task<Result<StoreDto>> UpdateAsync(int id, SaveStoreDto dto, CancellationToken ct = default);
+
+    /// <summary>
+    /// Closes or reopens it (admins only). A closed pharmacy takes no new orders and only admins find it in lists; its
+    /// page, its staff's work and the orders already paid for stay.
+    /// </summary>
+    Task<Result<StoreDto>> SetActiveAsync(int id, bool isActive, CancellationToken ct = default);
+
     Task<Result<StoreWithInventoryDto>> GetWithInventoryAsync(int id, CancellationToken ct = default);
     Task<Result<IReadOnlyList<StoreDto>>> GetTopRatedAsync(int count, CancellationToken ct = default);
     Task<Result<IReadOnlyList<StoreDto>>> SearchAsync(string term, CancellationToken ct = default);

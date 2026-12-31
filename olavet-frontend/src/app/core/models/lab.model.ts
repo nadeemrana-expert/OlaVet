@@ -14,9 +14,12 @@ export interface Lab {
   waitTime?: number;
   /** Years in business. */
   experience?: number;
+  /** False: closed. It takes no new visits. */
   isActive: boolean;
   averageRating: number;
   reviewCount: number;
+  /** For admins, of one lab: visits from today on that are booked and paid for. */
+  upcomingVisits?: number | null;
 }
 
 /** POST /labs, PUT /labs/{id} (admins only). */

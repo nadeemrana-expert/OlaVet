@@ -105,9 +105,14 @@ public class LabAppointmentService(
         }
 
         var lab = await unitOfWork.Labs.GetByIdAsync(dto.LabId, ct);
-        if (lab is not { IsActive: true })
+        if (lab is null)
         {
             return Result<LabAppointmentDto>.Failure($"Lab with ID {dto.LabId} not found", ErrorType.Validation);
+        }
+
+        if (!lab.IsActive)
+        {
+            return Result<LabAppointmentDto>.Failure($"{lab.LabName} is closed and takes no new visits.", ErrorType.Validation);
         }
 
         var at = dto.AppointmentDateTime.UtcDateTime;

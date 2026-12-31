@@ -16,10 +16,20 @@ public record StoreDto
     public string? OpeningTime { get; init; }
     public string? ClosingTime { get; init; }
 
+    /// <summary>False: closed for good or for a while. It takes no new orders.</summary>
     public bool IsActive { get; init; }
     public double AverageRating { get; init; }
     public int ReviewCount { get; init; }
+
+    /// <summary>
+    /// One pharmacy, for admins only: orders still to be delivered. Closing the pharmacy keeps them, already paid for,
+    /// until someone cancels (and so refunds) them.
+    /// </summary>
+    public int? OpenOrders { get; init; }
 }
+
+/// <summary>PATCH /stores/{id}: false closes it, true reopens it.</summary>
+public record SetStoreActiveDto(bool IsActive);
 
 /// <summary>POST /stores and PUT /stores/{id}: what an admin says about a pharmacy.</summary>
 public record SaveStoreDto

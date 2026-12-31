@@ -16,12 +16,15 @@
         <app-stars [rating]="lab.averageRating" [count]="lab.reviewCount" />
       </p>
     </div>
-    @if (mayBook || isAdmin) {
+    @if ((mayBook && lab.isActive) || isAdmin) {
       <div class="actions">
         @if (isAdmin) {
+          @if (lab.isActive) {
+            <button type="button" class="btn btn-outline" (click)="closing.ask()">Close lab</button>
+          }
           <a routerLink="edit" class="btn btn-outline">Edit</a>
         }
-        @if (mayBook) {
+        @if (mayBook && lab.isActive) {
           <a
             routerLink="/appointments/new"
             [queryParams]="{ kind: 'lab', labId: lab.labId }"
@@ -32,6 +35,16 @@
       </div>
     }
   </div>
+
+  <app-place-closing
+    #closing
+    kind="lab"
+    [placeId]="lab.labId"
+    [name]="lab.labName"
+    [isActive]="lab.isActive"
+    [left]="lab.upcomingVisits"
+    (changed)="reload()"
+  />
 
   @if (mayEdit) {
     @if (isAdmin) {
@@ -52,6 +65,10 @@
       <section class="section">
         <ng-container [ngTemplateOutlet]="owners" />
       </section>
+    }
+  } @else if (!lab.isActive) {
+    @if (lab.reviewCount) {
+      <ng-container [ngTemplateOutlet]="owners" />
     }
   } @else {
     <div class="with-side">

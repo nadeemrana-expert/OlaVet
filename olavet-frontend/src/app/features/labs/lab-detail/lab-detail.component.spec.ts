@@ -120,6 +120,51 @@ describe('LabDetailComponent', () => {
     expect(page.url).toBe('/staff/new?role=LabTechnician&at=7');
   });
 
+  it('tells an owner that it is closed, and books nothing', async () => {
+    const page = await open('PetOwner', owner, { isActive: false });
+    await page.answer('/labs/7/tests', tests);
+    await page.answer('/labs/7/reviews', []);
+    expect(page.all('.notice')).toEqual([
+      'Gulberg Vet Diagnostics is closed and takes no new visits. Find another lab',
+    ]);
+    expect(page.text).not.toContain('Book tests');
+    expect(page.text).not.toContain('Blood count');
+  });
+
+  it('is closed by an admin, who sees what is still booked, and reopened', async () => {
+    const admin = { permissions: ['labs.update', 'appointments.create'] };
+    const page = await open('Admin', admin, { upcomingVisits: 2 });
+    await page.press('Close');
+    expect(page.all('dialog')[0]).toContain('2 visits are still booked and paid for.');
+    await page.press('Keep it open');
+    page.http.expectNone((r) => r.method === 'PATCH');
+
+    await page.press('Close');
+    await page.press('Close the lab');
+    const patch = page.http.expectOne((r) => r.method === 'PATCH');
+    expect([patch.request.url, patch.request.body]).toEqual(['/api/labs/7', { isActive: false }]);
+    patch.flush(null);
+    await page.settle();
+    await page.answer('/labs/7', { ...lab, isActive: false, upcomingVisits: 2 });
+
+    expect(page.all('.actions > *')).toEqual(['Edit']);
+    expect(page.screen.querySelector('.notice a')?.getAttribute('href')).toBe(
+      '/appointments?kind=lab&search=Gulberg%20Vet%20Diagnostics',
+    );
+    await page.press('Reopen it');
+    expect(page.http.expectOne((r) => r.method === 'PATCH').request.body).toEqual({
+      isActive: true,
+    });
+  });
+
+  it('tells its technicians, who go on with what is paid for', async () => {
+    const session = { permissions: ['labs.update'], labId: 7 };
+    const page = await open('LabTechnician', session, { isActive: false });
+    expect(page.all('.notice')[0]).toContain('Those already paid for go ahead.');
+    expect(page.text).not.toContain('Reopen it');
+    expect(page.screen.querySelector('app-lab-tests-editor')).not.toBeNull();
+  });
+
   it('says so when there is no such lab', async () => {
     const page = await TestPage.open(LabDetailComponent, {
       role: 'PetOwner',

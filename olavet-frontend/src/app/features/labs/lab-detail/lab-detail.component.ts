@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { LabService } from '../../../core/services/lab.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PlaceClosingComponent } from '../../../shared/components/place-closing/place-closing.component';
 import { PlacePeopleComponent } from '../../../shared/components/place-people/place-people.component';
 import {
   PriceLine,
@@ -29,6 +30,7 @@ import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.co
     IconComponent,
     LabTestsEditorComponent,
     LoadStateComponent,
+    PlaceClosingComponent,
     PlacePeopleComponent,
     PriceRowsComponent,
     StarsComponent,
@@ -66,6 +68,11 @@ export class LabDetailComponent {
     })),
   );
   protected readonly address = address;
+
+  /** The template calls the loaded lab `lab` too. */
+  protected reload(): void {
+    this.lab.reload();
+  }
 
   constructor() {
     pageTitle(() => (this.isOwn ? 'Tests and fees' : this.lab.value()?.labName));

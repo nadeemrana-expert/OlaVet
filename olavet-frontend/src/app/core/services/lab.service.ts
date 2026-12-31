@@ -35,6 +35,11 @@ export class LabService {
       : this.http.put<Lab>(`${this.apiUrl}/${id}`, request, { context });
   }
 
+  /** Closes or reopens it (admins only). */
+  setActive(id: number, isActive: boolean): Observable<Lab> {
+    return this.http.patch<Lab>(`${this.apiUrl}/${id}`, { isActive });
+  }
+
   /** The test catalogue: at list prices, or at a lab's prices (its discount applied). */
   getTests(labId?: number): Observable<LabTestOption[]> {
     return this.http.get<LabTestOption[]>(

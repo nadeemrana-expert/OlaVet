@@ -17,6 +17,12 @@ public interface ILabService
     /// <summary>Admins only. Visits already booked keep the fee they had.</summary>
     Task<Result<LabDto>> UpdateAsync(int id, SaveLabDto dto, CancellationToken ct = default);
 
+    /// <summary>
+    /// Closes or reopens it (admins only). A closed lab takes no new visits and only admins find it in lists; its page,
+    /// its staff's work and the visits already paid for stay.
+    /// </summary>
+    Task<Result<LabDto>> SetActiveAsync(int id, bool isActive, CancellationToken ct = default);
+
     /// <summary>The lab with its recent appointments, limited to those the caller may see.</summary>
     Task<Result<LabDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default);
 

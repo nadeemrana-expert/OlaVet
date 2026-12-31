@@ -922,6 +922,10 @@ body:has(.save-bar) .toast-container {
   opacity: 0.55;
   transition: opacity 0.15s 0.12s;
 }
+/* Projected into <app-confirm-dialog>, under its message. */
+dialog .notice {
+  margin-top: 1rem;
+}
 .notice + .toolbar {
   margin-top: 1.25rem;
 }

@@ -215,6 +215,40 @@ describe('StoreDetailComponent', () => {
     );
   });
 
+  it('sells nothing once it is closed', async () => {
+    const page = await visit('PetOwner', { petOwnerId: 8 });
+    await page.answer('/stores/3/inventory', { ...pharmacy([amoxicillin]), isActive: false });
+    expect(page.all('.notice')).toEqual([
+      'Care Pharmacy is closed and takes no new orders. Find another pharmacy',
+    ]);
+    expect(page.text).not.toContain('Open until');
+    expect(page.screen.querySelector('app-shop')).toBeNull();
+  });
+
+  it('is closed and reopened by an admin', async () => {
+    const page = await visit('Admin');
+    await page.answer('/stores/3/inventory', { ...pharmacy([]), openOrders: 1 });
+    await page.press('Close');
+    expect(page.all('dialog')[0]).toContain('1 order is still open and paid for.');
+    await page.press('Close the pharmacy');
+    const patch = page.http.expectOne((r) => r.method === 'PATCH');
+    expect([patch.request.url, patch.request.body]).toEqual(['/api/stores/3', { isActive: false }]);
+    patch.flush(null);
+    await page.settle();
+    await page.answer('/stores/3/inventory', {
+      ...pharmacy([]),
+      isActive: false,
+      openOrders: 1,
+    });
+    expect(page.screen.querySelector('.notice a')?.getAttribute('href')).toBe(
+      '/orders?search=Care%20Pharmacy',
+    );
+    await page.press('Reopen it');
+    expect(page.http.expectOne((r) => r.method === 'PATCH').request.body).toEqual({
+      isActive: true,
+    });
+  });
+
   it('is "Stock and prices" to its manager', async () => {
     const page = await visit('StoreManager', { storeId: 3 });
     await page.answer('/stores/3/inventory', pharmacy([amoxicillin]));
@@ -231,7 +265,7 @@ describe('StoreDetailComponent', () => {
     expect(page.all('.back-link')).toEqual(['Pharmacies']);
     await page.answer('/staff', []);
     expect(page.text).toContain('Nobody can sign in for Care Pharmacy yet.');
-    expect(page.all('.actions a')).toEqual(['Edit']);
+    expect(page.all('.actions > *')).toEqual(['Close pharmacy', 'Edit']);
     expect(page.screen.querySelector('app-stock-editor')).not.toBeNull();
     expect(page.screen.querySelector('app-shop')).toBeNull();
     await page.press('Add a person');

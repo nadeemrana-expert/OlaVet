@@ -9,6 +9,7 @@ import { formatOpening } from '../../../shared/clinic-time';
 import { Clock } from '../../../shared/clock';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PlaceClosingComponent } from '../../../shared/components/place-closing/place-closing.component';
 import { PlacePeopleComponent } from '../../../shared/components/place-people/place-people.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
 import { load } from '../../../shared/load';
@@ -25,6 +26,7 @@ import { ShopComponent } from './shop.component';
     RouterLink,
     IconComponent,
     LoadStateComponent,
+    PlaceClosingComponent,
     PlacePeopleComponent,
     ShopComponent,
     StarsComponent,
@@ -36,7 +38,7 @@ import { ShopComponent } from './shop.component';
       <a routerLink="/stores" class="back-link"><app-icon name="back" [size]="16" /> Pharmacies</a>
     }
     @if (pharmacy(); as pharmacy) {
-      <div class="page-header">
+      <div class="page-header" [class.roomy]="pharmacy.isActive && !isAdmin">
         <div>
           <h1>{{ title() }}</h1>
           <p class="meta">
@@ -62,11 +64,29 @@ import { ShopComponent } from './shop.component';
           </p>
         </div>
         @if (isAdmin) {
-          <div class="actions"><a routerLink="edit" class="btn btn-outline">Edit</a></div>
+          <div class="actions">
+            @if (pharmacy.isActive) {
+              <button type="button" class="btn btn-outline" (click)="closing.ask()">
+                Close pharmacy
+              </button>
+            }
+            <a routerLink="edit" class="btn btn-outline">Edit</a>
+          </div>
         }
       </div>
+      <app-place-closing
+        #closing
+        kind="store"
+        [placeId]="pharmacy.storeId"
+        [name]="pharmacy.storeName"
+        [isActive]="pharmacy.isActive"
+        [left]="pharmacy.openOrders"
+        (changed)="store.reload()"
+      />
       @if (isOwner) {
-        <app-shop [store]="pharmacy" [loading]="store.loading()" (stale)="store.reload()" />
+        @if (pharmacy.isActive) {
+          <app-shop [store]="pharmacy" [loading]="store.loading()" (stale)="store.reload()" />
+        }
       } @else {
         @if (isAdmin) {
           <app-place-people
@@ -89,7 +109,7 @@ import { ShopComponent } from './shop.component';
     }
   `,
   styles: `
-    .page-header:not(:has(+ app-place-people)) {
+    .page-header.roomy {
       margin-bottom: 2.25rem;
     }
     .stock {
@@ -120,7 +140,10 @@ export class StoreDetailComponent {
   protected readonly title = computed(() =>
     this.isManager ? 'Stock and prices' : this.pharmacy()?.storeName,
   );
-  protected readonly opening = computed(() => formatOpening(this.pharmacy() ?? {}, this.now()));
+  protected readonly opening = computed(() => {
+    const pharmacy = this.pharmacy();
+    return pharmacy?.isActive ? formatOpening(pharmacy, this.now()) : '';
+  });
   protected readonly address = address;
 
   constructor() {

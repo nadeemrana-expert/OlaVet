@@ -19,7 +19,8 @@ public class StoreService(
 {
     public async Task<Result<PagedResult<StoreDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        var paged = await unitOfWork.Stores.GetPagedAsync(page, pageSize, s => s.IsActive, s => s.StoreName, cancellationToken: ct);
+        var paged = await unitOfWork.Stores.GetPagedAsync(page, pageSize,
+            currentUser.IsAdmin() ? null : s => s.IsActive, s => s.StoreName, cancellationToken: ct);
         return new PagedResult<StoreDto>(await WithRatings(paged.Items), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
@@ -29,7 +30,7 @@ public class StoreService(
     public async Task<Result<StoreDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var store = await unitOfWork.Stores.GetByIdAsync(id, ct);
-        return store is { IsActive: true } ? (await WithRatings([store]))[0] : NotFound<StoreDto>(id);
+        return store is null ? NotFound<StoreDto>(id) : await OneAsync(store, ct); // closed ones too: past orders link here
     }
 
     public async Task<Result<StoreDto>> CreateAsync(SaveStoreDto dto, CancellationToken ct = default)
@@ -56,7 +57,7 @@ public class StoreService(
         }
 
         var store = await unitOfWork.Stores.GetByIdAsync(id, ct);
-        if (store is not { IsActive: true })
+        if (store is null)
         {
             return NotFound<StoreDto>(id);
         }
@@ -68,8 +69,39 @@ public class StoreService(
 
         store.Apply(dto);
         await unitOfWork.SaveChangesAsync(ct);
-        return (await WithRatings([store]))[0];
+        return await OneAsync(store, ct);
     }
+
+    public async Task<Result<StoreDto>> SetActiveAsync(int id, bool isActive, CancellationToken ct = default)
+    {
+        if (!currentUser.IsAdmin())
+        {
+            return Result<StoreDto>.Forbidden("Only an administrator can close or reopen a pharmacy.");
+        }
+
+        var store = await unitOfWork.Stores.GetByIdAsync(id, ct);
+        if (store is null)
+        {
+            return NotFound<StoreDto>(id);
+        }
+
+        if (store.IsActive != isActive)
+        {
+            store.IsActive = isActive;
+            await unitOfWork.SaveChangesAsync(ct);
+            logger.LogInformation("Store {StoreId} {Change} by user {UserId}", id, isActive ? "reopened" : "closed", currentUser.UserId);
+        }
+
+        return await OneAsync(store, ct);
+    }
+
+    private async Task<StoreDto> OneAsync(Store store, CancellationToken ct) =>
+        (await WithRatings([store]))[0] with { OpenOrders = await OpenOrdersAsync(store.StoreId, ct) };
+
+    /// <summary>Null for anyone but an admin.</summary>
+    private async Task<int?> OpenOrdersAsync(int id, CancellationToken ct) => currentUser.IsAdmin()
+        ? await unitOfWork.MedicineOrders.CountAsync(o => o.StoreId == id && OrderService.Open.Contains(o.Status), ct)
+        : null;
 
     /// <summary>The database refuses it as well, but can't say what is taken.</summary>
     private async Task<bool> NumberTakenAsync(string number, int? exceptStoreId, CancellationToken ct)
@@ -81,13 +113,13 @@ public class StoreService(
     public async Task<Result<StoreWithInventoryDto>> GetWithInventoryAsync(int id, CancellationToken ct = default)
     {
         var store = await unitOfWork.Stores.GetWithInventoryAsync(id);
-        if (store is not { IsActive: true })
+        if (store is null)
         {
             return NotFound<StoreWithInventoryDto>(id);
         }
 
         var ratings = await unitOfWork.Reviews.GetRatingSummariesAsync(ReviewTarget.Store, [id]);
-        return store.ToWithInventoryDto(ratings.GetValueOrDefault(id));
+        return store.ToWithInventoryDto(ratings.GetValueOrDefault(id)) with { OpenOrders = await OpenOrdersAsync(id, ct) };
     }
 
     public async Task<Result<IReadOnlyList<StoreDto>>> GetTopRatedAsync(int count, CancellationToken ct = default) =>
@@ -96,7 +128,7 @@ public class StoreService(
     public async Task<Result<IReadOnlyList<StoreDto>>> SearchAsync(string term, CancellationToken ct = default) =>
         string.IsNullOrWhiteSpace(term)
             ? Result<IReadOnlyList<StoreDto>>.Failure("Search term is required", ErrorType.Validation)
-            : Result<IReadOnlyList<StoreDto>>.Success(await WithRatings(await unitOfWork.Stores.SearchAsync(term.Trim())));
+            : Result<IReadOnlyList<StoreDto>>.Success(await WithRatings(await unitOfWork.Stores.SearchAsync(term.Trim(), includeClosed: currentUser.IsAdmin())));
 
     public async Task<Result<IReadOnlyList<StoreDto>>> GetWithMedicineAsync(int medicineId, CancellationToken ct = default) =>
         Result<IReadOnlyList<StoreDto>>.Success(await WithRatings(await unitOfWork.Stores.GetStoresWithMedicineAsync(medicineId)));
@@ -173,7 +205,7 @@ public class StoreService(
     /// <summary>Null when the store exists and the user runs it: its manager, or an admin.</summary>
     private async Task<Result<StoreDto>?> CheckManagesAsync(int id, CancellationToken ct)
     {
-        if (await unitOfWork.Stores.GetByIdAsync(id, ct) is not { IsActive: true })
+        if (await unitOfWork.Stores.GetByIdAsync(id, ct) is null)
         {
             return NotFound<StoreDto>(id);
         }

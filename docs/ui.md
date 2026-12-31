@@ -122,6 +122,7 @@ A pet, a vet, a visit, an order:
 | visits                              | `<app-appointment-rows>`; `byDay` for an agenda or (`past`) history, `timeOnly` for one day, `onePet` for a pet |
 | orders                              | `<app-order-rows>`; `inFull` for whoever confirms or packs them                                                 |
 | who signs in at a lab or pharmacy   | `<app-place-people>`                                                                                            |
+| that a lab or pharmacy is closed    | `<app-place-closing>`, under the page's title; its `ask()` closes one                                           |
 | reviews                             | `<app-review-rows>`                                                                                             |
 | what a vet should know about a pet  | `<app-patient-summary>`                                                                                         |
 | the movements of a wallet           | `<app-wallet-rows>`                                                                                             |
