@@ -138,6 +138,11 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         }
 
         order.TotalAmount = order.MedicineOrderDetails.Sum(d => d.Subtotal);
+        if (Workflow.PriceChanged(dto.ExpectedTotal, order.TotalAmount) is { } changed)
+        {
+            return Result<MedicineOrderDto>.Conflict(changed);
+        }
+
         if (!owner.CanAfford(order.TotalAmount))
         {
             return Result<MedicineOrderDto>.Failure(

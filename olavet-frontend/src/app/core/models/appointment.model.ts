@@ -129,6 +129,8 @@ export interface CreateVetAppointmentRequest {
   appointmentDateTime: string;
   reason?: string;
   notes?: string;
+  /** What the page showed. The API answers 409 when it costs something else by now. */
+  expectedTotal: number;
 }
 
 export interface CreateLabAppointmentRequest {
@@ -138,6 +140,8 @@ export interface CreateLabAppointmentRequest {
   appointmentDateTime: string;
   notes?: string;
   testIds: number[];
+  /** What the page showed. The API answers 409 when it costs something else by now. */
+  expectedTotal: number;
 }
 
 /** PUT /appointments/lab/{id}/tests/{testId}/result */

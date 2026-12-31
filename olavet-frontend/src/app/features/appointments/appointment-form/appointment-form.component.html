@@ -146,7 +146,7 @@
                       </span>
                     }
                     <app-stars [rating]="v.averageRating" [count]="v.reviewCount" />
-                    <span class="price">{{ v.fee | money }}</span>
+                    <span class="price">{{ (v === vet() ? price() : v.fee) | money }}</span>
                   </label>
                 </li>
               }
@@ -299,6 +299,9 @@
       </section>
     }
     <ng-container summary>
+      @if (newPrice(); as sentence) {
+        <p #priceLine class="notice warn" role="alert" tabindex="-1">{{ sentence }}</p>
+      }
       @if (at()) {
         <p class="at">{{ at() | when }}</p>
       }

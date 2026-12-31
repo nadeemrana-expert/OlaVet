@@ -316,6 +316,26 @@ public sealed class AppointmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ABooking_IsRefused_WhenItNoLongerCostsWhatTheOwnerAgreedTo()
+    {
+        var wallet = await AnnsWallet();
+        var ann = FakeCurrentUser.Owner(_ann.PetOwnerId);
+        var tests = new CreateLabAppointmentDto
+        {
+            PetId = _rex.PetId, PetOwnerId = _ann.PetOwnerId, LabId = _lab.LabId,
+            AppointmentDateTime = Local(NextMonday, 9), TestIds = [_cbc.LabTestId], ExpectedTotal = 800,
+        };
+        var visit = Booking(_rex, _ali, Local(NextMonday, 9)) with { ExpectedTotal = _ali.Fee - 100 };
+
+        (await Labs(ann).CreateAsync(tests)).Error.Should().Contain("from Rs 800 to Rs 900");
+        (await Vets(ann).CreateAsync(visit)).ErrorType.Should().Be(ErrorType.Conflict);
+        (await AnnsWallet()).Should().Be(wallet);
+
+        (await Labs(ann).CreateAsync(tests with { ExpectedTotal = 900 })).IsSuccess.Should().BeTrue();
+        (await Vets(ann).CreateAsync(visit with { ExpectedTotal = _ali.Fee })).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task LabBooking_WithAnUnknownOrRetiredTest_IsRejected()
     {
         foreach (var id in new[] { 999, _retired.LabTestId })

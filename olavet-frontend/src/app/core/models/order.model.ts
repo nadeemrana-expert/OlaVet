@@ -126,6 +126,8 @@ export interface CreateOrderRequest {
   items: CreateOrderItem[];
   /** Defaults to the owner's home address. */
   deliveryAddress?: string;
+  /** What the page showed. The API answers 409 when it costs something else by now. */
+  expectedTotal: number;
 }
 
 export interface CreateOrderItem {

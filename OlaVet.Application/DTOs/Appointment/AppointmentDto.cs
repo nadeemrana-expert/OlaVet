@@ -120,6 +120,12 @@ public record CreateVetAppointmentDto
 
     public string? Reason { get; init; }
     public string? Notes { get; init; }
+
+    /// <summary>
+    /// What the owner was shown and agreed to pay. If it costs something else by now, nothing is booked or paid (409).
+    /// Without it, today's price applies.
+    /// </summary>
+    public decimal? ExpectedTotal { get; init; }
 }
 
 /// <summary>POST /appointments/lab</summary>
@@ -134,6 +140,12 @@ public record CreateLabAppointmentDto
 
     public string? Notes { get; init; }
     public List<int> TestIds { get; init; } = [];
+
+    /// <summary>
+    /// What the owner was shown and agreed to pay. If it costs something else by now, nothing is booked or paid (409).
+    /// Without it, today's price applies.
+    /// </summary>
+    public decimal? ExpectedTotal { get; init; }
 }
 
 /// <summary>

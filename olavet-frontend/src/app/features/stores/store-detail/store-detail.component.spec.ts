@@ -117,6 +117,7 @@ describe('StoreDetailComponent', () => {
         { medicineId: 6, quantity: 1 },
       ],
       deliveryAddress: 'House 42, Lahore',
+      expectedTotal: 1450,
     });
     expect(payButton(page).disabled).toBe(true);
     const said = vi.spyOn(TestBed.inject(NotificationService), 'success');

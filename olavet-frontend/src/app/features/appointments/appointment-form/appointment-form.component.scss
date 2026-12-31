@@ -158,6 +158,9 @@ textarea {
 }
 
 /* ── In the bill ── */
+.notice + .at {
+  margin-top: 0.9rem;
+}
 .at {
   margin-bottom: 0.2rem;
   font-size: var(--text-figure);

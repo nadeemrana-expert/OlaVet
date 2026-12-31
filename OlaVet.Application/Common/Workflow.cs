@@ -11,6 +11,14 @@ internal static class Workflow
     public static string NewTransactionId(string prefix) => $"{prefix}-{Guid.NewGuid():N}";
 
     /// <summary>
+    /// Why an owner who agreed to <paramref name="expected"/> can't be charged <paramref name="total"/>; null when
+    /// they can. Prices may change while someone fills in a booking or an order.
+    /// </summary>
+    public static string? PriceChanged(decimal? expected, decimal total) => expected is { } agreed && agreed != total
+        ? $"The price has changed from {Money(agreed)} to {Money(total)}. Check it and try again."
+        : null;
+
+    /// <summary>
     /// Adds a status note on a new line ("Declined: the vet is away"). False when the result wouldn't fit the
     /// column; a blank note leaves the notes as they are.
     /// </summary>
