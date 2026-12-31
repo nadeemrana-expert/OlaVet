@@ -57,8 +57,10 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 
 ```html
 <div class="page-header">
-  <h1>Pets</h1>
-  <a routerLink="new" class="btn btn-primary"><app-icon name="plus" /> Add a pet</a>
+    <h1>Pets</h1>
+    <a routerLink="new" class="btn btn-primary"
+        ><app-icon name="plus" /> Add a pet</a
+    >
 </div>
 <div class="toolbar">… filters …, <app-search-box /> at the far end</div>
 … the list …
@@ -80,22 +82,30 @@ Weight before size: a label is soft, its value is not. Numbers that stand under 
 A pet, a vet, a visit, an order:
 
 ```html
-<a routerLink="/pets" class="back-link"><app-icon name="back" [size]="16" /> Pets</a>
+<a routerLink="/pets" class="back-link"
+    ><app-icon name="back" [size]="16" /> Pets</a
+>
 <div class="page-header">
-  <div>
-    <h1>Bruno</h1>
-    <p class="meta"><span>Dog, German Shepherd</span><span>4 years</span><span>31 kg</span></p>
-  </div>
-  <a routerLink="/appointments/new" class="btn btn-primary">Book a visit</a>
+    <div>
+        <h1>Bruno</h1>
+        <p class="meta">
+            <span>Dog, German Shepherd</span><span>4 years</span
+            ><span>31 kg</span>
+        </p>
+    </div>
+    <a routerLink="/appointments/new" class="btn btn-primary">Book a visit</a>
 </div>
 <div class="with-side">
-  <div>… what happens with it: the next visit, its records, the order's medicines …</div>
-  <div class="side">
-    <section class="panel">
-      <h2>Contact</h2>
-      <dl class="facts">…</dl>
-    </section>
-  </div>
+    <div>
+        … what happens with it: the next visit, its records, the order's
+        medicines …
+    </div>
+    <div class="side">
+        <section class="panel">
+            <h2>Contact</h2>
+            <dl class="facts">…</dl>
+        </section>
+    </div>
 </div>
 ```
 
@@ -111,6 +121,7 @@ A pet, a vet, a visit, an order:
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | visits                              | `<app-appointment-rows>`; `byDay` for an agenda or (`past`) history, `timeOnly` for one day, `onePet` for a pet |
 | orders                              | `<app-order-rows>`; `inFull` for whoever confirms or packs them                                                 |
+| who signs in at a lab or pharmacy   | `<app-place-people>`                                                                                            |
 | reviews                             | `<app-review-rows>`                                                                                             |
 | what a vet should know about a pet  | `<app-patient-summary>`                                                                                         |
 | the movements of a wallet           | `<app-wallet-rows>`                                                                                             |
@@ -178,7 +189,8 @@ protected readonly pets = load(() => this.filters.value(), (query) => this.petSe
 ```
 
 ```html
-@if (pets.value(); as page) { … } @else { <app-load-state [of]="pets" what="Your pets" /> }
+@if (pets.value(); as page) { … } @else {
+<app-load-state [of]="pets" what="Your pets" /> }
 ```
 
 `<app-load-state>` shows placeholder lines, a way to try again, or that there is no such thing (404). `<app-empty-state>`
@@ -210,13 +222,13 @@ and compared; a `select` is for a longer list of plain words:
 
 ```html
 <fieldset class="form-group">
-  <legend>Which pet?</legend>
-  <div class="choices">
-    <label class="choice">
-      <input type="radio" name="pet" … />
-      <app-pet-avatar … [size]="32" /> Bruno
-    </label>
-  </div>
+    <legend>Which pet?</legend>
+    <div class="choices">
+        <label class="choice">
+            <input type="radio" name="pet" … />
+            <app-pet-avatar … [size]="32" /> Bruno
+        </label>
+    </div>
 </fieldset>
 ```
 
@@ -231,14 +243,13 @@ A file is chosen with `<app-file-field label="Attach a file" [(file)]="draftFile
 - The name is `<app-brand>`: its O is a sleeping cat. It takes size and colour from the text around it, at least 1.4rem.
   No O and no "OlaVet" beside it, no tint, never the cat alone: that is the tab icon (`public/favicon.svg`), which is
   drawn anew for 16 pixels.
-- Signing in and creating an account stand beside a page of the appointment book
-  ([`auth-layout`](../olavet-frontend/src/app/features/auth/auth-layout)), where the last nought of 10:00 is Billu. The
-  page is a picture: drawn, not read from anywhere, hidden from screen readers, nothing to press.
-- What stands in it is a receptionist's note, "Name, what is up": first names of pets in the demo data, never an owner, 28
-  characters at most, nothing sad.
-- One size, `--big`, rules the picture: rows, gaps and names follow. A new screen size changes `--big`, `--pad` or `--em`,
-  never a single row.
-- The titles of the two forms (3rem, 2.25rem, and 2rem on small screens) are the only text outside the seven sizes.
+- Signing in and creating an account stand beside a photograph
+  ([`auth-layout`](../olavet-frontend/src/app/features/auth/auth-layout)); on a phone a band of it stands above the form.
+  It is decoration, so it has an empty `alt`, no text and nothing to press. Any other has to survive both crops: the
+  animal's face in the middle, few things around it.
+- The photograph is by Andrew Branch, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from
+  [StockSnap](https://stocksnap.io/photo/puppy-animal-51XVVO87JP). Replace all three widths in `public/images` together.
+- The titles of the two forms (2.25rem, and 2rem on small screens) are the only text outside the seven sizes.
 - What goes wrong is said at the form, not in a toast, and a button that waits for more than four seconds says that OlaVet
   is waking up. A password is typed into `<app-password-field>`; with `fresh` it ticks off its rules.
 
