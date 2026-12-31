@@ -81,6 +81,27 @@ describe('StaffFormComponent', () => {
     expect(field('firstName').value).toBe('Hina');
   });
 
+  it('starts with the lab it was opened from, and goes back there', async () => {
+    const { page, type } = await open(undefined, '/staff/new?role=LabTechnician&at=8');
+    expect(page.all('.choice:has(:checked)')).toEqual(['Lab technician', 'Pet Lab']);
+    expect(page.all('.back-link')).toEqual(['Pet Lab']);
+    await type('firstName', 'Omar');
+    await type('lastName', 'Khan');
+    await type('email', 'omar@example.test');
+    await type('password', 'Olavet-2027');
+    expect(page.all('h1')).toEqual(['Add a person']);
+    await page.press('Add the person');
+    page.http.expectOne((r) => r.method === 'POST').flush({});
+    await page.settle();
+    expect(page.url).toBe('/labs/8');
+  });
+
+  it('leads to adding a pharmacy when there is none', async () => {
+    const { page, choose } = await open();
+    await choose('Pharmacy manager');
+    expect(page.screen.querySelector('.notice a')!.getAttribute('href')).toBe('/stores/new');
+  });
+
   it('sends nothing until the form is complete, and says what is missing', async () => {
     const { page, choose, type } = await open();
     await choose('Lab technician');

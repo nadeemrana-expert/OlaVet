@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from '../../core/guards/auth.guard';
+import { RoleNames } from '../../core/constants/permissions';
 import { unsavedChangesGuard } from '../../shared/unsaved-changes';
 
 export const storesRoutes: Routes = [
@@ -7,6 +9,20 @@ export const storesRoutes: Routes = [
     title: 'Pharmacies',
     loadComponent: () =>
       import('./store-list/store-list.component').then((m) => m.StoreListComponent),
+  },
+  {
+    path: 'new',
+    title: 'Add a pharmacy',
+    canActivate: [roleGuard(RoleNames.Admin)],
+    loadComponent: () =>
+      import('./store-form/store-form.component').then((m) => m.StoreFormComponent),
+  },
+  {
+    path: ':id/edit',
+    title: 'Pharmacy details',
+    canActivate: [roleGuard(RoleNames.Admin)],
+    loadComponent: () =>
+      import('./store-form/store-form.component').then((m) => m.StoreFormComponent),
   },
   {
     path: ':id',

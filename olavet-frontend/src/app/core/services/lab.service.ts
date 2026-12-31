@@ -3,7 +3,13 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ALL_ERRORS, HANDLED_ERRORS } from '../interceptors/error.interceptor';
-import { Lab, LabTestOption, LabTestSetting, UpdateLabTestSettingRequest } from '../models';
+import {
+  Lab,
+  LabTestOption,
+  LabTestSetting,
+  SaveLabRequest,
+  UpdateLabTestSettingRequest,
+} from '../models';
 import { Review, RatingDistribution, PagedResult } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +25,14 @@ export class LabService {
 
   getById(id: number): Observable<Lab> {
     return this.http.get<Lab>(`${this.apiUrl}/${id}`);
+  }
+
+  /** Adds one, or with an id changes it (admins only). A number that is taken (409) is said at the field. */
+  save(id: number | null, request: SaveLabRequest): Observable<Lab> {
+    const context = new HttpContext().set(HANDLED_ERRORS, [409]);
+    return id === null
+      ? this.http.post<Lab>(this.apiUrl, request, { context })
+      : this.http.put<Lab>(`${this.apiUrl}/${id}`, request, { context });
   }
 
   /** The test catalogue: at list prices, or at a lab's prices (its discount applied). */

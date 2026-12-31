@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
+using OlaVet.Application.DTOs.Lab;
+using OlaVet.Application.DTOs.Store;
 using OlaVet.Application.DTOs.Vet;
 using OlaVet.Application.Security;
 using OlaVet.Application.Services.Implementations;
@@ -224,6 +226,61 @@ public sealed class ProviderServiceTests : IDisposable
         var stores = (await Stores(DateTimeOffset.Parse(instant)).GetOpenNowAsync()).Data!;
 
         stores.Any().Should().Be(open);
+    }
+
+    [Theory]
+    [InlineData("2026-01-05T20:30:00Z", true)]  // 01:30 in Karachi: open until 02:00
+    [InlineData("2026-01-05T22:00:00Z", false)] // 03:00
+    public async Task OpenNow_KnowsPharmaciesThatCloseAfterMidnight(string instant, bool open)
+    {
+        _db.Stores.Add(new Store { StoreName = "Night", ContactNumber = "1", OpeningTime = new(18, 0), ClosingTime = new(2, 0) });
+        await _db.SaveChangesAsync();
+
+        (await Stores(DateTimeOffset.Parse(instant)).GetOpenNowAsync()).Data!.Any().Should().Be(open);
+    }
+
+    // ------------------------------------------------------------------ adding and changing labs and pharmacies
+
+    private static SaveLabDto LabDetails(string phone = "042 111", decimal discount = 10) =>
+        new() { LabName = " City Lab ", Specialization = "Blood tests", LabAddress = "1 Mall Road", ContactNumber = phone, Discount = discount };
+
+    private static SaveStoreDto StoreDetails(string phone = "042 111", int opens = 9, int closes = 21) => new()
+    {
+        StoreName = "Care", StoreAddress = "1 Mall Road", ContactNumber = phone, OpeningTime = new(opens, 0), ClosingTime = new(closes, 0),
+    };
+
+    [Fact]
+    public async Task ALabsDetails_AreChangedByAdminsOnly_AndItsNumberIsItsOwn()
+    {
+        var admin = Labs(FakeCurrentUser.Admin());
+        var first = (await admin.CreateAsync(LabDetails())).Data!;
+        first.LabName.Should().Be("City Lab");
+        (await admin.CreateAsync(LabDetails(" 042 111 "))).ErrorType.Should().Be(ErrorType.Conflict);
+        var second = (await admin.CreateAsync(LabDetails("042 222"))).Data!;
+
+        (await admin.UpdateAsync(second.LabId, LabDetails())).ErrorType.Should().Be(ErrorType.Conflict);
+        (await admin.UpdateAsync(first.LabId, LabDetails(discount: 20))).Data!.Discount.Should().Be(20, "its own number isn't taken");
+        (await admin.UpdateAsync(999, LabDetails())).ErrorType.Should().Be(ErrorType.NotFound);
+        (await Labs(FakeCurrentUser.LabTechnician(first.LabId)).UpdateAsync(first.LabId, LabDetails())).ErrorType.Should().Be(ErrorType.Forbidden);
+    }
+
+    [Theory]
+    [InlineData(9, 21, true)]
+    [InlineData(18, 2, true)] // past midnight
+    [InlineData(9, 9, false)]
+    public void APharmacy_OpensAndCloses(int opens, int closes, bool valid) =>
+        new SaveStoreValidator().Validate(StoreDetails(opens: opens, closes: closes)).IsValid.Should().Be(valid);
+
+    [Fact]
+    public void PlacesNeedTheirDetails()
+    {
+        new SaveLabValidator().Validate(LabDetails()).IsValid.Should().BeTrue();
+        new SaveLabValidator().Validate(LabDetails(discount: 100)).IsValid.Should().BeFalse("nothing can't be paid");
+        new SaveLabValidator().Validate(LabDetails(phone: "none")).IsValid.Should().BeFalse();
+        new SaveLabValidator().Validate(new SaveLabDto()).Errors.Select(e => e.PropertyName).Distinct()
+            .Should().BeEquivalentTo("LabName", "Specialization", "LabAddress", "ContactNumber");
+        new SaveStoreValidator().Validate(new SaveStoreDto()).Errors.Select(e => e.PropertyName).Distinct()
+            .Should().BeEquivalentTo("StoreName", "StoreAddress", "ContactNumber", "OpeningTime", "ClosingTime");
     }
 
     // ------------------------------------------------------------------ vet hours and the lab-test catalogue

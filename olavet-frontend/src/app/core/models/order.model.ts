@@ -19,6 +19,16 @@ export interface Store {
   reviewCount: number;
 }
 
+/** POST /stores, PUT /stores/{id} (admins only). */
+export interface SaveStoreRequest {
+  storeName: string;
+  storeAddress: string;
+  contactNumber: string;
+  /** "HH:mm", local time; one that closes after midnight closes "earlier" than it opens. */
+  openingTime: string;
+  closingTime: string;
+}
+
 export interface StoreWithInventory extends Store {
   inventory: InventoryItem[];
 }

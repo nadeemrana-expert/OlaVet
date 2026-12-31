@@ -9,6 +9,7 @@ import { formatOpening } from '../../../shared/clinic-time';
 import { Clock } from '../../../shared/clock';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { LoadStateComponent } from '../../../shared/components/load-state/load-state.component';
+import { PlacePeopleComponent } from '../../../shared/components/place-people/place-people.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
 import { load } from '../../../shared/load';
 import { ClockPipe } from '../../../shared/pipes/clock.pipe';
@@ -24,6 +25,7 @@ import { ShopComponent } from './shop.component';
     RouterLink,
     IconComponent,
     LoadStateComponent,
+    PlacePeopleComponent,
     ShopComponent,
     StarsComponent,
     StockEditorComponent,
@@ -59,10 +61,22 @@ import { ShopComponent } from './shop.component';
             }
           </p>
         </div>
+        @if (isAdmin) {
+          <div class="actions"><a routerLink="edit" class="btn btn-outline">Edit</a></div>
+        }
       </div>
       @if (isOwner) {
         <app-shop [store]="pharmacy" [loading]="store.loading()" (stale)="store.reload()" />
       } @else {
+        @if (isAdmin) {
+          <app-place-people
+            class="section"
+            role="StoreManager"
+            [placeId]="pharmacy.storeId"
+            [name]="pharmacy.storeName"
+          />
+          <h2 class="stock">Stock and prices</h2>
+        }
         <app-stock-editor
           [storeId]="pharmacy.storeId"
           [inventory]="pharmacy.inventory"
@@ -75,8 +89,11 @@ import { ShopComponent } from './shop.component';
     }
   `,
   styles: `
-    .page-header {
+    .page-header:not(:has(+ app-place-people)) {
       margin-bottom: 2.25rem;
+    }
+    .stock {
+      margin: 2.5rem 0 0.6rem;
     }
   `,
 })
@@ -85,6 +102,7 @@ export class StoreDetailComponent {
   private readonly stores = inject(StoreService);
   private readonly now = inject(Clock).now;
 
+  protected readonly isAdmin = this.auth.hasRole(RoleNames.Admin);
   protected readonly isOwner = this.auth.hasRole(RoleNames.PetOwner);
   /** Its own manager: the route lets no other in. */
   protected readonly isManager = this.auth.hasRole(RoleNames.StoreManager);

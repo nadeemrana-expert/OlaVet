@@ -100,6 +100,15 @@ public static class ProviderMappings
         ReviewCount = rating?.ReviewCount ?? 0,
     };
 
+    public static void Apply(this Lab lab, SaveLabDto dto)
+    {
+        lab.LabName = dto.LabName.Trim();
+        lab.Specialization = dto.Specialization.Trim();
+        lab.LabAddress = dto.LabAddress.Trim();
+        lab.ContactNumber = dto.ContactNumber.Trim();
+        lab.Discount = dto.Discount;
+    }
+
     // ------------------------------------------------------------------ stores
 
     public static StoreDto ToDto(this Store store, RatingSummary? rating) => new()
@@ -115,6 +124,15 @@ public static class ProviderMappings
         AverageRating = rating?.AverageRating ?? 0,
         ReviewCount = rating?.ReviewCount ?? 0,
     };
+
+    public static void Apply(this Store store, SaveStoreDto dto)
+    {
+        store.StoreName = dto.StoreName.Trim();
+        store.StoreAddress = dto.StoreAddress.Trim();
+        store.ContactNumber = dto.ContactNumber.Trim();
+        store.OpeningTime = dto.OpeningTime;
+        store.ClosingTime = dto.ClosingTime;
+    }
 
     public static StoreWithInventoryDto ToWithInventoryDto(this Store store, RatingSummary? rating)
     {

@@ -32,6 +32,52 @@ public class StoreService(
         return store is { IsActive: true } ? (await WithRatings([store]))[0] : NotFound<StoreDto>(id);
     }
 
+    public async Task<Result<StoreDto>> CreateAsync(SaveStoreDto dto, CancellationToken ct = default)
+    {
+        if (await NumberTakenAsync(dto.ContactNumber, exceptStoreId: null, ct))
+        {
+            return Result<StoreDto>.Conflict("Another pharmacy has this phone number already.");
+        }
+
+        var store = new Store();
+        store.Apply(dto);
+        await unitOfWork.Stores.AddAsync(store, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        logger.LogInformation("Store {StoreId} created", store.StoreId);
+        return store.ToDto(rating: null);
+    }
+
+    public async Task<Result<StoreDto>> UpdateAsync(int id, SaveStoreDto dto, CancellationToken ct = default)
+    {
+        // Its own staff hold StoresUpdate too, for what they stock and charge.
+        if (!currentUser.IsAdmin())
+        {
+            return Result<StoreDto>.Forbidden("Only an administrator can change a pharmacy's details.");
+        }
+
+        var store = await unitOfWork.Stores.GetByIdAsync(id, ct);
+        if (store is not { IsActive: true })
+        {
+            return NotFound<StoreDto>(id);
+        }
+
+        if (await NumberTakenAsync(dto.ContactNumber, exceptStoreId: id, ct))
+        {
+            return Result<StoreDto>.Conflict("Another pharmacy has this phone number already.");
+        }
+
+        store.Apply(dto);
+        await unitOfWork.SaveChangesAsync(ct);
+        return (await WithRatings([store]))[0];
+    }
+
+    /// <summary>The database refuses it as well, but can't say what is taken.</summary>
+    private async Task<bool> NumberTakenAsync(string number, int? exceptStoreId, CancellationToken ct)
+    {
+        var trimmed = number.Trim();
+        return await unitOfWork.Stores.AnyAsync(x => x.ContactNumber == trimmed && x.StoreId != exceptStoreId, ct);
+    }
+
     public async Task<Result<StoreWithInventoryDto>> GetWithInventoryAsync(int id, CancellationToken ct = default)
     {
         var store = await unitOfWork.Stores.GetWithInventoryAsync(id);

@@ -30,6 +30,25 @@ public class StoresController(IStoreService stores) : ControllerBase
     public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
         this.ToActionResult(await stores.GetByIdAsync(id, ct));
 
+    [HttpPost]
+    [HasPermission(Permissions.StoresCreate)]
+    [ProducesResponseType<StoreDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(SaveStoreDto dto, CancellationToken ct) =>
+        this.ToActionResult(await stores.CreateAsync(dto, ct), store => CreatedAtAction(nameof(GetById), new { id = store.StoreId }, store));
+
+    /// <summary>Changes the pharmacy's details (admins). Its stock and prices: inventory.</summary>
+    [HttpPut("{id:int}")]
+    [HasPermission(Permissions.StoresUpdate)]
+    [ProducesResponseType<StoreDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(int id, SaveStoreDto dto, CancellationToken ct) =>
+        this.ToActionResult(await stores.UpdateAsync(id, dto, ct));
+
     [HttpGet("{id:int}/inventory")]
     [ProducesResponseType<StoreWithInventoryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

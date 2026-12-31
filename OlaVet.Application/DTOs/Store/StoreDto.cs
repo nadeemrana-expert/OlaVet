@@ -21,6 +21,18 @@ public record StoreDto
     public int ReviewCount { get; init; }
 }
 
+/// <summary>POST /stores and PUT /stores/{id}: what an admin says about a pharmacy.</summary>
+public record SaveStoreDto
+{
+    public string StoreName { get; init; } = string.Empty;
+    public string StoreAddress { get; init; } = string.Empty;
+    public string ContactNumber { get; init; } = string.Empty;
+
+    /// <summary>Local time. One that closes after midnight closes "earlier" than it opens.</summary>
+    public TimeOnly? OpeningTime { get; init; }
+    public TimeOnly? ClosingTime { get; init; }
+}
+
 /// <summary>GET /stores/{id}/inventory</summary>
 public record StoreWithInventoryDto : StoreDto
 {
