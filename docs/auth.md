@@ -113,6 +113,10 @@ the cookie is first-party, so it can use the strictest setting.
   refuses slots and bookings. Visits already booked and paid for stay, because cancelling moves money. Staff
   Accounts shows how many are left and links to them; cancelling one refunds the owner. A vet who never had
   an account can still be booked.
+- **Closing a lab or pharmacy** (`PATCH /api/labs/{id}`, `PATCH /api/stores/{id}`, admins only) works alike:
+  `IsActive` is false, only admins find it in lists, and the API refuses new visits and orders. Those already paid
+  for stay, and its staff keep their accounts to finish them. Its page still opens, because past visits and orders
+  link to it. Reopening it brings everything back.
 - **First passwords:** the admin chooses one, and the person replaces it under **Change password** in the
   user menu. The app doesn't force them to.
 

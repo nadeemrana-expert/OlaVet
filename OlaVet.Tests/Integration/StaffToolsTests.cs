@@ -345,6 +345,85 @@ public sealed class StaffToolsTests(SeededPostgresDatabase database) : IAsyncLif
     }
 
     [PostgresFact]
+    public async Task A_closed_lab_gets_no_new_visits_but_finishes_or_refunds_those_paid_for()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var (owner, ownerId, petId) = await NewOwnerAsync(50_000);
+        var created = await admin.Http.PostAsJsonAsync("/api/labs", new
+        {
+            labName = "Closing Lab", specialization = "Blood tests", labAddress = "1 Mall Road", contactNumber = "+92 42 7770001", discount = 0,
+        });
+        var labId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("labId").GetInt32();
+        var testId = (await owner.Http.GetFromJsonAsync<JsonElement>($"/api/labs/{labId}/tests"))[0].GetProperty("labTestId").GetInt32();
+        var booked = await BookAsync(owner, ownerId, petId, labId, testId);
+        booked.StatusCode.Should().Be(HttpStatusCode.Created);
+        var visitId = (await booked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("labAppointmentId").GetInt32();
+        var technician = await NewStaffAsync(admin, "LabTechnician", labId);
+        (await technician.Http.PatchAsJsonAsync($"/api/labs/{labId}", new { isActive = false })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var closed = await admin.Http.PatchAsJsonAsync($"/api/labs/{labId}", new { isActive = false });
+        (await closed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("upcomingVisits").GetInt32().Should().Be(1);
+
+        foreach (var list in new[] { "/api/labs?pageSize=100", "/api/labs/search?term=closing", "/api/labs/with-ratings", "/api/labs/top-rated?count=50" })
+        {
+            Items(await owner.Http.GetFromJsonAsync<JsonElement>(list)).Select(l => l.GetProperty("labId").GetInt32()).Should().NotContain(labId, list);
+        }
+
+        Items(await admin.Http.GetFromJsonAsync<JsonElement>("/api/labs/search?term=closing")).Should().ContainSingle();
+        var refused = await BookAsync(owner, ownerId, petId, labId, testId);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("Closing Lab is closed");
+
+        // The one already paid for is still the lab's to answer, and declining it gives the money back.
+        (await owner.Http.GetAsync($"/api/labs/{labId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WalletAsync(owner, ownerId)).Should().BeLessThan(50_000);
+        (await technician.Http.PatchAsJsonAsync($"/api/appointments/lab/{visitId}/status", new { status = "Rejected" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WalletAsync(owner, ownerId)).Should().Be(50_000);
+
+        (await admin.Http.PatchAsJsonAsync($"/api/labs/{labId}", new { isActive = true })).EnsureSuccessStatusCode();
+        (await BookAsync(owner, ownerId, petId, labId, testId)).StatusCode.Should().Be(HttpStatusCode.Created, "reopened");
+    }
+
+    [PostgresFact]
+    public async Task A_closed_pharmacy_gets_no_new_orders_but_delivers_those_paid_for()
+    {
+        var admin = await _api.SignInAsync(PostgresDatabase.AdminEmail);
+        var (owner, ownerId, _) = await NewOwnerAsync(50_000);
+        var created = await admin.Http.PostAsJsonAsync("/api/stores", new
+        {
+            storeName = "Closing Pharmacy", storeAddress = "1 Mall Road", contactNumber = "+92 42 7770002", openingTime = "09:00", closingTime = "21:00",
+        });
+        var storeId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("storeId").GetInt32();
+        var manager = await NewStaffAsync(admin, "StoreManager", storeId);
+        var medicineId = (await manager.Http.GetFromJsonAsync<JsonElement>($"/api/stores/{storeId}/medicines-to-add"))[0].GetProperty("medicineId").GetInt32();
+        (await PutStockAsync(manager, storeId, medicineId, quantity: 10, expected: null, price: 100)).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> Order() => owner.Http.PostAsJsonAsync("/api/orders",
+            new { petOwnerId = ownerId, storeId, deliveryAddress = "1 Mall Road", items = new[] { new { medicineId, quantity = 1 } } });
+        var placed = await Order();
+        placed.StatusCode.Should().Be(HttpStatusCode.Created);
+        var orderId = (await placed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("medicineOrderId").GetInt32();
+
+        (await admin.Http.PatchAsJsonAsync($"/api/stores/{storeId}", new { isActive = false })).EnsureSuccessStatusCode();
+        (await admin.Http.GetFromJsonAsync<JsonElement>($"/api/stores/{storeId}/inventory")).GetProperty("openOrders").GetInt32().Should().Be(1);
+        foreach (var list in new[] { "/api/stores?pageSize=100", "/api/stores/search?term=closing", $"/api/stores/with-medicine/{medicineId}", "/api/stores/open" })
+        {
+            Items(await owner.Http.GetFromJsonAsync<JsonElement>(list)).Select(s => s.GetProperty("storeId").GetInt32()).Should().NotContain(storeId, list);
+        }
+
+        var refused = await Order();
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("Closing Pharmacy is closed");
+        (await WalletAsync(owner, ownerId)).Should().Be(49_900, "only the first order was paid");
+        foreach (var status in new[] { "Confirmed", "Dispatched", "Delivered" })
+        {
+            (await manager.Http.PatchAsJsonAsync($"/api/orders/{orderId}/status", new { status })).StatusCode.Should().Be(HttpStatusCode.OK, status);
+        }
+
+        (await admin.Http.PatchAsJsonAsync($"/api/stores/{storeId}", new { isActive = true })).EnsureSuccessStatusCode();
+        (await Order()).StatusCode.Should().Be(HttpStatusCode.Created, "reopened");
+    }
+
+    [PostgresFact]
     public async Task A_vet_cannot_filter_their_way_to_a_colleagues_appointments()
     {
         var vet = await _api.SignInAsync("vet1@demo.olavet.local");

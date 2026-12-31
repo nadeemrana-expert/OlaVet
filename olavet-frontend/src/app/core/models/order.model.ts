@@ -14,9 +14,12 @@ export interface Store {
   /** "HH:mm", local time */
   openingTime?: string;
   closingTime?: string;
+  /** False: closed for good or for a while. It takes no new orders. */
   isActive: boolean;
   averageRating: number;
   reviewCount: number;
+  /** For admins, of one pharmacy: orders still to be delivered. */
+  openOrders?: number | null;
 }
 
 /** POST /stores, PUT /stores/{id} (admins only). */

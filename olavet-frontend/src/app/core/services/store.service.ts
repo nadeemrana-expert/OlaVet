@@ -49,6 +49,11 @@ export class StoreService {
       : this.http.put<Store>(`${this.apiUrl}/${id}`, request, { context });
   }
 
+  /** Closes or reopens it (admins only). */
+  setActive(id: number, isActive: boolean): Observable<Store> {
+    return this.http.patch<Store>(`${this.apiUrl}/${id}`, { isActive });
+  }
+
   getWithInventory(id: number): Observable<StoreWithInventory> {
     return this.http.get<StoreWithInventory>(`${this.apiUrl}/${id}/inventory`);
   }

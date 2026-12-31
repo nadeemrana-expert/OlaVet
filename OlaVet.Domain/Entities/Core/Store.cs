@@ -8,7 +8,8 @@ using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Entities;
 
 /// <summary>
-/// Store (Pharmacy) - sells medicines and pet supplies
+/// Store (Pharmacy) - sells medicines and pet supplies. One that isn't active is closed: it takes no new orders,
+/// and those already paid for go ahead.
 /// </summary>
 public class Store : BaseEntity
 {

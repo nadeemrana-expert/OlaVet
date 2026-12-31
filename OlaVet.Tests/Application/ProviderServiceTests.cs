@@ -30,9 +30,10 @@ public sealed class ProviderServiceTests : IDisposable
 
     private VetService Vets(ICurrentUser user, DateTimeOffset? now = null) =>
         new(new UnitOfWork(_db), user, Karachi, new FixedClock(now ?? DateTimeOffset.UtcNow), NullLogger<VetService>.Instance);
-    private LabService Labs(ICurrentUser user) => new(new UnitOfWork(_db), user);
-    private StoreService Stores(DateTimeOffset now) =>
-        new(new UnitOfWork(_db), FakeCurrentUser.Admin(), Karachi, new FixedClock(now), NullLogger<StoreService>.Instance);
+    private LabService Labs(ICurrentUser user) => 
+        new(new UnitOfWork(_db), user, Karachi, new FixedClock(DateTimeOffset.UtcNow), NullLogger<LabService>.Instance);
+    private StoreService Stores(DateTimeOffset now, ICurrentUser? user = null) =>
+        new(new UnitOfWork(_db), user ?? FakeCurrentUser.Admin(), Karachi, new FixedClock(now), NullLogger<StoreService>.Instance);
 
     private Vet AddVet(string name, params int[] ratings)
     {
@@ -248,6 +249,58 @@ public sealed class ProviderServiceTests : IDisposable
     {
         StoreName = "Care", StoreAddress = "1 Mall Road", ContactNumber = phone, OpeningTime = new(opens, 0), ClosingTime = new(closes, 0),
     };
+
+    [Fact]
+    public async Task AClosedLab_IsFoundByAdminsOnly_AndSaysWhatIsStillBooked()
+    {
+        var admin = Labs(FakeCurrentUser.Admin());
+        var id = (await admin.CreateAsync(LabDetails())).Data!.LabId;
+        LabAppointment Visit(int days, AppointmentStatus status) =>
+            new() { LabId = id, PetOwnerId = 1, PetId = 1, AppointmentDateTime = DateTime.UtcNow.AddDays(days), Status = status };
+        _db.AddRange(Visit(2, AppointmentStatus.Pending), Visit(3, AppointmentStatus.Confirmed), Visit(3, AppointmentStatus.Cancelled),
+            Visit(-2, AppointmentStatus.Confirmed));
+        await _db.SaveChangesAsync();
+        var staff = Labs(FakeCurrentUser.LabTechnician(id));
+        (await staff.SetActiveAsync(id, false)).ErrorType.Should().Be(ErrorType.Forbidden);
+        (await admin.SetActiveAsync(999, false)).ErrorType.Should().Be(ErrorType.NotFound);
+
+        (await admin.SetActiveAsync(id, false)).Data.Should().BeEquivalentTo(new { IsActive = false, UpcomingVisits = 2 });
+
+        var owner = Labs(FakeCurrentUser.Owner(1));
+        (await owner.GetPagedAsync(1, 10)).Data!.Items.Should().BeEmpty();
+        (await owner.SearchAsync("city")).Data.Should().BeEmpty();
+        (await admin.GetPagedAsync(1, 10)).Data!.Items.Should().ContainSingle(l => !l.IsActive);
+        (await admin.SearchAsync("city")).Data.Should().ContainSingle();
+        (await owner.GetByIdAsync(id)).Data.Should().BeEquivalentTo(new { IsActive = false, UpcomingVisits = (int?)null }, "past visits link to it");
+        (await staff.GetTestSettingsAsync(id)).IsSuccess.Should().BeTrue("its staff finish their work");
+        (await admin.UpdateAsync(id, LabDetails(discount: 5))).Data!.IsActive.Should().BeFalse("changing its details doesn't reopen it");
+        (await admin.SetActiveAsync(id, true)).Data!.IsActive.Should().BeTrue();
+        (await owner.GetPagedAsync(1, 10)).Data!.Items.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AClosedPharmacy_IsFoundByAdminsOnly_AndSaysWhatIsStillOnOrder()
+    {
+        var admin = Stores(DateTimeOffset.UtcNow);
+        var id = (await admin.CreateAsync(StoreDetails())).Data!.StoreId;
+        foreach (var status in Enum.GetValues<OrderStatus>())
+        {
+            _db.Add(new MedicineOrder { StoreId = id, PetOwnerId = 1, Status = status, DeliveryAddress = "x" });
+        }
+
+        await _db.SaveChangesAsync();
+        (await Stores(DateTimeOffset.UtcNow, FakeCurrentUser.StoreManager(id)).SetActiveAsync(id, false)).ErrorType.Should().Be(ErrorType.Forbidden);
+
+        (await admin.SetActiveAsync(id, false)).Data.Should().BeEquivalentTo(new { IsActive = false, OpenOrders = 3 });
+
+        var owner = Stores(DateTimeOffset.UtcNow, FakeCurrentUser.Owner(1));
+        (await owner.GetPagedAsync(1, 10)).Data!.Items.Should().BeEmpty();
+        (await owner.SearchAsync("care")).Data.Should().BeEmpty();
+        (await admin.SearchAsync("care")).Data.Should().ContainSingle(s => !s.IsActive);
+        (await owner.GetWithInventoryAsync(id)).Data.Should().BeEquivalentTo(new { IsActive = false, OpenOrders = (int?)null });
+        (await admin.GetWithInventoryAsync(id)).Data!.OpenOrders.Should().Be(3);
+        (await admin.SetActiveAsync(id, true)).Data!.IsActive.Should().BeTrue();
+    }
 
     [Fact]
     public async Task ALabsDetails_AreChangedByAdminsOnly_AndItsNumberIsItsOwn()

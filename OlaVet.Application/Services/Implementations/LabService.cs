@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OlaVet.Application.Common;
 using OlaVet.Application.DTOs.Lab;
 using OlaVet.Application.DTOs.Review;
@@ -11,13 +13,16 @@ using OlaVet.Domain.Interfaces;
 
 namespace OlaVet.Application.Services.Implementations;
 
-public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILabService
+public class LabService(
+    IUnitOfWork unitOfWork, ICurrentUser currentUser, IOptions<ClinicSettings> clinic, TimeProvider clock, ILogger<LabService> logger)
+    : ILabService
 {
     private const int RecentAppointments = 10;
 
     public async Task<Result<PagedResult<LabDto>>> GetPagedAsync(int page, int pageSize, CancellationToken ct = default)
     {
-        var paged = await unitOfWork.Labs.GetPagedAsync(page, pageSize, l => l.IsActive, l => l.LabName, cancellationToken: ct);
+        var paged = await unitOfWork.Labs.GetPagedAsync(page, pageSize,
+            currentUser.IsAdmin() ? null : l => l.IsActive, l => l.LabName, cancellationToken: ct);
         return new PagedResult<LabDto>(await WithRatings(paged.Items), paged.TotalCount, paged.Page, paged.PageSize);
     }
 
@@ -27,7 +32,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
     public async Task<Result<LabDto>> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
-        return lab is { IsActive: true } ? (await WithRatings([lab]))[0] : NotFound<LabDto>(id);
+        return lab is null ? NotFound<LabDto>(id) : await OneAsync(lab, ct); // closed ones too: past visits link here
     }
 
     public async Task<Result<LabDto>> CreateAsync(SaveLabDto dto, CancellationToken ct = default)
@@ -53,7 +58,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
         }
 
         var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
-        if (lab is not { IsActive: true })
+        if (lab is null)
         {
             return NotFound<LabDto>(id);
         }
@@ -65,7 +70,47 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
 
         lab.Apply(dto);
         await unitOfWork.SaveChangesAsync(ct);
-        return (await WithRatings([lab]))[0];
+        return await OneAsync(lab, ct);
+    }
+
+    public async Task<Result<LabDto>> SetActiveAsync(int id, bool isActive, CancellationToken ct = default)
+    {
+        if (!currentUser.IsAdmin())
+        {
+            return Result<LabDto>.Forbidden("Only an administrator can close or reopen a lab.");
+        }
+
+        var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
+        if (lab is null)
+        {
+            return NotFound<LabDto>(id);
+        }
+
+        if (lab.IsActive != isActive)
+        {
+            lab.IsActive = isActive;
+            await unitOfWork.SaveChangesAsync(ct);
+            logger.LogInformation("Lab {LabId} {Change} by user {UserId}", id, isActive ? "reopened" : "closed", currentUser.UserId);
+        }
+
+        return await OneAsync(lab, ct);
+    }
+
+    private async Task<LabDto> OneAsync(Lab lab, CancellationToken ct)
+    {
+        var dto = (await WithRatings([lab]))[0];
+        if (!currentUser.IsAdmin())
+        {
+            return dto;
+        }
+
+        // Counted like the upcoming list it links to: from the start of today.
+        var today = ClinicTime.StartOfTodayUtc(clock, clinic.Value.TimeZoneInfo);
+        return dto with
+        {
+            UpcomingVisits = await unitOfWork.LabAppointments.CountAsync(a => a.LabId == lab.LabId && a.AppointmentDateTime >= today &&
+                (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed), ct),
+        };
     }
 
     /// <summary>The database refuses it as well, but can't say what is taken.</summary>
@@ -78,7 +123,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
     public async Task<Result<LabDetailsDto>> GetDetailsAsync(int id, CancellationToken ct = default)
     {
         var lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
-        if (lab is not { IsActive: true })
+        if (lab is null)
         {
             return NotFound<LabDetailsDto>(id);
         }
@@ -116,7 +161,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
     public async Task<Result<IReadOnlyList<LabDto>>> SearchAsync(string term, CancellationToken ct = default) =>
         string.IsNullOrWhiteSpace(term)
             ? Result<IReadOnlyList<LabDto>>.Failure("Search term is required", ErrorType.Validation)
-            : Result<IReadOnlyList<LabDto>>.Success(await WithRatings(await unitOfWork.Labs.SearchAsync(term.Trim())));
+            : Result<IReadOnlyList<LabDto>>.Success(await WithRatings(await unitOfWork.Labs.SearchAsync(term.Trim(), includeClosed: currentUser.IsAdmin())));
 
     public async Task<Result<IReadOnlyList<LabDto>>> GetBySpecializationAsync(string specialization, CancellationToken ct = default) =>
         Result<IReadOnlyList<LabDto>>.Success(await WithRatings(await unitOfWork.Labs.GetBySpecializationAsync(specialization.Trim())));
@@ -142,7 +187,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
         if (labId is { } id)
         {
             lab = await unitOfWork.Labs.GetByIdAsync(id, ct);
-            if (lab is not { IsActive: true })
+            if (lab is null)
             {
                 return NotFound<IReadOnlyList<LabTestDto>>(id);
             }
@@ -227,7 +272,7 @@ public class LabService(IUnitOfWork unitOfWork, ICurrentUser currentUser) : ILab
     /// <summary>Null when the lab exists and the user runs it: one of its technicians, or an admin.</summary>
     private Result<LabDto>? CheckManages(Lab? lab, int id)
     {
-        if (lab is not { IsActive: true })
+        if (lab is null)
         {
             return NotFound<LabDto>(id);
         }

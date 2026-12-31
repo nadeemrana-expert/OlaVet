@@ -63,4 +63,10 @@ describe('LabListComponent', () => {
     await page.press('Add a lab');
     expect(page.url).toBe('/labs/new');
   });
+
+  it('marks the closed ones for an admin', async () => {
+    const page = await open('Admin');
+    await page.answer('/labs', pageOf([lab(1), lab(2, { isActive: false })]));
+    expect(page.all('tbody tr').map((row) => row.includes('Closed'))).toEqual([false, true]);
+  });
 });

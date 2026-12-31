@@ -8,7 +8,8 @@ using OlaVet.Domain.Common;
 namespace OlaVet.Domain.Entities;
 
 /// <summary>
-/// Laboratory - provides diagnostic testing services
+/// Laboratory - provides diagnostic testing services. One that isn't active is closed: it takes no new visits,
+/// and those already paid for go ahead.
 /// </summary>
 public class Lab : BaseEntity
 {

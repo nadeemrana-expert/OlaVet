@@ -22,7 +22,14 @@ const bilal = {
 };
 const full = { ...ayesha, vetId: 4, vetName: 'Dr. Full', nextAvailableAt: null };
 const away = { ...ayesha, vetId: 6, vetName: 'Dr. Away', takesBookings: false };
-const lab = { labId: 3, labName: 'City Lab', labAddress: '1 Mall Road', discount: 10 };
+const lab = {
+  labId: 3,
+  labName: 'City Lab',
+  labAddress: '1 Mall Road',
+  discount: 10,
+  isActive: true,
+};
+const closedLab = { ...lab, labId: 4, labName: 'Closed Lab', isActive: false };
 const tests = [
   { labTestId: 10, labTestName: 'CBC', listPrice: 1000, price: 900, turnaroundTimeHours: 24 },
   { labTestId: 11, labTestName: 'X-ray', listPrice: 1800, price: 1800 },
@@ -53,7 +60,7 @@ describe('AppointmentFormComponent', () => {
       await page.answer('/petowners/5', { petOwnerId: 5, ownerName: 'Ann', wallet });
     }
     await page.answer('/vets', pageOf([ayesha, full, away, bilal]));
-    await page.answer('/labs', pageOf([lab]));
+    await page.answer('/labs', pageOf([lab, closedLab]));
     return page;
   }
   const choose = async (page: TestPage, text: string) => {
@@ -198,6 +205,7 @@ describe('AppointmentFormComponent', () => {
     await page.press('Lab tests');
     expect(page.all('h1')).toEqual(['Book tests']);
     expect(checked(page)).toContain('Biscuit'); // the pet stays
+    expect(page.text).not.toContain('Closed Lab');
     await choose(page, 'City Lab');
     await page.answer('/labs/3/tests', tests);
     expect(page.all('.tests s')).toEqual(['Rs 1,000']);

@@ -32,11 +32,11 @@ public class LabRepository : Repository<Lab>, ILabRepository
     public Task<int> CountAppointmentsAsync(int labId, int? petOwnerId) =>
         _context.LabAppointments.CountAsync(a => a.LabId == labId && (petOwnerId == null || a.PetOwnerId == petOwnerId));
 
-    public async Task<IEnumerable<Lab>> SearchAsync(string searchTerm)
+    public async Task<IEnumerable<Lab>> SearchAsync(string searchTerm, bool includeClosed)
     {
         var term = searchTerm.ToLower();
         return await _context.Labs
-            .Where(l => l.IsActive &&
+            .Where(l => (l.IsActive || includeClosed) &&
                        (l.LabName.ToLower().Contains(term) ||
                         (l.LabAddress != null && l.LabAddress.ToLower().Contains(term)) ||
                         (l.Specialization != null && l.Specialization.ToLower().Contains(term))))
@@ -59,6 +59,7 @@ public class LabRepository : Repository<Lab>, ILabRepository
     public async Task<IEnumerable<Lab>> GetTopRatedAsync(int count = 10)
     {
         var rankedIds = await _context.LabReviews
+            .Where(r => r.Lab.IsActive) // before the count: a closed one mustn't take a place
             .GroupBy(r => r.LabId)
             .Select(g => new { LabId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
             .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
@@ -66,7 +67,7 @@ public class LabRepository : Repository<Lab>, ILabRepository
             .Select(x => x.LabId)
             .ToListAsync();
 
-        var labs = await _context.Labs.Where(l => l.IsActive && rankedIds.Contains(l.LabId)).AsNoTracking().ToListAsync();
+        var labs = await _context.Labs.Where(l => rankedIds.Contains(l.LabId)).AsNoTracking().ToListAsync();
         return labs.OrderBy(l => rankedIds.IndexOf(l.LabId)); // SQL "IN" doesn't preserve the ranking
     }
 }
@@ -199,11 +200,11 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             .FirstOrDefaultAsync(s => s.StoreId == storeId);
     }
 
-    public async Task<IEnumerable<Store>> SearchAsync(string searchTerm)
+    public async Task<IEnumerable<Store>> SearchAsync(string searchTerm, bool includeClosed)
     {
         var term = searchTerm.ToLower();
         return await _context.Stores
-            .Where(s => s.IsActive &&
+            .Where(s => (s.IsActive || includeClosed) &&
                        (s.StoreName.ToLower().Contains(term) ||
                         (s.StoreAddress != null && s.StoreAddress.ToLower().Contains(term))))
             .OrderBy(s => s.StoreName)
@@ -224,6 +225,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
     public async Task<IEnumerable<Store>> GetTopRatedAsync(int count = 10)
     {
         var rankedIds = await _context.StoreReviews
+            .Where(r => r.Store.IsActive) // before the count: a closed one mustn't take a place
             .GroupBy(r => r.StoreId)
             .Select(g => new { StoreId = g.Key, AvgRating = g.Average(r => r.Rating), Count = g.Count() })
             .OrderByDescending(x => x.AvgRating).ThenByDescending(x => x.Count)
@@ -231,7 +233,7 @@ public class StoreRepository : Repository<Store>, IStoreRepository
             .Select(x => x.StoreId)
             .ToListAsync();
 
-        var stores = await _context.Stores.Where(s => s.IsActive && rankedIds.Contains(s.StoreId)).AsNoTracking().ToListAsync();
+        var stores = await _context.Stores.Where(s => rankedIds.Contains(s.StoreId)).AsNoTracking().ToListAsync();
         return stores.OrderBy(s => rankedIds.IndexOf(s.StoreId)); // SQL "IN" doesn't preserve the ranking
     }
 

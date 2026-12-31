@@ -15,7 +15,7 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
     : IOrderService
 {
     private static readonly OrderStatus[] AwaitingStore = [OrderStatus.Pending, OrderStatus.Confirmed];
-    private static readonly OrderStatus[] Open = [OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Dispatched];
+    internal static readonly OrderStatus[] Open = [OrderStatus.Pending, OrderStatus.Confirmed, OrderStatus.Dispatched];
     private static readonly OrderStatus[] Closed = [OrderStatus.Delivered, OrderStatus.Cancelled];
 
     public async Task<Result<PagedResult<MedicineOrderSummaryDto>>> GetPagedAsync(OrderListQuery query, CancellationToken ct = default)
@@ -80,9 +80,14 @@ public class OrderService(IUnitOfWork unitOfWork, ICurrentUser currentUser, Time
         }
 
         var store = await unitOfWork.Stores.GetByIdAsync(dto.StoreId, ct);
-        if (store is not { IsActive: true })
+        if (store is null)
         {
             return Result<MedicineOrderDto>.Failure($"Store with ID {dto.StoreId} not found", ErrorType.Validation);
+        }
+
+        if (!store.IsActive)
+        {
+            return Result<MedicineOrderDto>.Failure($"{store.StoreName} is closed and takes no new orders.", ErrorType.Validation);
         }
 
         // The same medicine twice in one request becomes one line.

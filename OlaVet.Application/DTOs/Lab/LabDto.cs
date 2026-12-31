@@ -21,10 +21,20 @@ public record LabDto
     /// <summary>Years in business.</summary>
     public int? Experience { get; init; }
 
+    /// <summary>False: closed. It takes no new visits.</summary>
     public bool IsActive { get; init; }
     public double AverageRating { get; init; }
     public int ReviewCount { get; init; }
+
+    /// <summary>
+    /// One lab, for admins only: visits from today on, pending or confirmed. Closing the lab keeps them, already paid
+    /// for, until someone cancels (and so refunds) them.
+    /// </summary>
+    public int? UpcomingVisits { get; init; }
 }
+
+/// <summary>PATCH /labs/{id}: false closes it, true reopens it.</summary>
+public record SetLabActiveDto(bool IsActive);
 
 /// <summary>
 /// GET /labs/{id}/appointments. Appointments are limited to what the caller may see: everything for admins and

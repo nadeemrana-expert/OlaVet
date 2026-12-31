@@ -16,6 +16,7 @@ import {
 } from '../../../shared/components/place-rows/place-rows.component';
 import { SearchBoxComponent } from '../../../shared/components/search-box/search-box.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { StatusComponent } from '../../../shared/components/status/status.component';
 import { load } from '../../../shared/load';
 import { isLong, onOnePage } from '../../../shared/paged';
 import { ClockPipe } from '../../../shared/pipes/clock.pipe';
@@ -36,6 +37,7 @@ import { urlFilters } from '../../../shared/url-filters';
     PlaceRowsComponent,
     SearchBoxComponent,
     StarsComponent,
+    StatusComponent,
   ],
   template: `
     <div class="page-header">
@@ -89,6 +91,9 @@ import { urlFilters } from '../../../shared/url-filters';
                 <tr>
                   <td class="row-title">
                     <a [routerLink]="[store.storeId]">{{ store.storeName }}</a>
+                    @if (!store.isActive) {
+                      <app-status value="Closed" />
+                    }
                     <small>{{ store.contactNumber }}</small>
                   </td>
                   <td data-label="Address">{{ address(store.storeAddress) }}</td>
@@ -112,6 +117,14 @@ import { urlFilters } from '../../../shared/url-filters';
       <app-pagination [page]="page" (pageChange)="filters.set({ page: $event })" />
     } @else {
       <app-load-state [of]="list" what="Pharmacies" />
+    }
+  `,
+  styles: `
+    /* On a phone the cell itself keeps them apart. */
+    @media (min-width: 641px) {
+      app-status {
+        margin-left: 0.9rem;
+      }
     }
   `,
 })

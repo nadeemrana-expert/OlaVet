@@ -49,6 +49,15 @@ public class StoresController(IStoreService stores) : ControllerBase
     public async Task<IActionResult> Update(int id, SaveStoreDto dto, CancellationToken ct) =>
         this.ToActionResult(await stores.UpdateAsync(id, dto, ct));
 
+    /// <summary>Closes or reopens the pharmacy (admins). Closed, it takes no new orders; those already paid for stay.</summary>
+    [HttpPatch("{id:int}")]
+    [HasPermission(Permissions.StoresUpdate)]
+    [ProducesResponseType<StoreDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetActive(int id, SetStoreActiveDto dto, CancellationToken ct) =>
+        this.ToActionResult(await stores.SetActiveAsync(id, dto.IsActive, ct));
+
     [HttpGet("{id:int}/inventory")]
     [ProducesResponseType<StoreWithInventoryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

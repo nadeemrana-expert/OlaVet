@@ -145,7 +145,7 @@ export class AppointmentFormComponent {
   });
 
   protected readonly labs = load(() =>
-    this.labService.getAll(1, 100).pipe(map((page) => page.items)),
+    this.labService.getAll(1, 100).pipe(map((page) => page.items.filter((lab) => lab.isActive))),
   );
   protected readonly labId = signal(this.givenId('labId'));
   protected readonly lab = computed(() =>

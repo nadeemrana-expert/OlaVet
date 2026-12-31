@@ -49,6 +49,15 @@ public class LabsController(ILabService labs) : ControllerBase
     public async Task<IActionResult> Update(int id, SaveLabDto dto, CancellationToken ct) =>
         this.ToActionResult(await labs.UpdateAsync(id, dto, ct));
 
+    /// <summary>Closes or reopens the lab (admins). Closed, it takes no new visits; those already paid for stay.</summary>
+    [HttpPatch("{id:int}")]
+    [HasPermission(Permissions.LabsUpdate)]
+    [ProducesResponseType<LabDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetActive(int id, SetLabActiveDto dto, CancellationToken ct) =>
+        this.ToActionResult(await labs.SetActiveAsync(id, dto.IsActive, ct));
+
     /// <summary>The lab with recent appointments: all for admins and the lab's technicians, only yours for a pet owner.</summary>
     [HttpGet("{id:int}/appointments")]
     [ProducesResponseType<LabDetailsDto>(StatusCodes.Status200OK)]

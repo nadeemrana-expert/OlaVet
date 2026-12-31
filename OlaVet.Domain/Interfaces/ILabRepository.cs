@@ -20,7 +20,7 @@ public interface ILabRepository : IRepository<Lab>
     /// <summary>
     /// Search labs by name or specialization
     /// </summary>
-    Task<IEnumerable<Lab>> SearchAsync(string searchTerm);
+    Task<IEnumerable<Lab>> SearchAsync(string searchTerm, bool includeClosed);
     
     /// <summary>
     /// Get labs by specialization

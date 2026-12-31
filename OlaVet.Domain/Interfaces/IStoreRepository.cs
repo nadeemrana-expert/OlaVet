@@ -20,7 +20,7 @@ public interface IStoreRepository : IRepository<Store>
     /// <summary>
     /// Search stores by name or address
     /// </summary>
-    Task<IEnumerable<Store>> SearchAsync(string searchTerm);
+    Task<IEnumerable<Store>> SearchAsync(string searchTerm, bool includeClosed);
 
     /// <summary>
     /// Get stores with a specific medicine in stock

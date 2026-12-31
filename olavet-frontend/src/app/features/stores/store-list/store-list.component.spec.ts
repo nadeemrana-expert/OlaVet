@@ -62,4 +62,10 @@ describe('StoreListComponent', () => {
         '★ 4.5 out of 5, 2 reviews',
     ]);
   });
+
+  it('marks the closed ones for an admin', async () => {
+    const page = await open('Admin');
+    await page.answer('/stores', pageOf([store(1), store(2, { isActive: false })]));
+    expect(page.all('tbody tr').map((row) => row.includes('Closed'))).toEqual([false, true]);
+  });
 });
