@@ -26,7 +26,7 @@ import { SearchBoxComponent } from '../../../shared/components/search-box/search
 import { WhatOwnersSayComponent } from '../../../shared/components/what-owners-say/what-owners-say.component';
 import { load } from '../../../shared/load';
 import { LOW_STOCK, medicineLabel } from '../../../shared/medicine';
-import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
+import { MoneyPipe, formatMoney, roundMoney } from '../../../shared/pipes/money.pipe';
 import { PluralPipe } from '../../../shared/pipes/plural.pipe';
 import { AmountComponent } from './amount.component';
 
@@ -191,6 +191,7 @@ export class ShopComponent {
         storeId: this.store().storeId,
         items: lines.map(({ item, count }) => ({ medicineId: item.medicineId, quantity: count })),
         deliveryAddress: this.address.value.trim(),
+        expectedTotal: roundMoney(this.total()),
       })
       .subscribe({
         next: ({ medicineOrderId, totalAmount }) => {

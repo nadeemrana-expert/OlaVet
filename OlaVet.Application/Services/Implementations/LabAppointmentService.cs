@@ -170,6 +170,11 @@ public class LabAppointmentService(
 
         // The total is paid from the wallet when booking and refunded if the lab rejects or anyone cancels.
         var total = appointment.LabAppointmentTests.Sum(t => t.Fee);
+        if (Workflow.PriceChanged(dto.ExpectedTotal, total) is { } changed)
+        {
+            return Result<LabAppointmentDto>.Conflict(changed);
+        }
+
         if (!owner.CanAfford(total))
         {
             return Result<LabAppointmentDto>.Failure(

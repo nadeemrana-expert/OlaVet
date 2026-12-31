@@ -65,6 +65,23 @@ public sealed class OrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOrder_IsRefused_WhenItNoLongerCostsWhatTheOwnerAgreedTo()
+    {
+        var wallet = _ann.Wallet;
+        var order = Order(_ann.PetOwnerId, _store.StoreId, (_amoxicillin.MedicineId, 2)) with { ExpectedTotal = 500 };
+        _amoxicillin.Price = 300;
+        await _db.SaveChangesAsync();
+
+        var refused = await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(order);
+
+        refused.ErrorType.Should().Be(ErrorType.Conflict);
+        refused.Error.Should().Contain("from Rs 500 to Rs 600");
+        _ann.Wallet.Should().Be(wallet);
+        (await _db.Inventories.SingleAsync(i => i.MedicineId == _amoxicillin.MedicineId)).Quantity.Should().Be(10);
+        (await As(FakeCurrentUser.Owner(_ann.PetOwnerId)).CreateAsync(order with { ExpectedTotal = 600 })).Data!.TotalAmount.Should().Be(600);
+    }
+
+    [Fact]
     public async Task Ordering_MoreThanIsInStock_OrSomethingTheStoreDoesntSell_IsRejected()
     {
         var notSold = new Medicine { MedicineName = "Ivermectin", Price = 100 };

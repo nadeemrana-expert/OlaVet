@@ -69,6 +69,12 @@ public record CreateOrderDto
 
     /// <summary>Defaults to the owner's home address.</summary>
     public string? DeliveryAddress { get; init; }
+
+    /// <summary>
+    /// What the owner was shown and agreed to pay. If it costs something else by now, nothing is ordered or paid (409).
+    /// Without it, today's price applies.
+    /// </summary>
+    public decimal? ExpectedTotal { get; init; }
 }
 
 public record CreateOrderItemDto

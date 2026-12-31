@@ -45,7 +45,7 @@ import { Finders, petOption } from '../../../shared/components/picker/finders';
 import { PickerComponent, PickerOption } from '../../../shared/components/picker/picker.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
 import { load } from '../../../shared/load';
-import { MoneyPipe, formatMoney } from '../../../shared/pipes/money.pipe';
+import { MoneyPipe, formatMoney, roundMoney } from '../../../shared/pipes/money.pipe';
 import { WhenPipe } from '../../../shared/pipes/when.pipe';
 import { address, inPeoplesTime, unbroken } from '../../../shared/text';
 import { urlFilters } from '../../../shared/url-filters';
@@ -254,9 +254,12 @@ export class AppointmentFormComponent {
       ? this.chosenTests().map((test) => ({ name: unbroken(test.labTestName), amount: test.price }))
       : [],
   );
-  protected readonly price = computed(() =>
-    this.isLab() ? this.bill().reduce((sum, line) => sum + line.amount, 0) : (this.vet()?.fee ?? 0),
-  );
+  protected readonly price = computed(() => {
+    if (this.isLab()) return this.bill().reduce((sum, line) => sum + line.amount, 0);
+    const [vet, details] = [this.vet(), this.details.value()];
+    // The details are the ones loaded again when the fee has changed.
+    return (details?.vetId === vet?.vetId ? details?.fee : undefined) ?? vet?.fee ?? 0;
+  });
   /** The next question without an answer. */
   protected readonly missing = computed(() => {
     if (!this.pet()) return 'Choose a pet';
@@ -268,16 +271,31 @@ export class AppointmentFormComponent {
   });
   protected readonly saving = signal(false);
 
-  /** The time for which the API just answered that someone else has it. */
-  private readonly refused = signal<string | undefined>(undefined);
+  /** Whom and what the bill is for. */
+  private readonly subject = computed(() =>
+    this.isLab()
+      ? `lab ${this.labId()}: ${this.chosenTests().map((test) => test.labTestId)}`
+      : `vet ${this.vetId()}`,
+  );
+  /** What the API just turned down, because someone else has that time or because the price has changed. */
+  private readonly refused = signal<{ time?: string; subject: string; price: number } | undefined>(
+    undefined,
+  );
+  protected readonly newPrice = computed(() => {
+    const refused = this.refused();
+    if (!refused || refused.subject !== this.subject() || refused.price === this.price()) return '';
+    return `The price has changed from ${formatMoney(refused.price)} to ${formatMoney(this.price())}. Nothing has been paid.`;
+  });
   protected readonly trouble = computed(() => {
-    const time = this.refused();
-    if (!time || time !== this.time() || this.slots.loading()) return '';
+    const { time, subject } = this.refused() ?? {};
+    if (!time || time !== this.time() || subject !== this.subject() || this.newPrice()) return '';
+    if (this.slots.loading() || this.details.loading() || this.tests.loading()) return '';
     return this.at()
       ? "That didn't go through. Try once more."
       : `${formatTime(time)} has just been taken. Choose another time.`;
   });
   private readonly troubleLine = viewChild<ElementRef<HTMLElement>>('troubleLine');
+  private readonly priceLine = viewChild<ElementRef<HTMLElement>>('priceLine');
 
   protected readonly unbroken = unbroken;
   protected readonly address = address;
@@ -285,8 +303,9 @@ export class AppointmentFormComponent {
 
   constructor() {
     pageTitle(() => (this.isLab() ? 'Book tests' : 'Book a visit'));
-    // The button is far from the times on a phone.
+    // The button is far from the times and the bill on a phone.
     effect(() => this.troubleLine()?.nativeElement.focus());
+    effect(() => this.priceLine()?.nativeElement.focus());
 
     const petId = this.petId();
     if (this.isAdmin && petId) {
@@ -355,7 +374,11 @@ export class AppointmentFormComponent {
       error: ({ status }: HttpErrorResponse) => {
         this.saving.set(false);
         if (status !== 400 && status !== 409) return;
-        if (status === 409 && !this.isLab()) this.refused.set(this.time());
+        if (status === 409) {
+          this.refused.set({ time: this.time(), subject: this.subject(), price: this.price() });
+          this.details.reload();
+          this.tests.reload();
+        }
         this.slots.reload();
         this.owner.reload();
       },
@@ -366,7 +389,12 @@ export class AppointmentFormComponent {
   private request(): Observable<{ link: (string | number)[]; paid?: number }> | undefined {
     const [pet, vet, lab, at] = [this.pet(), this.vet(), this.lab(), this.at()];
     if (!pet || !at) return undefined;
-    const visit = { petId: pet.petId, petOwnerId: pet.petOwnerId, appointmentDateTime: at };
+    const visit = {
+      petId: pet.petId,
+      petOwnerId: pet.petOwnerId,
+      appointmentDateTime: at,
+      expectedTotal: roundMoney(this.price()),
+    };
     if (this.isLab()) {
       return (
         lab &&

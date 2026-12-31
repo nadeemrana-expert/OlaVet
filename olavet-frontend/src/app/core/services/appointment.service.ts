@@ -66,7 +66,7 @@ export class AppointmentService {
     return this.http.get<TimeSlot[]>(`${this.apiUrl}/vet/available-slots`, { params });
   }
 
-  /** 409 when someone else has just taken the time: the booking page says so beside the times. */
+  /** 409 when someone else has just taken the time, or the fee has changed: the booking page says which. */
   createVetAppointment(request: CreateVetAppointmentRequest): Observable<VetAppointment> {
     const context = new HttpContext().set(HANDLED_ERRORS, [409]);
     return this.http.post<VetAppointment>(`${this.apiUrl}/vet`, request, { context });
@@ -97,8 +97,10 @@ export class AppointmentService {
     return this.http.get<LabAppointmentSummary[]>(`${this.apiUrl}/lab/owner/${ownerId}`);
   }
 
+  /** 409 when the price has changed: the booking page says so on the bill. */
   createLabAppointment(request: CreateLabAppointmentRequest): Observable<LabAppointment> {
-    return this.http.post<LabAppointment>(`${this.apiUrl}/lab`, request);
+    const context = new HttpContext().set(HANDLED_ERRORS, [409]);
+    return this.http.post<LabAppointment>(`${this.apiUrl}/lab`, request, { context });
   }
 
   changeLabAppointmentStatus(

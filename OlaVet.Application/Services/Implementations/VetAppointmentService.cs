@@ -214,6 +214,11 @@ public class VetAppointmentService(
             return Result<VetAppointmentDto>.Conflict("Someone has just booked that time. Choose another.");
         }
 
+        if (Workflow.PriceChanged(dto.ExpectedTotal, vet.Fee) is { } changed)
+        {
+            return Result<VetAppointmentDto>.Conflict(changed);
+        }
+
         // The fee is paid from the wallet when booking and refunded if the vet rejects or anyone cancels.
         if (!owner.CanAfford(vet.Fee))
         {

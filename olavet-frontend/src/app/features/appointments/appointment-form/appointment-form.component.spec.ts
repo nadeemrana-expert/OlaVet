@@ -119,6 +119,7 @@ describe('AppointmentFormComponent', () => {
       appointmentType: 'Video',
       appointmentDateTime: TEN,
       reason: 'Limping',
+      expectedTotal: 2500,
     });
     expect(payButton(page).disabled).toBe(true);
     post.flush({ vetAppointmentId: 42 });
@@ -184,6 +185,7 @@ describe('AppointmentFormComponent', () => {
     await page.press('Book and pay');
     await page.fail('/appointments/vet', 409);
     await page.answer('/appointments/vet/available-slots', [slot(TEN, false), slot(SIX)]);
+    await page.answer('/vets/2/details', { vetId: 2, availability: thursdayAndFriday });
     await page.answer('/petowners/5', { petOwnerId: 5, wallet: 5000 });
     expect(page.all('[role=alert]')).toEqual([
       '10:00 AM has just been taken. Choose another time.',
@@ -191,6 +193,42 @@ describe('AppointmentFormComponent', () => {
     expect(page.all('.times label')).toEqual(['6:00 PM']);
     expect(checked(page)).toContain('Biscuit');
     expect(payButton(page).disabled).toBe(true);
+  });
+
+  it('says so on the bill when the fee has changed meanwhile, and books at the new one', async () => {
+    const page = await open(`?petId=1&vetId=2&at=${TEN}`);
+    await answerVet(page);
+    await page.press('Book and pay Rs 2,500');
+    await page.fail('/appointments/vet', 409);
+    await page.answer('/appointments/vet/available-slots', slots);
+    await page.answer('/petowners/5', { petOwnerId: 5, wallet: 5000 });
+    expect(page.all('[role=alert]')).toEqual([]); // not before it is known why
+    await page.answer('/vets/2/details', {
+      vetId: 2,
+      fee: 3000,
+      availability: thursdayAndFriday,
+    });
+    expect(page.all('[role=alert]')).toEqual([
+      'The price has changed from Rs 2,500 to Rs 3,000. Nothing has been paid.',
+    ]);
+    expect(checked(page).join()).toContain('10:00 AM');
+    await page.press('Book and pay Rs 3,000');
+    expect(page.request('/appointments/vet').request.body.expectedTotal).toBe(3000);
+    expect(page.all('[role=alert]')).toEqual([]);
+  });
+
+  it("says so when a lab's prices have changed meanwhile, until other tests are chosen", async () => {
+    const page = await open('?kind=lab&petId=1&labId=3');
+    await page.answer('/labs/3/tests', tests);
+    await choose(page, 'CBC');
+    await choose(page, '4:00 PM');
+    await page.press('Book and pay Rs 900');
+    await page.fail('/appointments/lab', 409);
+    await page.answer('/petowners/5', { petOwnerId: 5, wallet: 5000 });
+    await page.answer('/labs/3/tests', [{ ...tests[0], price: 950 }, tests[1]]);
+    expect(page.all('[role=alert]')[0]).toContain('from Rs 900 to Rs 950');
+    await choose(page, 'X-ray');
+    expect(page.all('[role=alert]')).toEqual([]);
   });
 
   it("won't book when the wallet holds less than the price", async () => {
@@ -224,6 +262,7 @@ describe('AppointmentFormComponent', () => {
       appointmentDateTime: '2026-12-30T11:00:00.000Z',
       notes: undefined,
       testIds: [10, 11],
+      expectedTotal: 2700,
     });
     post.flush({ labAppointmentId: 77 });
     await vi.waitFor(() => expect(page.url).toBe('/appointments/lab/77'));

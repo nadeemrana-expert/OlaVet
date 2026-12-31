@@ -18,7 +18,8 @@ const FAILED = "That didn't work";
 export function reasonOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
   const { errors, detail } = body as ProblemDetails;
-  return (errors && Object.values(errors).flat().join(' ')) || detail;
+  const reason = (errors && Object.values(errors).flat().join(' ')) || detail;
+  return reason?.replaceAll(/\bRs (?=\d)/g, 'Rs\u00a0'); // an amount stays on one line, as in formatMoney
 }
 
 /**

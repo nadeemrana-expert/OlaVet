@@ -152,6 +152,9 @@ Order lines store `unit_price`, and lab appointment tests store `fee`. Both are 
 time rather than looked up later, so a later price change never alters what someone was charged.
 Derived amounts such as an order line's subtotal are computed in C# and not stored.
 
+Prices can also change while someone fills in a booking or an order. The app sends the total it showed as
+`expectedTotal`, and the API answers 409 when it differs, so nobody pays more than they agreed to.
+
 ### 5a. One review per completed appointment or delivered order
 
 A review belongs to the appointment or order it rates, and the unique index on that id means one
