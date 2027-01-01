@@ -62,7 +62,7 @@
       <app-lab-tests-editor [labId]="lab.labId" [discount]="lab.discount" />
     </section>
     @if (!isOwn && lab.reviewCount) {
-      <section class="section">
+      <section class="section reviews">
         <ng-container [ngTemplateOutlet]="owners" />
       </section>
     }
