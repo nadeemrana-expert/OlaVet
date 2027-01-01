@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { RoleNames } from '../../../core/constants/permissions';
 import { pageTitle } from '../../../core/page-title.strategy';
 import { StoreWithInventory } from '../../../core/models';
@@ -12,6 +13,7 @@ import { LoadStateComponent } from '../../../shared/components/load-state/load-s
 import { PlaceClosingComponent } from '../../../shared/components/place-closing/place-closing.component';
 import { PlacePeopleComponent } from '../../../shared/components/place-people/place-people.component';
 import { StarsComponent } from '../../../shared/components/stars/stars.component';
+import { WhatOwnersSayComponent } from '../../../shared/components/what-owners-say/what-owners-say.component';
 import { load } from '../../../shared/load';
 import { ClockPipe } from '../../../shared/pipes/clock.pipe';
 import { address } from '../../../shared/text';
@@ -31,6 +33,7 @@ import { ShopComponent } from './shop.component';
     ShopComponent,
     StarsComponent,
     StockEditorComponent,
+    WhatOwnersSayComponent,
     ClockPipe,
   ],
   template: `
@@ -103,6 +106,15 @@ import { ShopComponent } from './shop.component';
           (stale)="store.reload()"
         />
       }
+      @if (showsReviews()) {
+        <section class="reviews">
+          @if (reviews.value(); as reviews) {
+            <app-what-owners-say [reviews]="reviews" />
+          } @else {
+            <app-load-state [of]="reviews" what="Reviews" />
+          }
+        </section>
+      }
     } @else {
       <h1 class="sr-only">Pharmacy</h1>
       <app-load-state [of]="store" what="This pharmacy" />
@@ -114,6 +126,10 @@ import { ShopComponent } from './shop.component';
     }
     .stock {
       margin: 2.5rem 0 0.6rem;
+    }
+    app-stock-editor + .reviews {
+      max-width: 54rem; /* as the editor above it */
+      margin-top: 2.5rem;
     }
   `,
 })
@@ -145,6 +161,16 @@ export class StoreDetailComponent {
     return pharmacy?.isActive ? formatOpening(pharmacy, this.now()) : '';
   });
   protected readonly address = address;
+
+  /** The shop shows its own beside what it sells, and a manager has a page of them. */
+  protected readonly showsReviews = computed(() => {
+    const pharmacy = this.pharmacy();
+    const hasShop = this.isOwner && pharmacy?.isActive;
+    return !!pharmacy?.reviewCount && !this.isManager && !hasShop;
+  });
+  protected readonly reviews = load(this.showsReviews, (shows) =>
+    shows ? this.stores.getReviews(this.id) : of(undefined),
+  );
 
   constructor() {
     pageTitle(this.title);

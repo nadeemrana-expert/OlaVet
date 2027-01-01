@@ -33,6 +33,14 @@ const pharmacy = (inventory: InventoryItem[]) =>
     inventory,
   }) as StoreWithInventory;
 
+const review = {
+  reviewId: 2,
+  rating: 4,
+  comments: 'Quick.',
+  ownerName: 'Nida',
+  reviewDateTime: '2026-11-01T09:00:00Z',
+};
+
 describe('StoreDetailComponent', () => {
   // 2:10 PM in the clinic
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-30T09:10:00Z'), toFake: ['Date'] }));
@@ -51,13 +59,7 @@ describe('StoreDetailComponent', () => {
     await page.answer('/petowners/8', { petOwnerId: 8, ownerName: 'Ann', wallet, homeAddress });
     await page.answer('/stores/3/reviews', [
       { reviewId: 1, rating: 5, ownerName: 'Asad', reviewDateTime: '2026-12-01T09:00:00Z' },
-      {
-        reviewId: 2,
-        rating: 4,
-        comments: 'Quick.',
-        ownerName: 'Nida',
-        reviewDateTime: '2026-11-01T09:00:00Z',
-      },
+      review,
     ]);
     return page;
   }
@@ -224,6 +226,15 @@ describe('StoreDetailComponent', () => {
     ]);
     expect(page.text).not.toContain('Open until');
     expect(page.screen.querySelector('app-shop')).toBeNull();
+    await page.answer('/stores/3/reviews', [review]);
+    expect(page.text).toContain('Quick.'); // as on a closed lab's page
+  });
+
+  it('has no reviews section when there are none', async () => {
+    const page = await visit('Admin');
+    await page.answer('/stores/3/inventory', { ...pharmacy([]), reviewCount: 0 });
+    page.http.expectNone('/api/stores/3/reviews');
+    expect(page.all('h2')).not.toContain('What owners say');
   });
 
   it('is closed and reopened by an admin', async () => {
@@ -257,6 +268,7 @@ describe('StoreDetailComponent', () => {
     expect(page.all('.meta')).toEqual(['Care Pharmacy 9:00 AM to 10:00 PM']);
     expect(page.screen.querySelector('.back-link')).toBeNull();
     expect(page.screen.querySelector('app-stock-editor')).not.toBeNull();
+    page.http.expectNone('/api/stores/3/reviews'); // these have a page of their own
   });
 
   it('is the pharmacy, with its stock, to an admin', async () => {
@@ -269,6 +281,9 @@ describe('StoreDetailComponent', () => {
     expect(page.all('.actions > *')).toEqual(['Close pharmacy', 'Edit']);
     expect(page.screen.querySelector('app-stock-editor')).not.toBeNull();
     expect(page.screen.querySelector('app-shop')).toBeNull();
+    await page.answer('/stores/3/reviews', [review]);
+    expect(page.all('h2').at(-1)).toBe('What owners say');
+    expect(page.all('app-review-rows li').join()).toContain('Quick.');
     await page.press('Add a person');
     expect(page.url).toBe('/staff/new?role=StoreManager&at=3');
   });

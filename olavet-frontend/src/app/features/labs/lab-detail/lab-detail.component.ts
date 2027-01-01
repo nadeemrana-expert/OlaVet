@@ -37,6 +37,11 @@ import { LabTestsEditorComponent } from '../lab-tests-editor/lab-tests-editor.co
     WhatOwnersSayComponent,
   ],
   templateUrl: './lab-detail.component.html',
+  styles: `
+    .reviews {
+      max-width: 54rem; /* as the editor above it */
+    }
+  `,
 })
 export class LabDetailComponent {
   private readonly labs = inject(LabService);
